@@ -239,8 +239,8 @@ export async function fetchNameRecord(name, timeoutMs = 6000) {
 
 /**
  * Qortal Hub and gateways hand the QDN name over percent-encoded
- * ("developer%20iffi"), while the node API expects the decoded name
- * ("developer iffi") and encodes it once when building the request URL.
+ * ("My%20Site"), while the node API expects the decoded name
+ * ("My Site") and encodes it once when building the request URL.
  * Decode idempotently so every caller works with the real name and no
  * request can ever reach the node double-encoded (%2520).
  */
