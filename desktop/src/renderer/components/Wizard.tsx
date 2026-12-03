@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { parseExcludedIds } from '../../shared/wizard.js';
+export { parseExcludedIds };
 import { api } from '../api.js';
 import type { AdapterInfo, DesktopSettings, FilterDiagnostics, PlanCreateResult, PlanDocument, ProjectDocument, QmsEvent, RecoveryCandidate, SourceValidationResult, WizardState } from '../../shared/types.js';
 import { Alert, Badge, Card, ErrorText, Field } from './Common.js';
@@ -178,11 +180,6 @@ function gibToBytes(value: string): number {
 function mibToBytes(value: string): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed * 1024 * 1024) : 1;
-}
-
-/** Numeric WordPress ids from a comma/space separated owner entry. */
-export function parseExcludedIds(value: string): string[] {
-  return [...new Set(String(value || '').split(/[\s,]+/).map((entry) => entry.trim()).filter((entry) => /^\d{1,20}$/.test(entry)))];
 }
 
 export function Wizard({ project, adapters, settings, onClose, onComplete }: WizardProps) {

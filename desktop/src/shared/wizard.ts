@@ -330,3 +330,8 @@ export function describeUnsupportedList(value: unknown): string[] {
 export function sanitizeWebsiteService(value: unknown): 'APP' | 'WEBSITE' {
   return typeof value === 'string' && value.toUpperCase() === 'WEBSITE' ? 'WEBSITE' : 'APP';
 }
+
+/** Numeric WordPress ids from a comma/space separated owner entry. */
+export function parseExcludedIds(value: string): string[] {
+  return [...new Set(String(value || '').split(/[\s,]+/).map((entry) => entry.trim()).filter((entry) => /^\d{1,20}$/.test(entry)))];
+}
