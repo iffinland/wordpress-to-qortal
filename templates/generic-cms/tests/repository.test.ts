@@ -7,6 +7,9 @@ import { cmsConfig } from '../src/config/cmsConfig';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.resolve(HERE, '..', 'fixtures');
+// Fixture catalogs carry generated_at 2026-10-30; pin the clock inside the
+// configured staleAfterDays window so the staleness check stays deterministic.
+const FIXED_NOW = new Date('2026-11-15T12:00:00.000Z');
 
 function fixtureResponse(input: RequestInfo | URL) {
   const url = new URL(String(input), 'http://localhost');
@@ -29,11 +32,14 @@ function fixtureResponse(input: RequestInfo | URL) {
 
 describe('generic CMS repository', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(FIXED_NOW);
     localStorage.clear();
     vi.stubGlobal('fetch', vi.fn(fixtureResponse));
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
