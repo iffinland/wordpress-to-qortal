@@ -180,6 +180,11 @@ function mibToBytes(value: string): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed * 1024 * 1024) : 1;
 }
 
+/** Numeric WordPress ids from a comma/space separated owner entry. */
+export function parseExcludedIds(value: string): string[] {
+  return [...new Set(String(value || '').split(/[\s,]+/).map((entry) => entry.trim()).filter((entry) => /^\d{1,20}$/.test(entry)))];
+}
+
 export function Wizard({ project, adapters, settings, onClose, onComplete }: WizardProps) {
   const initial = useMemo(() => defaultWizard(project, adapters), [project, adapters]);
   const initialService = String(initial.website?.service ?? 'APP').toUpperCase();
@@ -208,6 +213,8 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
   const [contentTypes, setContentTypes] = useState<string[]>(Array.isArray(preferences.contentTypes) ? preferences.contentTypes as string[] : ['post', 'page']);
   const [after, setAfter] = useState(String(preferences.after ?? ''));
   const [before, setBefore] = useState(String(preferences.before ?? ''));
+  const [excludeIds, setExcludeIds] = useState(String(preferences.excludeIds ?? ''));
+  const excludedSourceIds = parseExcludedIds(excludeIds);
   const [includeReserved, setIncludeReserved] = useState(Boolean(preferences.includeReserved));
   const [allowExternal, setAllowExternal] = useState(Boolean(preferences.allowExternalMedia));
   const [includeUnreferencedAttachments, setIncludeUnreferencedAttachments] = useState(Boolean(preferences.includeUnreferencedAttachments));
@@ -268,7 +275,7 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
     setPlanPreview(null);
     setPlanDocument(null);
     setPlanFailure(null);
-  }, [adapterId, sourceUrl, targetName, batchSize, contentTypes, after, before, includeReserved,
+  }, [adapterId, sourceUrl, targetName, batchSize, contentTypes, after, before, excludeIds, includeReserved,
     allowExternal, includeUnreferencedAttachments, concurrency, reserveGib, maxRunGib, maxFileMib, maxFiles, unknownPolicy]);
 
   useEffect(() => () => previewFlight.reset(), [previewFlight]);
@@ -387,6 +394,7 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
         contentTypes,
         after,
         before,
+        excludeIds,
         includeReserved,
         allowExternalMedia: allowExternal,
         includeUnreferencedAttachments,
@@ -588,6 +596,8 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
       const result = await api().sources.discover(project.id, {
         adapterId,
         contentTypes,
+        // Owner-excluded WordPress ids are never requested from the source.
+        ...(excludedSourceIds.length > 0 ? { query: { exclude: excludedSourceIds.join(',') } } : {}),
         // A quick scan still fetches exactly one content page. Ask for the
         // full page size rather than exactly maxItems: some WordPress APIs
         // (NASA is one) return fewer rows than per_page, and a tiny window
@@ -856,7 +866,8 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
       filters: {
         contentTypes,
         ...(after ? { after } : {}),
-        ...(before ? { before } : {})
+        ...(before ? { before } : {}),
+        ...(excludedSourceIds.length > 0 ? { excludeSourceIds: excludedSourceIds } : {})
       },
       planning: { includeReserved, includePages: contentTypes.includes('page') },
       disk: diskOverrides(),
@@ -1179,6 +1190,9 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
             </Field>
             <Field label="Published before" hint="Optional date, UTC, inclusive through the end of the selected day.">
               <input type="date" value={dateInputValue(before)} onChange={(event) => setBefore(event.target.value ? endOfDayIso(event.target.value) : '')} />
+            </Field>
+            <Field label="Exclude WordPress items (IDs)" hint="Comma-separated WordPress post or page IDs. They are never requested from the source and never planned or published.">
+              <input type="text" inputMode="numeric" value={excludeIds} placeholder="e.g. 9509" onChange={(event) => setExcludeIds(event.target.value)} />
             </Field>
             <div className="wide small" data-testid="applied-date-filter">
               <strong>Applied published-date filter:</strong> {describeDateRange(after, before)}
