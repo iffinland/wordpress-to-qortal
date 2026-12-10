@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { parseExcludedIds } from '../../shared/wizard.js';
 import { api } from '../api.js';
 import type { DesktopSettings, ProjectDocument, ProjectSummary, PlanDocument, QmsEvent } from '../../shared/types.js';
 import { Alert, Card, ErrorText, Field, ProgressBar } from './Common.js';
@@ -66,6 +67,10 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
   const [external, setExternal] = useState(false);
   const [maxFile, setMaxFile] = useState(256);
   const [maxDownload, setMaxDownload] = useState(2);
+  const [maxFiles, setMaxFiles] = useState(500);
+  const [batchSize, setBatchSize] = useState('15');
+  const [contentOnly, setContentOnly] = useState(false);
+  const [excludeIds, setExcludeIds] = useState('');
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -129,6 +134,10 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
     setSlow(Number(media?.concurrency ?? 4) === 1); setExternal(media?.allowExternalMedia === true);
     setMaxFile(Number(disk?.maxFileBytes ?? 256 * 1024 ** 2) / 1024 ** 2);
     setMaxDownload(Number(disk?.maxBytesPerRun ?? 2 * 1024 ** 3) / 1024 ** 3);
+    setMaxFiles(Number(disk?.maxFilesPerRun ?? 500));
+    setBatchSize(String(Number(config.batchSize ?? 15) || 15));
+    setExcludeIds((Array.isArray(config.excludeSourceIds) ? config.excludeSourceIds as string[] : []).join(', '));
+    setContentOnly((document.settings?.website as Record<string, unknown> | undefined)?.cms === 'none');
   }
   async function openSite(id: string, recover = false) {
     await perform(async () => {
@@ -157,11 +166,11 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
   }
   function newSite() {
     activeProject.current = null; setBrowserOpened(false);
-    setTool(''); setDestinationReady(false); setProjectName(''); setIndependent(false); setAuthMode('none'); setUsername(''); setRemember(false); setSlow(false); setExternal(false); setMaxFile(256); setMaxDownload(2); setArchiveAcknowledged(false);
+    setTool(''); setDestinationReady(false); setProjectName(''); setIndependent(false); setAuthMode('none'); setUsername(''); setRemember(false); setSlow(false); setExternal(false); setMaxFile(256); setMaxDownload(2); setMaxFiles(500); setBatchSize('15'); setContentOnly(false); setExcludeIds(''); setArchiveAcknowledged(false);
     setProject(null); setJob(null); setCreating(true); setStep(0); setUrl(''); setTitle(''); setQortalName(''); setDescription('');
     setMode('sample'); setLimit(5); setPages(false); setPosts(true); setAfter(''); setBefore(''); setPassword(''); setError(null);
   }
-  function options() { return { mode, limit, contentTypes: [...(posts ? ['post'] : []), ...(pages ? ['page'] : [])], ...(dateIso(after) ? { after: dateIso(after) } : {}), ...(dateIso(before, true) ? { before: dateIso(before, true) } : {}), batchSize: slow ? 5 : 15 }; }
+  function options() { const excluded = parseExcludedIds(excludeIds); const perPackage = Math.max(1, Math.min(1000, Math.trunc(Number(batchSize)) || 15)); return { mode, limit, contentTypes: [...(posts ? ['post'] : []), ...(pages ? ['page'] : [])], ...(dateIso(after) ? { after: dateIso(after) } : {}), ...(dateIso(before, true) ? { before: dateIso(before, true) } : {}), batchSize: slow ? Math.min(5, perPackage) : perPackage, ...(excluded.length ? { excludeSourceIds: excluded } : {}) }; }
   async function saveDraft(document = project) {
     if (!document) return;
     await api().projects.update(document.id, { settings: { guidedDraft: { ...options(), form: { step, title, qortalName, description, pendingSelection: step < 3 } } } });
@@ -209,9 +218,11 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
       const existingDisk = (latest.settings?.disk ?? {}) as Record<string, unknown>;
       const updated = await api().projects.update(project.id, { target: { qdnName: qortalName.trim(), siteName: title.trim(), siteDescription: description.trim() }, settings: {
         guidedDraft: { ...options(), form: { step: 3, title, qortalName, description, pendingSelection: false } },
-        website: { cms: 'generic-cms', service: 'APP', theme: { colors: { accent: '#4da3ff' } }, ...existingWebsite, tagline: description.trim() },
+        // Content only publishes no website bundle, so an existing application
+        // under this name (for example a separately maintained CMS) is untouched.
+        website: { cms: 'generic-cms', service: 'APP', theme: { colors: { accent: '#4da3ff' } }, ...existingWebsite, tagline: description.trim(), ...(contentOnly ? { cms: 'none' } : {}) },
         media: { ...existingMedia, concurrency: slow ? 1 : 4, allowExternalMedia: external },
-        disk: { reserveBytes: 1024 ** 3, unknownSizePolicy: 'cap', ...existingDisk, maxBytesPerRun: maxDownload * 1024 ** 3, maxFileBytes: maxFile * 1024 ** 2 }
+        disk: { reserveBytes: 1024 ** 3, unknownSizePolicy: 'cap', ...existingDisk, maxBytesPerRun: maxDownload * 1024 ** 3, maxFileBytes: maxFile * 1024 ** 2, maxFilesPerRun: maxFiles }
       } });
       setProject(updated.project as ProjectDocument); setDestinationReady(false); setProgress(null); setJob(asJob(await api().workflow(project.id, 'preview', { options: options(), resume }))); setStep(3);
     });
@@ -287,7 +298,7 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
           {mode === 'sample' && <Field label="Number of recent items"><select value={limit} onChange={(event) => setLimit(Number(event.target.value))}>{[1,5,15,50,100].map((count) => <option key={count}>{count}</option>)}</select></Field>}
           {mode === 'range' && <div className="grid-2"><Field label="From date (UTC)"><input type="date" value={after} onChange={(event) => setAfter(event.target.value)} /></Field><Field label="Through date (UTC)"><input type="date" value={before} onChange={(event) => setBefore(event.target.value)} /></Field></div>}
           <div className="row wrap gap"><label className="checkbox"><input type="checkbox" checked={posts} onChange={(event) => setPosts(event.target.checked)} />Posts</label><label className="checkbox"><input type="checkbox" checked={pages} onChange={(event) => setPages(event.target.checked)} />Pages</label></div>
-          <details><summary>Content options and download limits</summary><div className="stack-sm"><label className="checkbox"><input type="checkbox" checked={slow} onChange={(event) => setSlow(event.target.checked)} />Use less bandwidth: one download at a time and smaller content groups</label><label className="checkbox"><input type="checkbox" checked={external} onChange={(event) => setExternal(event.target.checked)} />Also copy media hosted on other websites</label><div className="grid-2"><Field label="Maximum file size (MB)"><input type="number" min={1} max={4096} value={maxFile} onChange={(event) => setMaxFile(Number(event.target.value))} /></Field><Field label="Download limit per preparation (GB)"><input type="number" min={0.1} max={100} step={0.1} value={maxDownload} onChange={(event) => setMaxDownload(Number(event.target.value))} /></Field></div></div></details>
+          <details><summary>Content options and download limits</summary><div className="stack-sm"><label className="checkbox"><input type="checkbox" checked={slow} onChange={(event) => setSlow(event.target.checked)} />Use less bandwidth: one download at a time and smaller content groups</label><label className="checkbox"><input type="checkbox" checked={external} onChange={(event) => setExternal(event.target.checked)} />Also copy media hosted on other websites</label><div className="grid-2"><Field label="Maximum file size (MB)"><input type="number" min={1} max={4096} value={maxFile} onChange={(event) => setMaxFile(Number(event.target.value))} /></Field><Field label="Download limit per preparation (GB)"><input type="number" min={0.1} max={100} step={0.1} value={maxDownload} onChange={(event) => setMaxDownload(Number(event.target.value))} /></Field><Field label="Maximum files per preparation"><input type="number" min={1} max={100000} value={maxFiles} onChange={(event) => setMaxFiles(Number(event.target.value))} /></Field><Field label="Items per publication package" hint="One package publishes its indexes once. Use a number at least as large as the selection to publish it in one package."><input type="number" min={1} max={1000} value={batchSize} onChange={(event) => setBatchSize(event.target.value)} /></Field></div><Field label="Exclude WordPress items (IDs)" hint="Comma-separated WordPress post or page IDs. They are never requested from WordPress and never published."><input type="text" inputMode="numeric" value={excludeIds} placeholder="e.g. 9509" onChange={(event) => setExcludeIds(event.target.value)} /></Field><label className="checkbox"><input type="checkbox" checked={contentOnly} onChange={(event) => setContentOnly(event.target.checked)} />Content only: do not publish a website application bundle (keep the application already published under this name)</label></div></details>
           <button className="primary" disabled={busy || (!posts && !pages) || (mode === 'archive' && !archiveAcknowledged) || (mode === 'range' && !after && !before)} onClick={() => void perform(async () => { await saveDraft(); setStep(2); })}>Continue</button></div>
         </Card>}
         {step === 2 && <Card title="Where should your website appear on Qortal?"><div className="stack"><Field label="Your registered Qortal name" hint="Use the name you control in Qortal Hub. Hub checks ownership when you publish."><input value={qortalName} onChange={(event) => setQortalName(event.target.value)} placeholder="Your Qortal name" /></Field><Field label="Website title"><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></Field><Field label="Short description (optional)"><textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} rows={2} /></Field><button className="primary" disabled={busy || !qortalName.trim() || !title.trim()} onClick={() => void preview()}>{busy ? 'Starting…' : 'Check selected content'}</button></div></Card>}

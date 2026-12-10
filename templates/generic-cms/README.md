@@ -19,7 +19,7 @@ it does not publish anything to QDN. The CMS can be published as an **APP** or a
 3. Publish it to QDN as an APP or WEBSITE through an owner-approved Qortal
    publication flow.
 4. Open it as the owner under the exact name, for example
-   `qortal://WEBSITE/developer%20iffi/`.
+   `qortal://WEBSITE/Your%20Name/` (use your own registered name).
 5. Open **Admin → Site settings** and publish the owner settings revision. This
    replaces the template placeholders with your title, tagline, footer and
    colors. Confirm the footer version matches the ZIP you deployed (current

@@ -8,7 +8,15 @@ function listFiles(directory) {
     .map((entry) => path.join(entry.parentPath || entry.path, entry.name));
 }
 
-export function validateBundle(distDir) {
+/**
+ * The generic template must not ship any one site's identity. A site's name,
+ * title and colours come from cms.config.json and the owner's published
+ * settings, never from the default build. A build made with a site's own
+ * --config may carry that site's title, so the check covers the default build.
+ */
+export const SITE_IDENTITY_MARKERS = [/corbett/i];
+
+export function validateBundle(distDir, { siteNeutral = true } = {}) {
   const errors = [];
   const checks = [];
   const indexPath = path.join(distDir, 'index.html');
@@ -62,6 +70,15 @@ export function validateBundle(distDir) {
   }
   if (!errors.some((error) => error.includes('forbidden engine marker'))) {
     checks.push('no engine internals are bundled');
+  }
+  for (const file of siteNeutral ? files.filter((name) => /\.(?:html|js|css|json|txt|svg)$/i.test(name)) : []) {
+    const text = readFileSync(file, 'utf8');
+    for (const marker of SITE_IDENTITY_MARKERS) {
+      if (marker.test(text)) errors.push(path.relative(distDir, file) + ' contains site-specific text: ' + marker.source);
+    }
+  }
+  if (siteNeutral && !errors.some((error) => error.includes('site-specific text'))) {
+    checks.push('no site-specific names are bundled');
   }
   const totalBytes = files.reduce((sum, file) => sum + statSync(file).size, 0);
   checks.push('bundle contains ' + files.length + ' files and ' + totalBytes + ' bytes');

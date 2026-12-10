@@ -38,7 +38,8 @@ run(bin('tsc'), ['--noEmit'], { env });
 run(bin('vite'), ['build'], { env });
 
 const distDir = path.join(templateRoot, 'dist');
-const bundle = validateBundle(distDir);
+const defaultConfig = configPath === path.join(templateRoot, 'cms.config.json');
+const bundle = validateBundle(distDir, { siteNeutral: defaultConfig });
 if (!bundle.ok) {
   console.error('Validated Q-App bundle failed:');
   for (const error of bundle.errors) console.error('- ' + error);

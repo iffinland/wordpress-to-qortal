@@ -1,0 +1,34 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import { GuidedStudio } from '../../src/renderer/components/GuidedStudio.js';
+import { mockApi, project } from './fixtures.js';
+
+it('prepares content only, in one package, without an excluded WordPress item', async () => {
+  const client = mockApi(); window.qms = client; let current = project();
+  client.projects.open = vi.fn(async () => ({ project: current, snapshot: {} }));
+  client.projects.update = vi.fn(async (_id, patch) => { current = { ...current, ...patch, settings: { ...current.settings, ...(patch.settings as object ?? {}) } }; return { project: current }; });
+  render(<GuidedStudio onAdvanced={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue this website' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect and continue' }));
+  await userEvent.click(await screen.findByRole('radio', { name: 'Choose a date range' }));
+  await userEvent.type(screen.getByLabelText('From date (UTC)'), '2025-10-01');
+  await userEvent.click(screen.getByText('Content options and download limits'));
+  const perPackage = screen.getByLabelText(/Items per publication package/);
+  await userEvent.clear(perPackage); await userEvent.type(perPackage, '300');
+  const files = screen.getByLabelText('Maximum files per preparation');
+  await userEvent.clear(files); await userEvent.type(files, '3000');
+  await userEvent.type(screen.getByLabelText(/Exclude WordPress items/), '9509');
+  await userEvent.click(screen.getByLabelText(/Content only/));
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  const name = await screen.findByLabelText(/Your registered Qortal name/);
+  await userEvent.clear(name); await userEvent.type(name, 'Corbett');
+  await userEvent.click(screen.getByRole('button', { name: 'Check selected content' }));
+  await vi.waitFor(() => expect(client.workflow).toHaveBeenCalledWith(expect.anything(), 'preview', expect.anything()));
+  const settingsPatch = vi.mocked(client.projects.update).mock.calls.map(([, patch]) => patch as any).find((patch) => patch.settings?.website);
+  expect(settingsPatch.settings.website.cms).toBe('none');
+  expect(settingsPatch.settings.disk.maxFilesPerRun).toBe(3000);
+  const previewCall = vi.mocked(client.workflow).mock.calls.find(([, action]) => action === 'preview')!;
+  expect((previewCall[2] as any).options).toMatchObject({ mode: 'range', batchSize: 300, excludeSourceIds: ['9509'] });
+});

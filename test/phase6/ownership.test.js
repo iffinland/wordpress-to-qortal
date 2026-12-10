@@ -8,6 +8,7 @@ import {
   writeAdoptionQueue
 } from '../../templates/generic-cms/src/lib/adoption.js';
 import { createMemoryStorage } from './support/fixtures.js';
+import { storageScope } from '../../templates/generic-cms/src/lib/storageScope.js';
 
 const OWNER = {
   role: 'owner',
@@ -120,8 +121,13 @@ test('adoption is owner-only and preserves Corbett legacy identifiers', () => {
 test('adoption queue persists and removal is owner-only', () => {
   const storage = createMemoryStorage();
   const allowed = applyAdoption([], { siteId: 'corbettreport', items: [ITEM], identity: OWNER, now: 1 });
-  assert.equal(writeAdoptionQueue(storage, 'corbettreport', allowed.queue), true);
-  const loaded = readAdoptionQueue(storage, 'corbettreport');
+  // Adoption records are private working state, scoped by deployment and the
+  // verified owner address (storageScope.js); a bare site id is not a scope.
+  const scope = storageScope({ deployment: { service: 'APP', name: 'QortalDemo', identifier: 'default' }, identity: OWNER, siteId: 'corbettreport' });
+  assert.equal(writeAdoptionQueue(storage, 'corbettreport', allowed.queue), false);
+  assert.equal(writeAdoptionQueue(storage, scope, allowed.queue), true);
+  assert.equal(storageScope({ identity: READER, siteId: 'corbettreport' }), null);
+  const loaded = readAdoptionQueue(storage, scope);
   assert.equal(loaded.length, 1);
   assert.equal(loaded[0].contentRef.identifier, 'cr-post-900');
   const denied = removeAdoption(loaded, loaded[0].key, READER);

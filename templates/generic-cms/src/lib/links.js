@@ -4,7 +4,7 @@
  * qortal:// is a navigation scheme, not a web URL. It is accepted only when
  * the service is one of the Qortal QDN services and the name segment is a
  * valid, percent-encoded QDN name. The original text is preserved byte for
- * byte so percent-encoded names such as `developer%20iffi` reach Hub intact.
+ * byte so percent-encoded names such as `My%20Site` reach Hub intact.
  */
 
 export const QORTAL_LINK_MAX_LENGTH = 2048;

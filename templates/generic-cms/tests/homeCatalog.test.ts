@@ -9,6 +9,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.resolve(HERE, '..', 'fixtures');
 const MANIFEST_ID = 'qms-cms-manifest';
 const NATIVE_ID = 'qms-cms-native-index';
+// Fixture catalogs carry generated_at 2026-10-30; pin the clock inside the
+// configured staleAfterDays window so the staleness check stays deterministic.
+const FIXED_NOW = new Date('2026-11-15T12:00:00.000Z');
 
 function configFor(siteId = 'site-fixture') {
   const config = structuredClone(cmsConfig);
@@ -96,11 +99,14 @@ function qdnFetch(options: { manifest?: any; native?: any } = {}) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FIXED_NOW);
   localStorage.clear();
   (window as any)._qdnResource = { name: 'QortalDemo', service: 'WEBSITE', identifier: 'default' };
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   delete (window as any)._qdnResource;
   vi.unstubAllGlobals();
   localStorage.clear();

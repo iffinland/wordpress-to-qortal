@@ -238,6 +238,11 @@ function sanitizeFilters(input: unknown): Dict {
   if (filters.contentTypes !== undefined) out.contentTypes = stringArray(filters.contentTypes, 'filters.contentTypes');
   if (filters.statuses !== undefined) out.statuses = stringArray(filters.statuses, 'filters.statuses');
   if (filters.search !== undefined) out.search = text(filters.search, 'filters.search', { optional: true, max: 200 });
+  if (filters.excludeSourceIds !== undefined) {
+    const ids = stringArray(filters.excludeSourceIds, 'filters.excludeSourceIds') ?? [];
+    if (ids.some((id) => !/^\d{1,20}$/.test(id))) fail('filters.excludeSourceIds must contain numeric source ids.');
+    if (ids.length > 0) out.excludeSourceIds = ids;
+  }
   return out;
 }
 

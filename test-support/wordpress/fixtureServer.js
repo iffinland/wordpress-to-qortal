@@ -439,6 +439,11 @@ function collection(items, query, { emptyMiddlePage = false, defaultOrderBy = 'd
     const allowed = new Set(include.split(',').map((value) => value.trim()));
     filtered = filtered.filter((item) => allowed.has(String(item.id)));
   }
+  const exclude = query.get('exclude');
+  if (exclude) {
+    const denied = new Set(exclude.split(',').map((value) => value.trim()));
+    filtered = filtered.filter((item) => !denied.has(String(item.id)));
+  }
   const slugFilter = query.get('slug');
   if (slugFilter) {
     const allowed = new Set(slugFilter.split(',').map((value) => value.trim()));
