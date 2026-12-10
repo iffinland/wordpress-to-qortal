@@ -137,7 +137,9 @@ Engagement belongs to the hosted deployment, site id and stable post id. Editing
 
 ### Install the independent CMS update
 
-[Download CMS 0.9.0-beta.4](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.4/qortal-migration-generic-cms-v0.9.0-beta.4.zip) and verify its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.4/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. The DEB remains unchanged and still embeds its original CMS version. No QDN registry transaction is included in this GitHub delivery.
+[Download CMS 0.9.0-beta.5](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-generic-cms-v0.9.0-beta.5.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.6 embeds the same CMS 0.9.0-beta.5 for new sites. No QDN registry transaction is included in this GitHub delivery.
+
+CMS 0.9.0-beta.5 is a security update with no visible change: PDF text previews use pdfjs-dist 6 and HTML sanitizing uses DOMPurify 3.5.
 
 
 ## Independent installation — 0.9.0-beta.3

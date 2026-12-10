@@ -1,15 +1,13 @@
-# QMS Desktop 0.8.0-beta.5 — guided project management
+# QMS Desktop 0.8.0-beta.6 — guided project management
 
-Owner runtime acceptance passed on 2026-11-28. Download the exact accepted
-`qortal-migration-studio_0.8.0-beta.5_amd64.deb` from
-[desktop-v0.8.0-beta.5](https://github.com/iffinland/wordpress-to-qortal/releases/tag/desktop-v0.8.0-beta.5).
-This unsigned independent Desktop release leaves Publisher and CMS unchanged.
-The original trial metadata is preserved; no rebuild or long test replay was used.
+Download `qortal-migration-studio_0.8.0-beta.6_amd64.deb` from the bundle
+prerelease [v0.8.0-beta.5](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.5). It is an unsigned public
+beta built from clean committed source. Generic CMS 0.9.0-beta.5 and the
+unchanged Migration Publisher 0.8.0-beta.2 are in the same release.
 
-## Beta.6 release candidate (unpublished)
+## New in beta.6
 
-`qortal-migration-studio_0.8.0-beta.6_amd64.deb` RC.1 is an unpublished local
-owner test build, not a public download. It keeps everything in beta.5 below and adds:
+Beta.6 keeps everything in beta.5 below and adds:
 
 - **Listing fields in indexes.** Post and page index entries now carry the
   item's own publication/update dates, excerpt and category/tag ids. The
@@ -26,6 +24,9 @@ owner test build, not a public download. It keeps everything in beta.5 below and
   it in one package. **Use less bandwidth** still caps groups at 5.
 - **Maximum files per preparation** (default 500) raises or lowers the per-run
   file limit.
+- **Safer backup restore.** Restore checks every entry of a backup before it
+  writes anything and refuses links, special files and paths that would leave
+  the project folder.
 
 ## Simple login restored in beta.5
 
@@ -87,7 +88,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.5_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.6_amd64.deb
 qortal-migration-studio
 ```
 

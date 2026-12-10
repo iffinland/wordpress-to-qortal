@@ -1,10 +1,10 @@
-> Current Desktop 0.8.0-beta.5: see [the complete project and continuation guide](DESKTOP-PROJECTS-TESTING.md). Older technical controls below remain available through Project tools.
+> Current Desktop 0.8.0-beta.6: see [the complete project and continuation guide](DESKTOP-PROJECTS-TESTING.md). Older technical controls below remain available through Project tools.
 
 # Qortal Migration Studio user manual
 
-Desktop **0.8.0-beta.5** opens **Guided mode** by default. Follow the [current guided project workflow](DESKTOP-PROJECTS-TESTING.md): website address → content selection → Qortal destination → review and prepare. The app fills in site information and automatically runs local preparation. Import the Publisher confirmation for independent verification; larger selections continue in verified groups. Settings & help includes project backup/restore, node settings and text size.
+Desktop **0.8.0-beta.6** opens **Guided mode** by default. Follow the [current guided project workflow](DESKTOP-PROJECTS-TESTING.md): website address → content selection → Qortal destination → review and prepare. The app fills in site information and automatically runs local preparation. Import the Publisher confirmation for independent verification; larger selections continue in verified groups. Settings & help includes project backup/restore, node settings and text size.
 
-Unpublished Desktop 0.8.0-beta.6 RC.1 adds to the guided **Content options and download limits** section: **Maximum files per preparation**, **Items per publication package** (1–1000), **Exclude WordPress items (IDs)** and **Content only** (publish no application bundle; an existing APP under the name is untouched). See the [project guide](DESKTOP-PROJECTS-TESTING.md#beta6-release-candidate-unpublished).
+Desktop 0.8.0-beta.6 adds to the guided **Content options and download limits** section: **Maximum files per preparation**, **Items per publication package** (1–1000), **Exclude WordPress items (IDs)** and **Content only** (publish no application bundle; an existing APP under the name is untouched). See the [project guide](DESKTOP-PROJECTS-TESTING.md#new-in-beta6).
 
 The detailed controls below remain available through **Advanced tools**. QMS prepares local material; Qortal Hub performs wallet signing and approval.
 

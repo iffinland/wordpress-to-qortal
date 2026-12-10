@@ -1,13 +1,9 @@
-# Qortal Migration Studio Desktop 0.8.0-beta.6 — release candidate
+# Qortal Migration Studio Desktop 0.8.0-beta.6
 
-**Status: unpublished release candidate (RC.1), awaiting owner runtime test.**
-This is a local owner test build. It is not a GitHub release and not a public
-download, and the QDN update registry does not advertise it. Public links stay
-on Desktop 0.8.0-beta.5 until the owner approves publication.
-
-Publisher **0.8.0-beta.2** and Generic CMS **0.9.0-beta.4** are unchanged. Their
-source inputs have no changes since their release tags, and their ZIPs rebuilt
-from this source match the published SHA-256 byte for byte.
+Desktop 0.8.0-beta.6 is published in the GitHub bundle prerelease
+**v0.8.0-beta.5**, with Generic CMS **0.9.0-beta.5** and the unchanged Migration
+Publisher **0.8.0-beta.2**. See the [bundle release notes](RELEASE-0.8.0-BETA.5.md).
+The package is unsigned and built from clean committed source.
 
 ## Changes since Desktop 0.8.0-beta.5
 
@@ -28,8 +24,15 @@ from this source match the published SHA-256 byte for byte.
   left untouched), **Items per publication package** (1–1000) and **Maximum
   files per preparation** (`disk.maxFilesPerRun`).
 - **Site-neutral Generic CMS build check.** The default CMS template build now
-  fails if a site-specific name is bundled. The bundled CMS is byte-identical
-  to CMS 0.9.0-beta.4, so the CMS version is not changed.
+  fails if a site-specific name is bundled.
+- **Embedded Generic CMS 0.9.0-beta.5** (pdfjs-dist 6 and DOMPurify 3.5
+  security updates).
+- **Project backup restore on tar 8.** The engine moves from `tar` 7.5.23 to
+  8.1.7, which fixes the symlink-escape, PAX-header and denial-of-service
+  advisories. Restore still lists every entry first and refuses absolute
+  paths, `..`, `.` segments, backslashes, control characters, duplicates,
+  links, devices and FIFOs before anything is written; the extraction filter
+  refuses them again. `css-what` is pinned to 8.1.0 under `cheerio`.
 
 ## Install
 
@@ -41,7 +44,7 @@ sudo apt install ./qortal-migration-studio_0.8.0-beta.6_amd64.deb
 
 The package is unsigned, Linux amd64, for Debian/MX/Ubuntu targets.
 
-## Candidate artifact
+## Artifact
 
-The RC artifact identity (file name, size and SHA-256) is recorded in the
-release candidate section below once it is built.
+The file name, size and SHA-256 are listed in the v0.8.0-beta.5 release notes
+and its `SHA256SUMS`.
