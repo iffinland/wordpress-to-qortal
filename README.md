@@ -145,7 +145,7 @@ or any development tools.
 ## Download, install and launch
 
 1. Download
-   [qortal-migration-studio_0.8.0-beta.5_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/desktop-v0.8.0-beta.5/qortal-migration-studio_0.8.0-beta.5_amd64.deb)
+   [qortal-migration-studio_0.8.0-beta.6_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-studio_0.8.0-beta.6_amd64.deb)
    and the release assets `SHA256SUMS`, `sbom.cdx.json` and
    `provenance.intoto.json`.
 2. Verify the checksum (see [Security](#security-and-checksums)).
