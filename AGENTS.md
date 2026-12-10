@@ -3,6 +3,12 @@
 This repository is the canonical source for Qortal Migration Studio (QMS):
 Desktop, Migration Publisher and the Generic CMS template.
 
+## Workspace
+
+- Owner workspace root: `/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/` (formerly `~/arendus/`).
+- Owner rules and authorization: `/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/Claude/CLAUDE.md`.
+- Reports and QDN spend log: `/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/reports/`.
+
 ## Canonical scope
 
 - Desktop: `desktop/`, engine in `lib/engine/`.
@@ -21,7 +27,7 @@ Desktop, Migration Publisher and the Generic CMS template.
 
 ## Git and remote verification
 
-- Work on a branch; never force-push. Local commits are allowed; push, releases and tags need a separate, explicit owner instruction (`~/arendus/CLAUDE.md` section 2).
+- Work on a branch; never force-push. Local commits are allowed; push, releases and tags need a separate, explicit owner instruction (`/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/Claude/CLAUDE.md` section 2).
 - Fetch and verify `origin/main` before integration.
 - After pushing, read back `git ls-remote origin refs/heads/main` and confirm the SHA.
 - Preserve owner changes and unrelated work.
@@ -74,7 +80,7 @@ Temporary development worktrees are cleaned automatically only through
 
 - Existing identity: `DOCUMENT / developer iffi / qms-update-registry`, schema `qms-update-registry@1`.
 - Never invent a second registry. Read the published registry before generating the next sequence.
-- Generated handoffs are owner-approval artifacts. Publishing to QDN and signing transactions are allowed only within the owner authorization in `~/arendus/CLAUDE.md` section 2 (scope, spend limit, write log in `~/arendus/reports/qdn-writes.md`); never modify Qortal settings.
+- Generated handoffs are owner-approval artifacts. Publishing to QDN and signing transactions are allowed only within the owner authorization in `/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/Claude/CLAUDE.md` section 2 (scope, spend limit, write log in `/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/reports/qdn-writes.md`); never modify Qortal settings.
 - Advertise only versions backed by verified GitHub release artifacts.
 
 ## Owner approval and completion
