@@ -35,6 +35,7 @@ class Cdp {
 }
 async function waitFor(expression, timeout = 60000) { const deadline = Date.now() + timeout; while (Date.now() < deadline) { if (await cdp.evaluate(expression)) return; await sleep(100); } throw new Error('Timed out: ' + expression + '\n' + await cdp.evaluate('document.body?.innerText')); }
 async function click(text) { const result = await cdp.evaluate(`(()=>{const button=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!button||button.disabled)return false;button.click();return true;})()`); check('Click: ' + text, result); await sleep(80); }
+async function tick(label) { const result = await cdp.evaluate(`(()=>{const box=[...document.querySelectorAll('label.checkbox')].find(e=>e.textContent.trim().startsWith(${JSON.stringify(label)}))?.querySelector('input[type=checkbox]');if(!box||box.disabled)return false;if(!box.checked)box.click();return box.checked;})()`); check('Tick: ' + label, result); await sleep(80); }
 async function fill(label, value) { const result = await cdp.evaluate(`(()=>{const field=[...document.querySelectorAll('label.field')].find(e=>e.querySelector('.field-label')?.textContent===${JSON.stringify(label)});const input=field?.querySelector('input,textarea,select');if(!input)return false;const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input),'value').set;setter.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`); check('Fill: ' + label, result); await sleep(80); }
 try {
   if (guiRoot) {
@@ -62,8 +63,11 @@ try {
   for (let attempt = 0; attempt < 150; attempt++) { try { target = (await (await fetch('http://127.0.0.1:' + port + '/json')).json()).find((entry) => entry.type === 'page'); if (target) break; } catch {} await sleep(100); }
   if (!target) throw new Error('Packaged application did not open.\n' + log);
   cdp = new Cdp(target.webSocketDebuggerUrl); await cdp.ready;
-  await waitFor("document.querySelector('[data-testid=\"app-shell\"]') && document.body?.innerText.includes('Your websites')");
-  check('Guided mode opens by default', await cdp.evaluate("document.body?.innerText.includes('Bring your content to Qortal')"));
+  // Since Desktop 0.8.0-beta.5 the app opens on the guided project library.
+  await waitFor("document.querySelector('[data-testid=\"app-shell\"]') && document.body?.innerText.includes('Your projects')");
+  check('Guided mode opens by default', await cdp.evaluate("document.body?.innerText.includes('Start with your website address') && !document.body?.innerText.includes('Your migration projects')"));
+  // The destination review reads the node, so point the app at the fixture node first.
+  await click('Settings & help'); await fill('Qortal node address', qdn.url); await click('Settings & help');
   await click('Add a website');
   await fill('WordPress website address', fixture.url);
   await click('Connect and continue');
@@ -75,6 +79,14 @@ try {
   const project = await cdp.evaluate('(async()=> (await window.qms.projects.list(false))[0])()');
   let state = await cdp.evaluate(`window.qms.workflow(${JSON.stringify(project.id)},'status')`);
   check('Real IPC scan selects all three fixture posts', state.total === 3, { total: state.total, status: state.status });
+  await click('Check publishing address');
+  await waitFor("document.body?.innerText.includes('Confirm publishing address')");
+  const reviewText = await cdp.evaluate("[...document.querySelectorAll('label.checkbox')].map(e=>e.textContent.trim()).find(t=>t.startsWith('This is the publishing address') || t.startsWith('I understand that this package may replace')) ?? ''");
+  check('Destination review asks for an explicit confirmation', Boolean(reviewText), { reviewText });
+  await tick(reviewText);
+  await click('Confirm publishing address');
+  await waitFor("document.body?.innerText.includes('Publishing address confirmed')");
+  check('Destination review confirms the publishing address before preparation', true);
   await click('Prepare for Qortal');
   await waitFor("document.body?.innerText.includes('Your publication package is ready')");
   state = await cdp.evaluate(`window.qms.workflow(${JSON.stringify(project.id)},'status')`);
@@ -82,7 +94,6 @@ try {
   const detail = await cdp.evaluate(`window.qms.publication.get(${JSON.stringify(project.id)},${JSON.stringify(state.handoffId)})`);
   const manifest = JSON.parse(await readFile(path.join(detail.absolutePath, 'handoff.json'), 'utf8'));
   for (const resource of manifest.resources) qdn.set({ service: resource.service, name: resource.name, identifier: resource.identifier, bytes: await readFile(path.join(detail.absolutePath, resource.relativePath)), contentType: resource.contentType });
-  await click('Settings & help'); await fill('Qortal node address', qdn.url);
   const receiptFile = path.join(work, 'publisher-receipt.json'); await writeFile(receiptFile, JSON.stringify(receiptFor(manifest, 'guidede2e')));
   const { root } = await cdp.send('DOM.getDocument');
   const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[type=file]' });
@@ -97,12 +108,14 @@ try {
   const screenshot = await cdp.send('Page.captureScreenshot', { format: 'png' }); await writeFile(path.join(work, 'guided-published.png'), Buffer.from(screenshot.data, 'base64'));
   check('No unhandled UI error', !await cdp.evaluate("document.body?.innerText.includes('Something went wrong')"));
   await cdp.evaluate('location.reload()');
-  await waitFor("document.body?.innerText.includes('Your websites')");
+  await waitFor("document.body?.innerText.includes('Your projects')");
   await click('Continue this website');
   await waitFor("document.body?.innerText.includes('Your website is verified on Qortal')");
   check('Reopen reconstructs the verified workflow', true);
-  await click('Advanced tools'); await waitFor("document.body?.innerText.includes('Your migration projects')");
-  check('Advanced tools remain available', true);
+  // Since beta.5 the detailed controls live under Project tools.
+  await click('Project tools'); await waitFor("document.body?.innerText.includes('Use Project settings to rename')");
+  await click('Publication details'); await waitFor("document.body?.innerText.includes('Back to project') && !document.body?.innerText.includes('Something went wrong')");
+  check('Detailed project tools remain available', true);
   await writeFile(path.join(work, 'result.json'), JSON.stringify({ schema: 'qms-guided-acceptance@1', status: 'pass', checks, app, isolatedSingleInstance: true, sandboxDisabledForRunner: true }, null, 2));
   console.log(JSON.stringify({ status: 'pass', checks: checks.length, output: path.join(work, 'result.json') }));
 } catch (error) {

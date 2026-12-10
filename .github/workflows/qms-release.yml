@@ -60,7 +60,7 @@ jobs:
           npm run release:security
       - name: Run packaged Guided mode acceptance
         run: node scripts/release/guided-acceptance.mjs --work="$RUNNER_TEMP/qms-guided"
-      - name: Run packaged Advanced tools acceptance
+      - name: Run packaged guided-workflow functional acceptance
         run: node scripts/release/packaged-functional-acceptance.mjs --rootfs=/ --work="$RUNNER_TEMP/qms-functional" --out=release/packaged-functional-acceptance.json
       - name: Run packaged bounded-scan acceptance
         run: node scripts/release/packaged-bounded-scan-e2e.mjs --rootfs=/ --work="$RUNNER_TEMP/qms-bounded" --out=release/packaged-bounded-scan-e2e.json
