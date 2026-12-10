@@ -47,7 +47,7 @@ jobs:
           node --test test/engine/*.test.js test/source/*.test.js test/media/*.test.js test/phase3/*.test.js test/phase4/*.test.js test/phase5/*.test.js test/phase7/*.test.js test/phase8/*.test.js test/phase9/*.test.js test/docs/*.test.js test/guided/*.test.js
           npm --prefix desktop run typecheck
           npm --prefix desktop test
-      - name: Reuse hash-verified unchanged Q-Apps
+      - name: Reuse hash-verified unchanged Q-Apps and build changed ones
         run: node scripts/release/reuse-qapps.mjs
       - name: Build clean-source DEB
         run: npm run release:deb
