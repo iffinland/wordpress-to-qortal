@@ -51,6 +51,11 @@ See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
   exact file (checked against its SHA256SUMS, manifest and GitHub digest) and
   only after the committed source rebuilds the same bytes. A changed Q-App is
   built from source and must rebuild byte-identically.
+- The packaged acceptance suites (guided, functional A–J, bounded-scan and
+  handoff) now drive the guided studio that the app has shown since
+  Desktop 0.8.0-beta.5, through a shared driver
+  (`scripts/release/guided-driver.mjs`). Their release gates and assertions
+  are unchanged in scope; with `--rootfs=/` they start Xvfb from `PATH`.
 
 ## Desktop 0.8.0-beta.5 — owner accepted 2026-11-28
 

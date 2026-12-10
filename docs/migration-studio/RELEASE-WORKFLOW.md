@@ -361,20 +361,30 @@ npm run release:packaged-e2e -- \
 npm run release:verify-functional   # blocking; release:prepare runs it too
 ```
 
+Since Desktop 0.8.0-beta.5 the packaged app renders only the guided studio,
+so every packaged suite drives what a user clicks there (shared driver:
+`scripts/release/guided-driver.mjs`): Your projects → Content → Qortal
+destination → Review & prepare, and Project tools → Publication details for the
+handoff suite. On a normal host (`--rootfs=/`) the suites start Xvfb from
+`PATH`.
+
 The first evidence file must record `status: pass` for controls A–J:
 
-- A direct Run quick scan indexes exactly three posts with referenced terms/media;
-- B Confirm quick scan and continue produces a ready three-item plan;
-- C explicit Full inventory completes on a small fixture;
-- D Pause → Resume completes without duplicate index keys;
-- E Cancel stops the run and preserves the project;
-- F an interrupted Full checkpoint does not block an independent Quick scan;
-- G connection failure, invalid source, API timeout and engine failure are visible
-  next to the controls that failed;
-- I entering Plan Review from Import preferences performs exactly one
-  `plan.create`, renders a ready plan and shows no stale planning error
-  (BUG-005);
-- J a NASA-shaped short-page source still fills a requested three-item window
+- A "Try a few recent items" indexes exactly the three fixture posts with
+  referenced terms/media;
+- B the same selection reaches review with a ready three-item plan;
+- C "Bring over the whole archive" completes the archive (`content`) inventory
+  of a small fixture: three posts and two pages;
+- D Pause safely → Continue saved work resumes the paused run from its
+  checkpoint batch without duplicate index keys;
+- E Cancel this operation stops the run and preserves the project;
+- F an interrupted archive checkpoint survives a restart and does not block an
+  independent recent-items selection;
+- G connection failure, invalid source, API timeout and engine failure are
+  visible in the step that failed;
+- I reaching review performs exactly one `plan.create`, renders a ready plan
+  and shows no stale planning error (BUG-005);
+- J a NASA-shaped short-page source still fills a requested five-item window
   from one `per_page=100` content request.
 
 `npm run release:verify-functional` lists A, B, C, D, E, F, G1–G4, I and J as

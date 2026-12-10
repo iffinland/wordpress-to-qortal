@@ -2,19 +2,24 @@
 /**
  * Packaged-Electron functional acceptance for the essential migration workflow.
  *
- * Drives the *packaged* app over CDP against deterministic WordPress fixtures and
- * asserts recorded state, not click outcomes:
+ * Drives the *packaged* app's guided studio over CDP against deterministic
+ * WordPress fixtures and asserts recorded engine state, not click outcomes:
  *
- *   A. direct "Run quick scan" indexes exactly three posts with dependencies
- *   B. "Confirm quick scan and continue" produces a valid three-post plan
- *   C. explicit Full inventory completes on a small fixture
- *   D. Pause -> Resume completes without duplicate index entries
- *   E. Cancel stops the run and preserves the project
- *   F. an interrupted Full checkpoint does not block a new Quick scan
- *   G. failure paths are visible next to the controls that failed
+ *   A. "Try a few recent items" indexes exactly the three fixture posts with
+ *      their referenced taxonomy and media dependencies
+ *   B. the same selection produces a ready three-item plan for review
+ *   C. "Bring over the whole archive" completes a full inventory on a small fixture
+ *   D. Pause safely -> Continue saved work completes without duplicate index entries
+ *   E. Cancel this operation stops the run and preserves the project
+ *   F. an interrupted full-archive checkpoint survives a restart and does not
+ *      block a new recent-items selection
+ *   G. failure paths are visible in the step that failed
+ *   I. reaching review starts exactly one plan.create and shows no stale error
+ *   J. a NASA-shaped short page still fills the requested window
  *
- * The GUI runs with Xvfb from an isolated rootfs and the app natively (Electron
- * needs /proc). CDP is bound to 127.0.0.1 only for the run.
+ * The GUI runs with Xvfb (natively for --rootfs=/, otherwise from an isolated
+ * rootfs) and the app natively (Electron needs /proc). CDP is bound to
+ * 127.0.0.1 only for the run.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { access, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -29,6 +34,19 @@ import {
   createLargeFixtureData,
   startWordpressFixtureServer
 } from '../../test-support/wordpress/fixtureServer.js';
+import {
+  checkSelectedContent,
+  chooseContent,
+  click,
+  goHome,
+  openProject,
+  setField,
+  visibleText,
+  waitFor,
+  waitRunning,
+  waitWorkflowSettled,
+  workflowState
+} from './guided-driver.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -44,6 +62,8 @@ const outFile = path.resolve(argument('out', path.join(work, 'functional-accepta
 const dataHome = path.join(work, 'datahome');
 const dataRoot = path.join(dataHome, 'qortal-migration-studio');
 const CDP_PORT = Number(argument('port', '9341'));
+const DISPLAY_NUMBER = 99;
+const ARCHIVE_MODE = 'content';
 const only = argument('only', null);
 const wanted = only ? new Set(only.split(',').map((value) => value.trim()).filter(Boolean)) : null;
 const sessionScript = path.join(work, 'session.sh');
@@ -114,37 +134,16 @@ async function startHangingPostsServer() {
 // Engine seeding
 // ---------------------------------------------------------------------------
 
-function wizardState(serverUrl, options) {
-  const contentTypes = options.contentTypes ?? ['post'];
+function guidedDraft(options) {
+  // The guided studio keeps an unfinished selection in settings.guidedDraft.
+  // A seeded project opens on the step a returning user would see: Content
+  // (step 1) by default, or Website (step 0) for the connection controls.
   return {
-    step: options.step ?? 4,
-    completedSteps: options.completedSteps ?? [1, 2, 3],
-    wizardVersion: 2,
-    adapterId: 'wordpress',
-    sourceUrl: options.sourceUrl ?? serverUrl,
-    authMode: 'none',
-    connection: options.connection ?? null,
-    targetQdnName: options.qdnName,
-    siteTitle: options.name,
-    siteDescription: '',
-    website: { cms: 'none', service: 'APP', tagline: 'fixture', accent: '#4da3ff' },
-    preferences: {
-      batchSize: options.batchSize ?? 3,
-      contentTypes,
-      after: '',
-      before: '',
-      includeReserved: false,
-      allowExternalMedia: true,
-      includeUnreferencedAttachments: false,
-      concurrency: 2,
-      reserveGib: 0,
-      maxRunGib: 0,
-      maxFileMib: 256,
-      maxFiles: 500,
-      unknownPolicy: 'cap'
-    },
-    planId: null,
-    updatedAt: new Date().toISOString()
+    mode: 'sample',
+    limit: 5,
+    contentTypes: options.contentTypes ?? ['post'],
+    batchSize: options.batchSize ?? 3,
+    form: { step: options.step ?? 1, title: options.name, qortalName: options.qdnName, description: '', pendingSelection: true }
   };
 }
 
@@ -174,17 +173,17 @@ async function seedProject(serverUrl, options) {
       name: options.name,
       source: {
         adapter: 'wordpress',
-        baseUrl: serverUrl,
+        baseUrl: options.sourceUrl ?? serverUrl,
         ...(options.sourceExtra ?? {})
       },
       target: { qdnName: options.qdnName, siteName: options.name },
       settings: {
         disk: { reserveBytes: 0, maxBytesPerRun: 0 },
         media: { allowLoopback: true, allowExternalMedia: true, maxRetries: 0, retryDelayMs: 0 },
-        desktopWizard: wizardState(serverUrl, options)
+        guidedDraft: guidedDraft(options)
       }
     });
-    return { projectId: project.id, siteId: project.siteId };
+    return { projectId: project.id, siteId: project.siteId, name: options.name };
   } finally {
     await engine.close().catch(() => {});
   }
@@ -217,6 +216,7 @@ async function projectState(projectId) {
       meta: record.meta ?? null,
       step: record.step ?? null,
       resumable: record.resumable === true,
+      resumedInto: record.resumeResult ?? null,
       error: null
     });
   }
@@ -249,6 +249,10 @@ async function projectState(projectId) {
     }
   }
   const keys = Array.isArray(index?.entries) ? index.entries.map((entry) => entry.sourceKey) : [];
+  // Content-mode (archive) reports carry no per-type counts; the index is the
+  // recorded truth for what was inventoried.
+  const typeCounts = {};
+  for (const entry of Array.isArray(index?.entries) ? index.entries : []) typeCounts[entry.contentType] = (typeCounts[entry.contentType] ?? 0) + 1;
   return {
     projectExists: await exists(path.join(root, 'project.json')),
     runs,
@@ -256,6 +260,7 @@ async function projectState(projectId) {
     report,
     indexEntries: keys.length,
     duplicateIndexKeys: keys.length - new Set(keys).size,
+    typeCounts,
     indexKeys: keys,
     batches,
     fullStateFiles
@@ -270,6 +275,29 @@ let child = null;
 let cdp = null;
 
 async function writeSessionScript() {
+  // On a normal host (--rootfs=/), run Xvfb from PATH with the host's own X11
+  // libraries, like the bounded-scan and guided suites. Chrooting into / and
+  // mounting a disposable /dev there would hide the host devices.
+  if (rootfs === '/') {
+    const native = [
+      '#!/bin/bash',
+      'set -e',
+      'APP=' + JSON.stringify(appDir),
+      'W=' + JSON.stringify(work),
+      'mkdir -p "$W/home" "$W/datahome" "$W/config" "$W/run"',
+      'chmod 700 "$W/run"',
+      'rm -rf "$W/config"; mkdir -p "$W/config"',
+      'Xvfb :' + DISPLAY_NUMBER + ' -screen 0 1366x900x24 -nolisten unix -nolisten local -listen tcp -ac >"$W/xvfb.log" 2>&1 &',
+      'echo $! >"$W/xvfb.pid"',
+      'for i in $(seq 1 80); do (exec 3<>/dev/tcp/127.0.0.1/' + (6000 + DISPLAY_NUMBER) + ') 2>/dev/null && { exec 3>&-; break; }; sleep 0.25; done',
+      'if ! (exec 3<>/dev/tcp/127.0.0.1/' + (6000 + DISPLAY_NUMBER) + ') 2>/dev/null; then echo XVFB_FAILED; cat "$W/xvfb.log"; exit 1; fi',
+      'export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run"',
+      'export DISPLAY=127.0.0.1:' + DISPLAY_NUMBER,
+      'exec env QMS_ISOLATED_TEST=1 "$APP/qortal-migration-studio" --qms-isolated-test --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=' + CDP_PORT + ' --remote-allow-origins=* >"$W/app.log" 2>&1'
+    ].join('\n');
+    await writeFile(sessionScript, native + '\n', { mode: 0o755 });
+    return;
+  }
   const script = [
     '#!/bin/bash',
     'set -e',
@@ -387,7 +415,6 @@ async function startApp() {
       child = spawn('bash', [sessionScript], { detached: true, stdio: 'ignore', env: { ...process.env } });
       cdp = await connectCdp();
       await waitFor(cdp, 'document.querySelector("[data-testid=app-shell]") !== null', 'app shell', 90000);
-      await cdp.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Advanced tools')?.click()");
       return;
     } catch (error) {
       lastError = error;
@@ -437,125 +464,58 @@ async function stopApp() {
   await sleep(800);
 }
 
-async function waitFor(connection, expression, label, timeoutMs = 90000) {
+// ---------------------------------------------------------------------------
+// Guided-studio steps
+// ---------------------------------------------------------------------------
+
+const projects = {};
+
+async function startSelection(key, content) {
+  await openProject(cdp, projects[key].name);
+  await chooseContent(cdp, content);
+  await checkSelectedContent(cdp);
+}
+
+function settled(key, options) {
+  return waitWorkflowSettled(cdp, dataRoot, projects[key].projectId, options);
+}
+
+function runsOf(state, kind, runState) {
+  return state.runs.filter((run) => run.kind === kind && (!runState || run.state === runState));
+}
+
+async function waitRunState(projectId, kind, runState, timeoutMs = 120000) {
+  const started = Date.now();
+  let state = null;
+  while (Date.now() - started < timeoutMs) {
+    state = await projectState(projectId);
+    const run = state.runs.find((entry) => entry.kind === kind && entry.state === runState);
+    if (run) return { state, run };
+    await sleep(500);
+  }
+  throw new Error('no ' + kind + ' run reached ' + runState + ': ' + JSON.stringify(state?.runs.map((run) => [run.kind, run.state])));
+}
+
+async function waitFullContentCheckpoint(projectId, timeoutMs = 120000) {
+  // Pause only after the full scan has a durable content cursor. Pausing at
+  // 'connect' produces a checkpoint without full-scan-state.json, which does
+  // not prove the interrupted-archive case.
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
-    const value = await connection.evaluate(expression).catch(() => false);
-    if (value) return value;
-    await sleep(200);
+    const state = await projectState(projectId);
+    const full = state.fullStateFiles[0]?.state ?? null;
+    if (full && Number(full.contentProcessed ?? 0) > 0) return state;
+    await sleep(250);
   }
-  throw new Error('timed out waiting for ' + label);
+  throw new Error('full archive read did not reach a content checkpoint');
 }
 
-function clickButton(label) {
-  return '(() => { const button = [...document.querySelectorAll("button")].find((entry) => entry.textContent.trim() === ' + JSON.stringify(label) + '); if (!button || button.disabled) return false; button.click(); return true; })()';
+async function waitVisible(text, label, timeoutMs = 120000) {
+  return waitFor(cdp, 'document.body.innerText.includes(' + JSON.stringify(text) + ')', label ?? text, timeoutMs);
 }
 
-async function click(connection, label) {
-  const clicked = await waitFor(connection, clickButton(label), 'click ' + label);
-  if (!clicked) throw new Error('could not click ' + label);
-}
-
-async function openProject(connection, projectId) {
-  const card = '[data-testid="project-' + projectId + '"]';
-  await waitFor(connection, '!!document.querySelector(' + JSON.stringify(card) + ')', 'project card ' + projectId);
-  const opened = await connection.evaluate('(() => { const card = document.querySelector(' + JSON.stringify(card) + '); const button = [...card.querySelectorAll("button")].find((entry) => entry.textContent.trim() === "Continue this site"); if (!button) return false; button.click(); return true; })()');
-  if (!opened) throw new Error('Continue this site button missing for ' + projectId);
-  await sleep(600);
-  if (await connection.evaluate('!!document.querySelector("[data-testid=stale-lock-banner]")')) {
-    await click(connection, 'Recover project');
-    await waitFor(connection, 'document.body.innerText.includes("Recovery") && !document.querySelector("[data-testid=stale-lock-banner]")', 'safe stale-lock recovery');
-    await backToDashboard(connection);
-    return openProject(connection, projectId);
-  }
-  return connection.evaluate('({ text: document.body.innerText.slice(0, 400), dashboard: document.body.innerText.includes("Your migration projects") })');
-}
-
-async function openWizardStep(connection, projectId, marker) {
-  await openProject(connection, projectId);
-  // Opening/recovering a project is asynchronous. A fixed 600 ms observation
-  // can miss a late stale-lock banner on a cold CI runner.
-  await waitFor(connection, 'document.body.innerText.includes(' + JSON.stringify(marker) + ') || !!document.querySelector("[data-testid=stale-lock-banner]")', 'wizard or explicit recovery for ' + marker, 120000);
-  if (await connection.evaluate('!!document.querySelector("[data-testid=stale-lock-banner]")')) {
-    await click(connection, 'Recover project');
-    await waitFor(connection, '!document.querySelector("[data-testid=stale-lock-banner]") && document.body.innerText.includes("Recovery")', 'recovered project');
-    await backToDashboard(connection);
-    await openProject(connection, projectId);
-  }
-  await waitFor(connection, 'document.body.innerText.includes(' + JSON.stringify(marker) + ')', 'wizard marker ' + marker, 120000);
-}
-
-async function backToDashboard(connection) {
-  await click(connection, 'Dashboard');
-  await waitFor(connection, 'document.body.innerText.includes("Your migration projects")', 'dashboard', 60000);
-}
-
-async function setValue(connection, selectorExpression, value, inputKind = 'HTMLInputElement') {
-  return connection.evaluate('(() => { const input = ' + selectorExpression + '; if (!input) return false; const setter = Object.getOwnPropertyDescriptor(window.' + inputKind + '.prototype, "value").set; setter.call(input, ' + JSON.stringify(value) + '); input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
-}
-
-function inputByLabel(labelText) {
-  return '(() => { const label = [...document.querySelectorAll("label")].find((node) => (node.innerText || "").includes(' + JSON.stringify(labelText) + ')); return label ? label.querySelector("input, textarea") : null; })()';
-}
-
-async function setInputByLabel(connection, labelText, value, kind = 'HTMLInputElement') {
-  const ok = await setValue(connection, inputByLabel(labelText), value, kind);
-  if (!ok) throw new Error('input not found: ' + labelText);
-}
-
-async function scanSnapshot(connection) {
-  return connection.evaluate('(() => { const panel = document.querySelector("[data-testid=source-scan]"); const error = document.querySelector("[data-testid=scan-error]"); return { text: panel ? panel.innerText : "", error: error ? error.innerText : null, telemetry: (document.querySelector("[data-testid=scan-telemetry]") || {}).innerText || null, body: document.body.innerText }; })()');
-}
-
-async function waitScanOutcome(connection, timeoutMs = 240000) {
-  const started = Date.now();
-  let last = null;
-  while (Date.now() - started < timeoutMs) {
-    last = await scanSnapshot(connection);
-    if (last.error) return { outcome: 'error', ...last };
-    // Older builds render the failure only above the (long) wizard step; detect
-    // the same engine error text so the harness reports the real cause instead
-    // of waiting for a completion that can never arrive.
-    if (/An explicit scan mode is required|Source scan failed|Resume failed|Engine host is not running|Engine host connection closed|Source scan did not complete/i.test(last.body)) {
-      return { outcome: 'error', ...last };
-    }
-    if (/Quick scan complete within its request budget|Full inventory complete|Last completed (quick|full)/.test(last.body)) {
-      return { outcome: 'completed', ...last };
-    }
-    if (last.body.includes('Scan cancelled.')) return { outcome: 'cancelled', ...last };
-    await sleep(300);
-  }
-  throw new Error('scan did not settle: ' + JSON.stringify(last?.text?.slice(0, 400)));
-}
-
-async function clickScanRadio(connection, labelText) {
-  const ok = await connection.evaluate('(() => { const label = [...document.querySelectorAll("label")].find((node) => (node.innerText || "").includes(' + JSON.stringify(labelText) + ')); if (!label) return false; const input = label.querySelector("input"); if (!input) return false; input.click(); return true; })()');
-  if (!ok) throw new Error('scan radio not found: ' + labelText);
-  await sleep(300);
-}
-
-async function tickCheckbox(connection, labelText) {
-  const ok = await connection.evaluate('(() => { const label = [...document.querySelectorAll("label")].find((node) => (node.innerText || "").includes(' + JSON.stringify(labelText) + ')); if (!label) return false; const input = label.querySelector("input[type=checkbox]"); if (!input) return false; input.click(); return true; })()');
-  if (!ok) throw new Error('checkbox not found: ' + labelText);
-  await sleep(250);
-}
-
-async function setQuickLimit(connection, limit) {
-  await setInputByLabel(connection, 'Index up to', String(limit));
-}
-
-async function waitPauseReady(connection, timeoutMs = 60000) {
-  return waitFor(connection, '!![...document.querySelectorAll("button")].find((entry) => entry.textContent.trim() === "Pause" && !entry.disabled)', 'pause enabled', timeoutMs);
-}
-
-async function startFullInventory(connection) {
-  await clickScanRadio(connection, 'Full site inventory');
-  await tickCheckbox(connection, 'I understand this can crawl the entire site');
-  await click(connection, 'Run full inventory');
-}
-
-async function waitInterruptedBanner(connection, timeoutMs = 60000) {
-  return waitFor(connection, '!!document.querySelector("[data-testid=interrupted-scan]")', 'interrupted scan banner', timeoutMs);
+async function stepAlert(timeoutMs = 90000) {
+  return waitFor(cdp, '(() => { const alert = document.querySelector(".guided-main [role=alert]"); return alert ? alert.innerText : false; })()', 'visible error', timeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -579,7 +539,7 @@ async function record(name, label, body) {
   }
   try {
     const value = await body();
-    results[name] = { control: label, status: 'PASS', ...value };
+    results[name] = { control: label, ...value, status: 'PASS' };
     stage(name + ' PASS');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -597,7 +557,9 @@ async function main() {
   const small = await startWordpressFixtureServer({ data: createFixtureData() });
   const medium = await startWordpressFixtureServer({
     data: createLargeFixtureData({ posts: 1200, media: 600, categories: 60, tags: 12 }),
-    delayMs: 300
+    // Slow enough that Pause safely and Cancel reach a running archive read
+    // (the guided archive read skips taxonomy and media enumeration).
+    delayMs: 1500
   });
   const badHtml = await startBadHtmlServer();
   const hanging = await startHangingPostsServer();
@@ -609,7 +571,6 @@ async function main() {
     partialPages: { posts: 0.45 }
   });
 
-  const projects = {};
   const seed = async (key, server, options) => {
     projects[key] = await seedProject(server.url, options);
     return projects[key];
@@ -622,9 +583,9 @@ async function main() {
     await seed('D', medium, { name: 'Functional D pause', qdnName: 'FunctionalDPause', contentTypes: ['post'], batchSize: 300 });
     await seed('E', medium, { name: 'Functional E cancel', qdnName: 'FunctionalECancel', contentTypes: ['post'], batchSize: 300 });
     await seed('F', medium, { name: 'Functional F restart', qdnName: 'FunctionalFRestart', contentTypes: ['post'], batchSize: 300 });
-    await seed('G1', small, { name: 'Functional G1 connection', qdnName: 'FunctionalG1Conn', step: 2, completedSteps: [1], sourceUrl: 'http://127.0.0.1:9' });
-    await seed('G2', badHtml, { name: 'Functional G2 invalid', qdnName: 'FunctionalG2Invalid', step: 2, completedSteps: [1] });
-    await seed('G3', hanging, { name: 'Functional G3 timeout', qdnName: 'FunctionalG3Timeout', contentTypes: ['post'], step: 4, sourceExtra: { timeoutMs: 1200 } });
+    await seed('G1', small, { name: 'Functional G1 connection', qdnName: 'FunctionalG1Conn', step: 0, sourceUrl: 'http://127.0.0.1:9' });
+    await seed('G2', badHtml, { name: 'Functional G2 invalid', qdnName: 'FunctionalG2Invalid', step: 0 });
+    await seed('G3', hanging, { name: 'Functional G3 timeout', qdnName: 'FunctionalG3Timeout', contentTypes: ['post'], sourceExtra: { timeoutMs: 1200 } });
     await seed('G4', small, { name: 'Functional G4 engine', qdnName: 'FunctionalG4Engine', contentTypes: ['post'] });
     await seed('I', small, { name: 'Functional I plan review', qdnName: 'FunctionalIPlanReview', contentTypes: ['post'], batchSize: 3 });
     await seed('J', shortPage, { name: 'Functional J short page', qdnName: 'FunctionalJShortPage', contentTypes: ['post'], batchSize: 3 });
@@ -633,16 +594,15 @@ async function main() {
     evidence.fixtures = { small: small.url, medium: medium.url, badHtml: badHtml.url, hanging: hanging.url };
     stage('fixtures and projects ready');
 
-    // ---------------- Session 1: A, B, C ----------------
+    // ---------------- Session 1: A, B, C, I, J ----------------
     await startApp();
-    await openWizardStep(cdp, projects.A.projectId, 'Import preferences');
-    await record('A', 'Direct Run quick scan', async () => {
-      await setQuickLimit(cdp, 3);
-      await click(cdp, 'Run quick scan');
-      const outcome = await waitScanOutcome(cdp);
-      if (outcome.outcome !== 'completed') throw new Error('quick scan did not complete: ' + outcome.outcome + ' ' + (outcome.error ?? ''));
+    await record('A', 'Try a few recent items indexes the selection with dependencies', async () => {
+      await startSelection('A', { mode: 'sample', limit: 5, posts: true, pages: false });
+      const { state: job, text } = await settled('A');
+      if (job.status !== 'review') throw new Error('selection did not reach review: ' + job.status + ' ' + (job.error?.message ?? ''));
+      if (!text.includes('Ready to review')) throw new Error('review state is not visible: ' + text.slice(0, 600));
       const state = await projectState(projects.A.projectId);
-      const completed = state.runs.filter((run) => run.kind === 'source.discover' && run.state === 'completed');
+      const completed = runsOf(state, 'source.discover', 'completed');
       if (completed.length !== 1) throw new Error('expected one completed discovery run, saw ' + completed.length);
       if (!state.latest || state.latest.mode !== 'quick') throw new Error('latest scan is not quick: ' + JSON.stringify(state.latest?.mode));
       const counts = state.report?.counts ?? {};
@@ -650,98 +610,78 @@ async function main() {
       if (Number(counts.categories) + Number(counts.tags) < 1) throw new Error('no referenced taxonomy indexed');
       if (Number(counts.media) < 1) throw new Error('no referenced media dependency indexed');
       if (state.duplicateIndexKeys !== 0) throw new Error('duplicate index keys: ' + state.duplicateIndexKeys);
-      return { outcome: 'completed', ui: { scan: outcome.text.slice(0, 500), telemetry: outcome.telemetry }, run: completed[0].id, latest: { mode: state.latest.mode, batchId: state.latest.batchId, counts, scope: state.latest.scope }, indexEntries: state.indexEntries, duplicateIndexKeys: state.duplicateIndexKeys };
+      if (job.total !== 3) throw new Error('workflow selected ' + job.total + ' items instead of 3');
+      return { outcome: 'completed', ui: text.slice(0, 600), run: completed[0].id, latest: { mode: state.latest.mode, batchId: state.latest.batchId, counts, scope: state.latest.scope }, indexEntries: state.indexEntries, duplicateIndexKeys: state.duplicateIndexKeys };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.B.projectId, 'Import preferences');
-    await record('B', 'Confirm quick scan and continue', async () => {
-      await setQuickLimit(cdp, 3);
-      await click(cdp, 'Continue');
-      await waitFor(cdp, '!!document.querySelector("[data-testid=scan-confirmation]")', 'scan confirmation', 30000);
-      await click(cdp, 'Confirm quick scan and continue');
-      await waitFor(cdp, '!!document.querySelector("[data-testid=plan-review]")', 'plan review', 180000);
-      const review = await cdp.evaluate('(() => { const panel = document.querySelector("[data-testid=plan-review]"); const badge = panel ? panel.querySelector(".badge") : null; return { text: panel ? panel.innerText : "", badge: badge ? badge.innerText.trim() : null }; })()');
-      const text = review.text;
-      if (!/Selected:\s*3\b/.test(text)) throw new Error('plan did not select 3 items: ' + text.slice(0, 400));
-      if (review.badge !== 'ready') throw new Error('plan status is ' + review.badge + ': ' + text.slice(0, 400));
+    await record('B', 'Selection review shows a ready three-item plan', async () => {
+      await startSelection('B', { mode: 'sample', limit: 5, posts: true, pages: false });
+      const { state: job, text } = await settled('B');
+      if (job.status !== 'review') throw new Error('selection did not reach review: ' + job.status + ' ' + (job.error?.message ?? ''));
+      const plan = job.preview;
+      if (!plan) throw new Error('no plan preview recorded');
+      if (Number(plan.stats?.selected) !== 3) throw new Error('plan did not select 3 items: ' + JSON.stringify(plan.stats));
+      if (plan.status !== 'ready') throw new Error('plan status is ' + plan.status + ': ' + JSON.stringify(plan.errors ?? []));
+      if (!/Next group\s*3 items/.test(text)) throw new Error('plan summary is not visible: ' + text.slice(0, 800));
       const state = await projectState(projects.B.projectId);
-      const completed = state.runs.filter((run) => run.kind === 'source.discover' && run.state === 'completed');
-      if (completed.length !== 1) throw new Error('expected one completed discovery run');
-      return { planText: text.slice(0, 600), latest: { mode: state.latest?.mode, counts: state.report?.counts } };
+      if (runsOf(state, 'source.discover', 'completed').length !== 1) throw new Error('expected one completed discovery run');
+      return { planStatus: plan.status, selected: plan.stats.selected, ui: text.slice(0, 800), latest: { mode: state.latest?.mode, counts: state.report?.counts } };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.C.projectId, 'Import preferences');
-    await record('C', 'Full inventory on a small fixture', async () => {
-      await startFullInventory(cdp);
-      const outcome = await waitScanOutcome(cdp, 300000);
-      if (outcome.outcome !== 'completed') throw new Error('full inventory did not complete: ' + outcome.outcome + ' ' + (outcome.error ?? ''));
+    await record('C', 'Whole archive on a small fixture', async () => {
+      await startSelection('C', { mode: 'archive', posts: true, pages: true });
+      const { state: job, text } = await settled('C', { timeoutMs: 300000 });
+      if (job.status !== 'review') throw new Error('archive read did not reach review: ' + job.status + ' ' + (job.error?.message ?? ''));
       const state = await projectState(projects.C.projectId);
-      const completed = state.runs.filter((run) => run.kind === 'source.discover' && run.state === 'completed');
-      if (completed.length !== 1) throw new Error('expected one completed discovery run');
-      if (state.latest?.mode !== 'full') throw new Error('latest scan is not full: ' + state.latest?.mode);
-      const counts = state.report?.counts ?? {};
-      if (Number(counts.posts) !== 3 || Number(counts.pages) !== 2) {
-        throw new Error('unexpected full-inventory counts: ' + JSON.stringify(counts));
+      if (runsOf(state, 'source.discover', 'completed').length !== 1) throw new Error('expected one completed discovery run');
+      // The guided whole-archive read is the engine's 'content' inventory: every
+      // selected post/page, with referenced (not enumerated) dependencies.
+      if (state.latest?.mode !== ARCHIVE_MODE) throw new Error('latest scan is not the archive inventory: ' + state.latest?.mode);
+      const counts = state.typeCounts;
+      if (Number(counts.post) !== 3 || Number(counts.page) !== 2 || state.indexEntries !== 5) {
+        throw new Error('unexpected archive inventory: ' + JSON.stringify(counts));
       }
-      return { outcome: 'completed', counts, latest: { mode: state.latest.mode, batchId: state.latest.batchId }, ui: outcome.text.slice(0, 400) };
+      if (state.duplicateIndexKeys !== 0) throw new Error('duplicate index keys: ' + state.duplicateIndexKeys);
+      if (job.total !== 5) throw new Error('workflow selected ' + job.total + ' items instead of 5');
+      return { outcome: 'completed', counts, latest: { mode: state.latest.mode, batchId: state.latest.batchId }, ui: text.slice(0, 400) };
     });
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.I.projectId, 'Import preferences');
-    await record('I', 'Plan Review entry: one plan.create, no stale error (BUG-005)', async () => {
-      await setQuickLimit(cdp, 3);
-      await click(cdp, 'Run quick scan');
-      const scanOutcome = await waitScanOutcome(cdp, 180000);
-      if (scanOutcome.outcome !== 'completed') throw new Error('quick scan did not complete: ' + scanOutcome.outcome + ' ' + (scanOutcome.error ?? ''));
-      const scanPanel = await cdp.evaluate('document.querySelector("[data-testid=source-scan]").innerText');
-      if (!/Posts indexed:\s*3\b/.test(scanPanel)) throw new Error('quick scan indexed fewer than three posts: ' + scanPanel.slice(0, 800));
 
-      // Import preferences -> Plan Review. This is the path that used to
-      // start two plan.create operations and leave "Another plan.create..."
-      // beside a ready plan.
-      await click(cdp, 'Continue');
-      await waitFor(cdp, '!!document.querySelector("[data-testid=plan-review]")', 'plan review', 180000);
-      await waitFor(cdp, '(() => { const p = document.querySelector("[data-testid=plan-review]"); const b = p && p.querySelector(".badge"); return !!b && !!b.innerText.trim(); })()', 'plan badge', 60000);
-      await sleep(2000);
-      const review = await cdp.evaluate('(() => { const panel = document.querySelector("[data-testid=plan-review]"); const badge = panel ? panel.querySelector(".badge") : null; return { text: panel ? panel.innerText : "", badge: badge ? badge.innerText.trim() : null, body: document.body.innerText }; })()');
+    await record('I', 'Review entry: one plan.create, no stale error (BUG-005)', async () => {
+      await startSelection('I', { mode: 'sample', limit: 5, posts: true, pages: false });
+      const { state: job } = await settled('I');
+      if (job.status !== 'review') throw new Error('selection did not reach review: ' + job.status + ' ' + (job.error?.message ?? ''));
+      // Let the renderer poll a few more times: the old bug rendered a second
+      // plan.create error beside a ready plan after review appeared.
+      await sleep(4000);
+      const body = await visibleText(cdp);
       const state = await projectState(projects.I.projectId);
-      const planRuns = state.runs.filter((run) => run.kind === 'plan.create');
-      const planError = /Another plan\.create[^\n]*/.exec(review.body)?.[0] ?? null;
-      if (review.badge !== 'ready') throw new Error('plan status is ' + review.badge + ': ' + review.text.slice(0, 600));
-      if (!/Selected:\s*3\b/.test(review.text)) throw new Error('plan did not select 3 items: ' + review.text.slice(0, 600));
+      const planRuns = runsOf(state, 'plan.create');
+      const planError = /Another plan\.create[^\n]*/.exec(body)?.[0] ?? null;
+      if (job.preview?.status !== 'ready') throw new Error('plan status is ' + job.preview?.status);
+      if (Number(job.preview?.stats?.selected) !== 3) throw new Error('plan did not select 3 items');
       if (planError) throw new Error('stale plan.create error rendered: ' + planError);
-      if (/Planning failed/.test(review.body)) throw new Error('planning failure banner rendered next to a ready plan');
+      if (/Planning failed|This step needs attention/.test(body)) throw new Error('failure banner rendered next to a ready plan');
       if (planRuns.length !== 1) throw new Error('expected exactly one plan.create run, saw ' + planRuns.length);
-      return {
-        badge: review.badge,
-        planRuns: planRuns.length,
-        planText: review.text.slice(0, 700),
-        scanPanel: scanPanel.slice(0, 500),
-        stalePlanError: null
-      };
+      return { planStatus: job.preview.status, planRuns: planRuns.length, ui: body.slice(0, 700), stalePlanError: null };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.J.projectId, 'Import preferences');
     await record('J', 'NASA-shaped short page still fills the requested window', async () => {
-      await setQuickLimit(cdp, 3);
       const requestsBefore = shortPage.requests.length;
-      await click(cdp, 'Run quick scan');
-      const outcome = await waitScanOutcome(cdp, 180000);
-      if (outcome.outcome !== 'completed') throw new Error('short-page quick scan did not complete: ' + outcome.outcome + ' ' + (outcome.error ?? ''));
-      const panel = await cdp.evaluate('document.querySelector("[data-testid=source-scan]").innerText');
+      await startSelection('J', { mode: 'sample', limit: 5, posts: true, pages: false });
+      const { state: job, text } = await settled('J');
       const state = await projectState(projects.J.projectId);
       const postRequests = shortPage.requests.slice(requestsBefore).filter((request) => request.path.endsWith('/wp-json/wp/v2/posts'));
       const result = {
-        panel: panel.slice(0, 600),
+        workflowStatus: job.status,
+        total: job.total,
         counts: state.report?.counts ?? null,
         scope: state.report?.scope ?? null,
         postRequests: postRequests.map((request) => ({ per_page: request.query.per_page, page: request.query.page })),
-        underReturnedNotice: /Source returned a short page|returned fewer|QMS indexed exactly/.test(panel)
+        ui: text.slice(0, 600)
       };
-      if (!/Posts indexed:\s*3\b/.test(panel)) throw new Error('short-page source indexed fewer than three posts: ' + JSON.stringify(result));
-      if (Number(state.report?.counts?.posts) !== 3) throw new Error('recorded short-page count is ' + state.report?.counts?.posts);
+      if (job.status !== 'review') throw new Error('short-page selection did not reach review: ' + JSON.stringify(result));
+      if (Number(state.report?.counts?.posts) !== 5) throw new Error('short-page source indexed ' + state.report?.counts?.posts + ' posts instead of 5: ' + JSON.stringify(result));
+      if (job.total !== 5) throw new Error('workflow selected ' + job.total + ' items instead of 5');
       if (postRequests.length !== 1 || postRequests[0].query.per_page !== '100') {
         throw new Error('quick scan did not request one full page: ' + JSON.stringify(result));
       }
@@ -751,144 +691,129 @@ async function main() {
 
     // ---------------- Session 2: D, E, F ----------------
     await startApp();
-    await openWizardStep(cdp, projects.D.projectId, 'Import preferences');
-    await record('D', 'Pause then Resume', async () => {
-      await startFullInventory(cdp);
-      await waitPauseReady(cdp, 90000);
+    await record('D', 'Pause safely then Continue saved work', async () => {
+      await startSelection('D', { mode: 'archive', posts: true, pages: false });
+      await waitFullContentCheckpoint(projects.D.projectId);
+      await waitRunning(cdp);
       const beforePause = medium.requests.filter((request) => request.path.endsWith('/wp-json/wp/v2/posts')).length;
-      await click(cdp, 'Pause');
-      await waitFor(cdp, 'document.body.innerText.includes("Scan paused at the last durable checkpoint")', 'paused acknowledgement', 120000);
-      await waitInterruptedBanner(cdp, 60000);
-      await click(cdp, 'Resume interrupted scan from checkpoint');
-      const outcome = await waitScanOutcome(cdp, 300000);
-      if (outcome.outcome !== 'completed') throw new Error('resume did not complete: ' + outcome.outcome + ' ' + (outcome.error ?? ''));
+      await click(cdp, 'Pause safely');
+      const { state: pausedJob } = await settled('D', { accept: ['paused'], timeoutMs: 120000 });
+      const { state: pausedState, run: pausedRun } = await waitRunState(projects.D.projectId, 'source.discover', 'paused');
+      const pausedBatch = pausedState.fullStateFiles[0]?.batch ?? null;
+      if (!pausedBatch) throw new Error('no archive checkpoint (full-scan-state.json) at pause');
+      await waitVisible('Continue saved work');
+      await click(cdp, 'Continue saved work');
+      const { state: job } = await settled('D', { timeoutMs: 300000, accept: ['review', 'failed', 'cancelled'] });
+      if (job.status !== 'review') throw new Error('continue did not complete: ' + job.status + ' ' + (job.error?.message ?? ''));
       const state = await projectState(projects.D.projectId);
-      const completed = state.runs.filter((run) => run.kind === 'source.discover' && run.state === 'completed');
+      const completed = runsOf(state, 'source.discover', 'completed');
       if (completed.length !== 1) throw new Error('expected one completed discovery run after resume, saw ' + completed.length);
-      if (state.latest?.mode !== 'full') throw new Error('resumed scan is not full');
-      if (Number(state.report?.counts?.posts) !== 1200) throw new Error('resumed index has ' + state.report?.counts?.posts + ' posts');
+      // Continue resumes the paused run from its checkpoint: the paused run is
+      // marked resumed into the completing run, which finishes the same batch.
+      const original = state.runs.find((run) => run.id === pausedRun.id);
+      if (original?.state !== 'resumed' || original.resumedInto !== completed[0].id) {
+        throw new Error('continue did not resume the paused run: ' + JSON.stringify(original));
+      }
+      if (state.latest?.batchId !== pausedBatch) throw new Error('resume finished batch ' + state.latest?.batchId + ' instead of checkpoint ' + pausedBatch);
+      if (state.latest?.mode !== ARCHIVE_MODE) throw new Error('resumed scan is not the archive inventory: ' + state.latest?.mode);
+      if (Number(state.typeCounts.post) !== 1200 || state.indexEntries !== 1200) throw new Error('resumed index has ' + state.indexEntries + ' entries: ' + JSON.stringify(state.typeCounts));
       if (state.duplicateIndexKeys !== 0) throw new Error('resume duplicated ' + state.duplicateIndexKeys + ' index keys');
       const afterResume = medium.requests.filter((request) => request.path.endsWith('/wp-json/wp/v2/posts')).length;
-      return { outcome: 'completed', postsRequestsBeforePause: beforePause, postsRequestsAfterResume: afterResume, counts: state.report?.counts, duplicates: state.duplicateIndexKeys };
+      return { outcome: 'completed', pausedMessage: pausedJob.message, pausedRun: pausedRun.id, resumedRun: completed[0].id, batch: pausedBatch, postsRequestsBeforePause: beforePause, postsRequestsAfterResume: afterResume, counts: state.typeCounts, duplicates: state.duplicateIndexKeys };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.E.projectId, 'Import preferences');
-    await record('E', 'Cancel a running scan', async () => {
-      await startFullInventory(cdp);
-      await waitPauseReady(cdp, 90000);
-      await click(cdp, 'Cancel scan');
-      await waitFor(cdp, 'document.body.innerText.includes("Scan cancelled.")', 'cancel acknowledgement', 120000);
-      const started = Date.now();
-      let state = null;
-      while (Date.now() - started < 60000) {
-        state = await projectState(projects.E.projectId);
-        if (state.runs.some((run) => run.kind === 'source.discover' && run.state === 'cancelled')) break;
-        await sleep(500);
-      }
-      if (!state?.runs.some((run) => run.kind === 'source.discover' && run.state === 'cancelled')) throw new Error('no cancelled discovery run recorded');
+    await record('E', 'Cancel this operation', async () => {
+      await startSelection('E', { mode: 'archive', posts: true, pages: false });
+      await waitRunning(cdp);
+      await click(cdp, 'Cancel this operation');
+      await settled('E', { accept: ['cancelled'], timeoutMs: 120000 });
+      await waitVisible('This selection was cancelled.', 'cancel acknowledgement');
+      const { state } = await waitRunState(projects.E.projectId, 'source.discover', 'cancelled', 60000);
       if (!state.projectExists) throw new Error('project was not preserved');
-      if (state.latest?.runId && state.latest.runId === state.runs.find((run) => run.state === 'cancelled')?.id) throw new Error('cancelled run became latest');
+      const cancelled = state.runs.find((run) => run.kind === 'source.discover' && run.state === 'cancelled');
+      if (state.latest?.runId && state.latest.runId === cancelled?.id) throw new Error('cancelled run became latest');
       return { cancelled: true, projectExists: state.projectExists, latestBeforeCancel: state.latest?.batchId ?? null };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.F.projectId, 'Import preferences');
-    await record('F', 'Interrupted Full checkpoint, then independent Quick scan', async () => {
-      await startFullInventory(cdp);
-      // Pause only after the full scan has a durable content cursor. Pausing at
-      // 'connect' produces a checkpoint without full-scan-state.json, which is
-      // not the owner's situation and does not prove the foreign-checkpoint case.
-      const started = Date.now();
-      let progressed = null;
-      while (Date.now() - started < 120000) {
-        progressed = await projectState(projects.F.projectId);
-        const full = progressed.fullStateFiles[0]?.state ?? null;
-        if (full && Number(full.contentProcessed ?? 0) > 0) break;
-        await sleep(500);
-      }
-      const full = progressed?.fullStateFiles[0]?.state ?? null;
-      if (!full || Number(full.contentProcessed ?? 0) === 0) {
-        throw new Error('full inventory did not reach a content checkpoint before pause');
-      }
-      await waitPauseReady(cdp, 90000);
-      await click(cdp, 'Pause');
-      await waitFor(cdp, 'document.body.innerText.includes("Scan paused at the last durable checkpoint")', 'paused acknowledgement', 120000);
-      const pausedState = await projectState(projects.F.projectId);
-      const pausedRun = pausedState.runs.find((run) => run.kind === 'source.discover' && run.state === 'paused');
-      if (!pausedRun) throw new Error('no paused full run before restart');
+    await record('F', 'Interrupted archive checkpoint survives restart, then an independent recent-items selection', async () => {
+      await startSelection('F', { mode: 'archive', posts: true, pages: false });
+      await waitFullContentCheckpoint(projects.F.projectId);
+      await waitRunning(cdp);
+      await click(cdp, 'Pause safely');
+      await settled('F', { accept: ['paused'], timeoutMs: 120000 });
+      const { state: pausedState, run: pausedRun } = await waitRunState(projects.F.projectId, 'source.discover', 'paused');
       const pausedBatch = pausedState.fullStateFiles[0] ?? null;
       if (!pausedBatch) throw new Error('no full-scan-state.json before restart');
 
       await stopApp();
       await startApp();
-      await openWizardStep(cdp, projects.F.projectId, 'Import preferences');
-      await waitInterruptedBanner(cdp, 120000);
-      const banner = await cdp.evaluate('document.querySelector("[data-testid=interrupted-scan]").innerText');
-      if (!/full/i.test(banner)) throw new Error('interrupted banner does not describe the full checkpoint: ' + banner);
-      await setQuickLimit(cdp, 3);
-      await click(cdp, 'Run quick scan');
-      const outcome = await waitScanOutcome(cdp, 180000);
-      if (outcome.outcome !== 'completed') throw new Error('new quick scan failed while a full checkpoint existed: ' + outcome.outcome + ' ' + (outcome.error ?? ''));
+      await openProject(cdp, projects.F.name);
+      await waitVisible('Continue saved work', 'saved work after restart');
+      const afterRestart = await workflowState(dataRoot, projects.F.projectId);
+      if (afterRestart?.status !== 'paused' || afterRestart?.config?.mode !== 'archive') throw new Error('archive checkpoint not offered after restart: ' + JSON.stringify({ status: afterRestart?.status, mode: afterRestart?.config?.mode }));
+      await click(cdp, 'Review selection');
+      await chooseContent(cdp, { mode: 'sample', limit: 5, posts: true, pages: false });
+      await checkSelectedContent(cdp);
+      const { state: job } = await settled('F', { accept: ['review', 'failed', 'cancelled'] });
+      if (job.status !== 'review') throw new Error('new recent-items selection failed while an archive checkpoint existed: ' + job.status + ' ' + (job.error?.message ?? ''));
       const state = await projectState(projects.F.projectId);
       const quick = state.runs.find((run) => run.kind === 'source.discover' && run.state === 'completed' && run.meta?.mode === 'quick');
       if (!quick) throw new Error('no completed quick run');
       if (state.latest?.mode !== 'quick') throw new Error('latest is not the new quick scan');
       const stillPaused = state.runs.find((run) => run.id === pausedRun.id);
-      if (stillPaused?.state !== 'paused') throw new Error('full checkpoint changed state: ' + stillPaused?.state);
-      if (!state.fullStateFiles.some((entry) => entry.batch === pausedBatch.batch)) throw new Error('full checkpoint file disappeared');
-      if (Number(state.report?.counts?.posts) !== 3) throw new Error('quick scan indexed ' + state.report?.counts?.posts + ' posts');
-      return { quickRun: quick.id, quickMode: state.latest.mode, quickCounts: state.report?.counts, pausedRunStillPaused: true, fullCheckpointPreserved: pausedBatch.batch, banner };
+      if (stillPaused?.state !== 'paused') throw new Error('archive checkpoint changed state: ' + stillPaused?.state);
+      if (!state.fullStateFiles.some((entry) => entry.batch === pausedBatch.batch)) throw new Error('archive checkpoint file disappeared');
+      if (Number(state.report?.counts?.posts) !== 5) throw new Error('quick scan indexed ' + state.report?.counts?.posts + ' posts');
+      return { quickRun: quick.id, quickMode: state.latest.mode, quickCounts: state.report?.counts, pausedRunStillPaused: true, fullCheckpointPreserved: pausedBatch.batch, afterRestart: { status: afterRestart.status, message: afterRestart.message } };
     });
     await stopApp();
 
     // ---------------- Session 3: G failure paths ----------------
     await startApp();
-    await openWizardStep(cdp, projects.G1.projectId, 'Connect to WordPress');
     await record('G1', 'Connection failure is visible', async () => {
-      await setInputByLabel(cdp, 'WordPress site URL', 'http://127.0.0.1:9');
-      await click(cdp, 'Test connection');
-      const panel = await waitFor(cdp, '(() => { const card = [...document.querySelectorAll(".card")].find((node) => node.innerText.includes("Connect to WordPress")); if (!card) return false; const alert = card.querySelector("[role=alert], .alert"); return alert ? { text: card.innerText.slice(0, 2000), alert: alert.innerText } : false; })()', 'connection error', 60000);
-      if (!/SOURCE_|Connection failed|Could not reach/i.test(panel.alert)) throw new Error('no actionable connection error: ' + panel.alert.slice(0, 400));
-      return panel;
+      await openProject(cdp, projects.G1.name);
+      await setField(cdp, 'WordPress website address', 'http://127.0.0.1:9');
+      await click(cdp, 'Connect and continue');
+      const alert = await stepAlert(60000);
+      if (!/SOURCE_|Connection failed|Could not reach|Could not connect/i.test(alert)) throw new Error('no actionable connection error: ' + alert.slice(0, 400));
+      const stillOnWebsite = await cdp.evaluate('document.body.innerText.includes("Which website would you like to bring to Qortal?")');
+      if (!stillOnWebsite) throw new Error('a failed connection left the Website step');
+      return { alert };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.G2.projectId, 'Connect to WordPress');
     await record('G2', 'Invalid source is visible', async () => {
-      await setInputByLabel(cdp, 'WordPress site URL', badHtml.url);
-      await click(cdp, 'Test connection');
-      const panel = await waitFor(cdp, '(() => { const card = [...document.querySelectorAll(".card")].find((node) => node.innerText.includes("Connect to WordPress")); if (!card) return false; const alert = card.querySelector("[role=alert], .alert"); return alert ? { text: card.innerText.slice(0, 2000), alert: alert.innerText } : false; })()', 'invalid source error', 60000);
-      if (!/SOURCE_|not a WordPress|invalid/i.test(panel.alert)) throw new Error('no actionable invalid-source error: ' + panel.alert.slice(0, 400));
-      return panel;
+      await openProject(cdp, projects.G2.name);
+      await setField(cdp, 'WordPress website address', badHtml.url);
+      await click(cdp, 'Connect and continue');
+      const alert = await stepAlert(60000);
+      if (!/SOURCE_|not a WordPress|invalid|non-JSON response|Could not connect/i.test(alert)) throw new Error('no actionable invalid-source error: ' + alert.slice(0, 400));
+      const stillOnWebsite = await cdp.evaluate('document.body.innerText.includes("Which website would you like to bring to Qortal?")');
+      if (!stillOnWebsite) throw new Error('an invalid source left the Website step');
+      return { alert };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.G3.projectId, 'Import preferences');
-    await record('G3', 'API timeout is visible next to the scan controls', async () => {
-      await setQuickLimit(cdp, 3);
-      await click(cdp, 'Run quick scan');
-      const outcome = await waitScanOutcome(cdp, 60000);
-      if (outcome.outcome !== 'error') throw new Error('timeout scan did not surface an error: ' + outcome.outcome);
-      if (!/SOURCE_TIMEOUT|timed out/i.test(outcome.error ?? '')) throw new Error('error is not a timeout: ' + outcome.error);
-      const inPanel = await cdp.evaluate('(() => { const panel = document.querySelector("[data-testid=source-scan]"); const error = document.querySelector("[data-testid=scan-error]"); return !!panel && !!error && panel.contains(error); })()');
-      if (!inPanel) throw new Error('scan error is not rendered inside the source-scan controls');
-      return { error: outcome.error, visibleInScanPanel: inPanel };
+    await record('G3', 'API timeout is visible in the review step', async () => {
+      await startSelection('G3', { mode: 'sample', limit: 5, posts: true, pages: false });
+      const { state: job } = await settled('G3', { accept: ['failed', 'review', 'cancelled'], timeoutMs: 90000 });
+      if (job.status !== 'failed') throw new Error('timeout selection did not fail: ' + job.status);
+      await waitVisible('This step needs attention', 'step attention banner', 30000);
+      const alert = await stepAlert(30000);
+      if (!/SOURCE_TIMEOUT|timed out/i.test(alert)) throw new Error('error is not a timeout: ' + alert.slice(0, 400));
+      await waitVisible('Continue saved work', 'continue control beside the error', 30000);
+      return { error: job.error ?? null, alert };
     });
 
-    await backToDashboard(cdp);
-    await openWizardStep(cdp, projects.G4.projectId, 'Import preferences');
     await record('G4', 'Engine failure is visible', async () => {
+      await openProject(cdp, projects.G4.name);
+      await chooseContent(cdp, { mode: 'sample', limit: 5, posts: true, pages: false });
       const pids = execFileSync('pgrep', ['-f', 'resources/engine/bin/qms-host.js'], { encoding: 'utf8' }).trim().split(/\s+/).filter(Boolean);
       if (pids.length === 0) throw new Error('engine host process not found');
       for (const pid of pids) { try { process.kill(Number(pid), 'SIGKILL'); } catch {} }
       await sleep(1200);
-      await setQuickLimit(cdp, 3);
-      await click(cdp, 'Run quick scan');
-      const outcome = await waitScanOutcome(cdp, 60000);
-      if (outcome.outcome !== 'error') throw new Error('engine failure did not surface an error: ' + outcome.outcome);
-      if (!/Engine host|not running|closed/i.test(outcome.error ?? '')) throw new Error('unexpected engine error: ' + outcome.error);
-      return { error: outcome.error };
+      await checkSelectedContent(cdp);
+      const alert = await stepAlert(60000);
+      if (!/Engine host|not running|closed/i.test(alert)) throw new Error('unexpected engine error: ' + alert.slice(0, 400));
+      return { error: alert };
     });
     await stopApp();
   } finally {

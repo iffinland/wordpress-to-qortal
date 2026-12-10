@@ -4,7 +4,8 @@
  *
  * Seeds a finished local project (scan, single-post plan, verified media) with
  * the real engine, then drives the *packaged* app through the UI over CDP:
- * open project -> Publishing -> Generate handoff package -> Export ZIP.
+ * open project -> Project tools -> Publication details -> Generate handoff
+ * package -> Export ZIP.
  * Asserts the window never goes blank, validates the ZIP manifest and every
  * SHA-256, restarts the app and reopens the prepared handoff.
  *
@@ -18,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
 import { createEngine } from '../../lib/engine/index.js';
+import { openProject, openProjectTool } from './guided-driver.mjs';
 import { fixedDiskProbe } from '../../lib/engine/disk.js';
 import { GIB } from '../../lib/engine/config.js';
 import { startWordpressFixtureServer } from '../../test-support/wordpress/fixtureServer.js';
@@ -94,12 +96,15 @@ async function seedProject() {
   let handle = null;
   try {
     const project = await engine.projects.create({
-      name: 'AstuAeda acceptance',
+      name: PROJECT_NAME,
       source: { adapter: 'wordpress', baseUrl: wp.url },
-      target: { qdnName: 'AcceptanceName', siteName: 'AstuAeda acceptance' },
+      target: { qdnName: 'AcceptanceName', siteName: PROJECT_NAME },
       settings: {
         disk: { reserveBytes: 0, maxBytesPerRun: 0 },
-        media: { allowLoopback: true, allowExternalMedia: true, maxRetries: 0, retryDelayMs: 0 }
+        media: { allowLoopback: true, allowExternalMedia: true, maxRetries: 0, retryDelayMs: 0 },
+        // The website settings the guided studio stores when a user checks the
+        // selected content (GuidedStudio preview): the default Generic CMS APP.
+        website: { cms: 'generic-cms', service: 'APP', theme: { colors: { accent: '#4da3ff' } }, tagline: '' }
       }
     });
     handle = await engine.projects.open(project.id);
@@ -130,6 +135,26 @@ async function seedProject() {
 }
 
 async function writeSessionScript() {
+  // On a normal host (--rootfs=/), run Xvfb from PATH with the host's own X11
+  // libraries, like the bounded-scan and guided suites.
+  if (rootfs === '/') {
+    const native = `#!/bin/bash
+set -e
+APP=${JSON.stringify(appDir)}
+W=${JSON.stringify(work)}
+mkdir -p "$W/home" "$W/datahome" "$W/config" "$W/run"
+chmod 700 "$W/run"
+rm -rf "$W/config"; mkdir -p "$W/config"
+Xvfb :98 -screen 0 1366x900x24 -nolisten unix -nolisten local -listen tcp -ac >"$W/xvfb.log" 2>&1 &
+for i in $(seq 1 80); do (exec 3<>/dev/tcp/127.0.0.1/6098) 2>/dev/null && { exec 3>&-; break; }; sleep 0.25; done
+if ! (exec 3<>/dev/tcp/127.0.0.1/6098) 2>/dev/null; then echo XVFB_FAILED; cat "$W/xvfb.log"; exit 1; fi
+export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run"
+export DISPLAY=127.0.0.1:98
+exec env QMS_ISOLATED_TEST=1 "$APP/qortal-migration-studio" --qms-isolated-test --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=${CDP_PORT} --remote-allow-origins=* >"$W/app.log" 2>&1
+`;
+    await writeFile(sessionScript, native, { mode: 0o755 });
+    return;
+  }
   const script = `#!/bin/bash
 set -e
 R=${JSON.stringify(rootfs)}
@@ -298,18 +323,14 @@ async function verifyZip(zipPath) {
   };
 }
 
-async function openPublishing(cdp, projectId) {
-  await waitFor(cdp, "!!document.body", 'renderer body', 120000);
-  await waitFor(cdp, clickButton('Advanced tools'), 'open advanced tools', 120000);
+const PROJECT_NAME = 'AstuAeda acceptance';
+
+async function openPublishing(cdp) {
   await waitFor(cdp, "document.querySelector('[data-testid=app-shell]') !== null", 'app shell', 120000);
-  const cardSelector = '[data-testid="project-' + projectId + '"]';
-  await waitFor(cdp, '!!document.querySelector(' + JSON.stringify(cardSelector) + ')', 'project card');
-  const opened = await cdp.evaluate('(() => { const card = document.querySelector(' + JSON.stringify(cardSelector) + '); if (!card) return false; const button = [...card.querySelectorAll("button")].find((entry) => entry.textContent.trim() === "Continue this site"); if (!button) return false; button.click(); return true; })()');
-  if (!opened) throw new Error('Continue this site button missing');
-  if (await cdp.evaluate('!!document.querySelector("[data-testid=stale-lock-banner]")')) {
-    await waitFor(cdp, clickButton('Recover project'), 'recover interrupted project');
-  }
-  await waitFor(cdp, clickButton('Publishing'), 'Publishing navigation');
+  // The guided studio offers "Recover and continue" for a project whose last
+  // session did not close cleanly; openProject takes that path like a user.
+  await openProject(cdp, PROJECT_NAME, 120000);
+  await openProjectTool(cdp, 'Publication details');
   await waitFor(cdp, "document.querySelector('[data-testid=publishing-view]') !== null", 'publishing view');
 }
 function assertNotBlank(state) {
@@ -528,7 +549,7 @@ async function main() {
   try {
     cdp = await connectCdp();
     stage('cdp connected');
-    await openPublishing(cdp, evidence.stages.seed.projectId);
+    await openPublishing(cdp);
     stage('publishing view open');
     evidence.stages.firstRun = await generateHandoff(cdp);
     evidence.stages.handoffDir = await handoffSnapshot(evidence.stages.seed.projectId);
@@ -559,7 +580,7 @@ async function main() {
     child = spawn('bash', [sessionScript], { detached: true, stdio: 'ignore', env });
     cdp = await connectCdp();
     stage('restart cdp connected');
-    await openPublishing(cdp, evidence.stages.seed.projectId);
+    await openPublishing(cdp);
     evidence.stages.restart = await packageExisting(cdp);
     const recreated = await newestZip(dataRoot);
     if (!recreated) throw new Error('package-existing did not produce a ZIP');
@@ -583,6 +604,7 @@ async function main() {
     evidence.status = 'fail';
     evidence.error = error instanceof Error ? error.message : String(error);
     evidence.stages.rendererExceptions = cdp?.exceptions ?? [];
+    evidence.visible = await cdp?.evaluate('document.body ? document.body.innerText.slice(0, 4000) : null').catch(() => null);
   } finally {
     if (cdp) cdp.close();
     if (child) await stopApp(child);

@@ -6,12 +6,14 @@
  * Seeds a NASA-shaped WordPress fixture (36,000 posts, 250,000 media,
  * 2,053 categories) and drives the *packaged* app through the UI over CDP:
  *
- *  A. Continue must not start any crawl: the review panel appears and the
- *     fixture records zero content requests.
- *  B. Confirming the bounded quick scan completes with one content page and
- *     only referenced taxonomy/media lookups (asserted from the server log).
- *  C. A second project pauses at a safe boundary, the app quits, restarts and
- *     resumes from the checkpoint without re-fetching a completed page.
+ *  A. Choosing "Try a few recent items" and continuing to the destination step
+ *     must not start any crawl: the fixture records zero content requests.
+ *  B. "Check selected content" completes a bounded quick scan with one content
+ *     page and only referenced taxonomy/media lookups (asserted from the
+ *     server log).
+ *  C. A second project pauses safely at a durable boundary, the app quits,
+ *     restarts and "Continue saved work" resumes from the checkpoint without
+ *     re-fetching a completed page.
  *
  * The GUI runs in an isolated Debian rootfs with Xvfb (no host package or
  * display changes). CDP is bound to 127.0.0.1 only for the duration of the run.
@@ -24,6 +26,16 @@ import { createEngine } from '../../lib/engine/index.js';
 import { fixedDiskProbe } from '../../lib/engine/disk.js';
 import { GIB } from '../../lib/engine/config.js';
 import { createLargeFixtureData, startWordpressFixtureServer } from '../../test-support/wordpress/fixtureServer.js';
+import {
+  checkSelectedContent,
+  chooseContent,
+  click,
+  openProject,
+  waitFor,
+  waitRunning,
+  waitWorkflowSettled,
+  workflowState
+} from './guided-driver.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -74,9 +86,15 @@ async function seedProject(server, name, qdnName) {
       name,
       source: { adapter: 'wordpress', baseUrl: server.url },
       target: { qdnName, siteName: name },
-      settings: { fixture: true, disk: { reserveBytes: 0, maxBytesPerRun: 0 } }
+      settings: {
+        fixture: true,
+        disk: { reserveBytes: 0, maxBytesPerRun: 0 },
+        // A returning user's unfinished selection: the project opens on the
+        // Content step of the guided studio.
+        guidedDraft: { contentTypes: ['post'], batchSize: 15, form: { step: 1, title: name, qortalName: qdnName, description: '', pendingSelection: true } }
+      }
     });
-    return { projectId: project.id, siteId: project.siteId };
+    return { projectId: project.id, siteId: project.siteId, name };
   } finally {
     await engine.close().catch(() => {});
   }
@@ -215,149 +233,6 @@ async function connectCdp() {
   return cdp;
 }
 
-async function waitFor(cdp, expression, label, timeoutMs = 90000) {
-  const started = Date.now();
-  while (Date.now() - started < timeoutMs) {
-    const value = await cdp.evaluate(expression).catch(() => false);
-    if (value) return value;
-    await sleep(200);
-  }
-  throw new Error('timed out waiting for ' + label);
-}
-
-const clickButton = (label) => '(() => { const button = [...document.querySelectorAll("button")].find((entry) => entry.textContent.trim() === ' + JSON.stringify(label) + '); if (!button || button.disabled) return false; button.click(); return true; })()';
-
-async function openProjectWizard(cdp, projectId) {
-  await waitFor(cdp, "!!document.body", 'renderer body', 120000);
-  await cdp.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Advanced tools')?.click()");
-  await waitFor(cdp, 'document.querySelector("[data-testid=app-shell]") !== null', 'app shell', 180000);
-  const card = '[data-testid="project-' + projectId + '"]';
-  await waitFor(cdp, '!!document.querySelector(' + JSON.stringify(card) + ')', 'project card');
-  const opened = await cdp.evaluate('(() => { const card = document.querySelector(' + JSON.stringify(card) + '); const button = [...card.querySelectorAll("button")].find((entry) => entry.textContent.trim() === "Continue this site"); if (!button) return false; button.click(); return true; })()');
-  if (!opened) throw new Error('Continue this site button missing');
-  await waitFor(cdp, 'document.body.innerText.includes("PROJECT SETUP") && !!document.querySelector("button")', 'project setup wizard', 180000);
-}
-
-async function fillSourceUrl(cdp, url) {
-  // A project created through the engine API does not carry wizard state, so the
-  // URL field starts empty. A user types the site URL before testing the
-  // connection; the harness does the same.
-  return cdp.evaluate(`(() => {
-    const input = [...document.querySelectorAll('input')].find((node) => (node.placeholder || '').includes('example.org'));
-    if (!input) return false;
-    if (input.value.trim() !== '') return 'already';
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-    setter.call(input, ${JSON.stringify(url)});
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
-  })()`).catch(() => false);
-}
-
-async function validateConnectionIfRequired(cdp) {
-  // The connection step refuses Continue until the WordPress REST endpoint has
-  // been tested. The fixture answers with a deliberate delay, so the harness
-  // waits for the wizard to accept the test instead of clicking Continue too
-  // early and reading the "test the connection" guard as a hard failure.
-  const needsTest = await cdp.evaluate('document.body.innerText.includes("Test the connection before continuing")').catch(() => false);
-  if (!needsTest) return false;
-  const clicked = await cdp.evaluate('(() => { const button = [...document.querySelectorAll("button")].find((entry) => entry.textContent.trim() === "Test connection"); if (!button || button.disabled) return false; button.click(); return true; })()').catch(() => false);
-  if (!clicked) return false;
-  for (let attempt = 0; attempt < 25; attempt += 1) {
-    await sleep(400);
-    const settled = await cdp.evaluate('(() => { const badge = document.body.innerText; return !/Testing|Validating/i.test(badge); })()').catch(() => false);
-    if (settled) break;
-  }
-  await sleep(600);
-  return true;
-}
-
-async function fillRequiredTagline(cdp) {
-  // The Generic CMS step refuses Continue until a tagline exists; a real user
-  // types it, so the harness sets the field through a native input event.
-  return cdp.evaluate(`(() => {
-    const input = [...document.querySelectorAll('input')].find((node) => node.placeholder === 'Independent publishing on Qortal');
-    if (!input || input.value.trim() !== '') return false;
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-    setter.call(input, 'Independent publishing on Qortal');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
-  })()`).catch(() => false);
-}
-
-async function stepContinue(cdp, label) {
-  await validateConnectionIfRequired(cdp);
-  await fillRequiredTagline(cdp);
-  await waitFor(cdp, clickButton('Continue'), 'Continue: ' + label);
-  await sleep(400);
-}
-
-async function reachScanReview(cdp, server) {
-  // Drive the wizard until the bounded-scan confirmation appears. The wizard has
-  // five steps and each one gates Continue on its own validation (connection
-  // test, tagline, identity), so the harness reacts to what the UI offers
-  // instead of assuming a fixed number of clicks.
-  for (let attempt = 0; attempt < 16; attempt += 1) {
-    const state = await cdp.evaluate(`(() => {
-      const errs = [...document.querySelectorAll('*')]
-        .filter((node) => node.children.length === 0 && /required|invalid|must|cannot|test the connection|error/i.test(node.textContent || ''))
-        .map((node) => node.textContent.trim().slice(0, 80));
-      return {
-        confirmation: !!document.querySelector('[data-testid=scan-confirmation]'),
-        step: (document.querySelector('.stepper')?.textContent || '').slice(0, 40),
-        errs: [...new Set(errs)].slice(0, 3)
-      };
-    })()`).catch(() => ({ confirmation: false, step: '', errs: ['evaluate failed'] }));
-    stage('wizard attempt ' + attempt, state);
-    if (state.confirmation) return;
-    await fillSourceUrl(cdp, server ? server.url : '');
-    await validateConnectionIfRequired(cdp);
-    await fillRequiredTagline(cdp);
-    if (server && attempt >= 2) server.requests.length = 0;
-    const clicked = await cdp.evaluate(clickButton('Continue')).catch(() => false);
-    await sleep(900);
-    if (!clicked) await sleep(400);
-  }
-  await waitFor(cdp, 'document.querySelector("[data-testid=scan-confirmation]") !== null', 'scan confirmation panel');
-}
-
-async function waitForScanComplete(cdp, projectId = null) {
-  const started = Date.now();
-  while (Date.now() - started < 240000) {
-    const rendered = await cdp.evaluate('document.body.innerText.includes("Quick scan complete within its request budget") || document.body.innerText.includes("Last completed quick scan") || document.body.innerText.includes("Approve local preparation")').catch(() => false);
-    if (rendered) return;
-    if (projectId) {
-      try {
-        const latest = JSON.parse(await readFile(path.join(dataRoot, 'projects', projectId, 'artifacts', 'source', 'wordpress', 'latest.json'), 'utf8'));
-        if (latest.status === 'completed' && latest.mode === 'quick') return;
-      } catch {}
-    }
-    await sleep(200);
-  }
-  throw new Error('timed out waiting for bounded scan completion');
-}
-
-async function scenarioBoundedScan(cdp, server) {
-  await reachScanReview(cdp, server);
-  const afterContinue = fixtureRequestCounts(server);
-  if (afterContinue.posts !== 0) throw new Error('Continue started content requests: ' + afterContinue.posts);
-
-  const scope = await cdp.evaluate('(() => { const panel = document.querySelector("[data-testid=source-scan]"); return panel ? panel.innerText : ""; })()');
-  if (!/Quick scan/.test(scope)) throw new Error('quick scan is not the offered default: ' + scope.slice(0, 400));
-
-  await waitFor(cdp, clickButton('Confirm quick scan and continue'), 'confirm quick scan');
-  await waitForScanComplete(cdp);
-  const counts = fixtureRequestCounts(server);
-  if (counts.posts !== 1) throw new Error('bounded scan must fetch exactly one content page, saw ' + counts.posts);
-  if (Number(counts.postPerPage[0]) > 100) throw new Error('per_page is not capped: ' + counts.postPerPage[0]);
-  if (!counts.categoryIncludesOnly || !counts.tagIncludesOnly) throw new Error('taxonomy was enumerated instead of included: ' + JSON.stringify(counts));
-  if (!counts.mediaIncludesOnly) throw new Error('media library was enumerated instead of included: ' + JSON.stringify(counts));
-  if (counts.total > 12) throw new Error('bounded scan exceeded its request budget: ' + counts.total);
-  const telemetry = await cdp.evaluate('(() => { const entry = document.querySelector("[data-testid=scan-telemetry]"); return entry ? entry.innerText : null; })()');
-  return { afterContinue, counts, telemetry, scopeText: scope };
-}
-
 async function hasDurableContentPage(projectId) {
   const batches = await readdir(path.join(dataRoot, 'projects', projectId, 'artifacts', 'source', 'wordpress', 'batches'), { withFileTypes: true }).catch(() => []);
   for (const batch of batches) {
@@ -370,26 +245,86 @@ async function hasDurableContentPage(projectId) {
   return false;
 }
 
-async function scenarioPause(cdp, server, projectId) {
-  await reachScanReview(cdp, server);
-  await waitFor(cdp, clickButton('Confirm quick scan and continue'), 'confirm quick scan');
-  await waitFor(cdp, '!![...document.querySelectorAll("button")].find((entry) => entry.textContent.trim() === "Pause")', 'pause button', 60000);
+const DEFAULT_OFFER = '(() => { const label = [...document.querySelectorAll("label")].find((node) => (node.innerText || "").trim() === "Try a few recent items"); const radio = label && label.querySelector("input[type=radio]"); const select = [...document.querySelectorAll("label")].find((node) => (node.innerText || "").trim().startsWith("Number of recent items"))?.querySelector("select"); return { sampleChecked: !!radio && radio.checked, limit: select ? select.value : null }; })()';
+
+async function waitQuickScanCompleted(projectId, timeoutMs = 240000) {
   const started = Date.now();
-  while (!(await hasDurableContentPage(projectId))) {
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const latest = JSON.parse(await readFile(path.join(dataRoot, 'projects', projectId, 'artifacts', 'source', 'wordpress', 'latest.json'), 'utf8'));
+      if (latest.status === 'completed' && latest.mode === 'quick') return latest;
+    } catch {}
+    const job = await workflowState(dataRoot, projectId);
+    if (job && ['failed', 'cancelled'].includes(job.status)) throw new Error('selection stopped: ' + job.status + ' ' + (job.error?.message ?? ''));
+    await sleep(100);
+  }
+  throw new Error('timed out waiting for bounded scan completion');
+}
+
+async function scenarioBoundedScan(cdp, server, project) {
+  await openProject(cdp, project.name);
+  await waitFor(cdp, '!!document.querySelector("input[name=content-mode]")', 'Content step', 60000);
+  const offered = await cdp.evaluate(DEFAULT_OFFER);
+  if (!offered.sampleChecked) throw new Error('"Try a few recent items" is not the offered default: ' + JSON.stringify(offered));
+  await chooseContent(cdp, { mode: 'sample', limit: 5, posts: true, pages: false });
+  const afterContinue = fixtureRequestCounts(server);
+  if (afterContinue.posts !== 0) throw new Error('Continue started content requests: ' + afterContinue.posts);
+
+  await checkSelectedContent(cdp);
+  const latest = await waitQuickScanCompleted(project.projectId);
+  const counts = fixtureRequestCounts(server);
+  const { state: job, text } = await waitWorkflowSettled(cdp, dataRoot, project.projectId, { accept: ['review', 'failed', 'cancelled'] });
+  if (job.status !== 'review') throw new Error('bounded selection did not reach review: ' + job.status + ' ' + (job.error?.message ?? ''));
+  if (counts.posts !== 1) throw new Error('bounded scan must fetch exactly one content page, saw ' + counts.posts);
+  if (Number(counts.postPerPage[0]) > 100) throw new Error('per_page is not capped: ' + counts.postPerPage[0]);
+  if (!counts.categoryIncludesOnly || !counts.tagIncludesOnly) throw new Error('taxonomy was enumerated instead of included: ' + JSON.stringify(counts));
+  if (!counts.mediaIncludesOnly) throw new Error('media library was enumerated instead of included: ' + JSON.stringify(counts));
+  if (counts.total > 12) throw new Error('bounded scan exceeded its request budget: ' + counts.total);
+  if (job.total !== 5) throw new Error('bounded selection holds ' + job.total + ' items instead of 5');
+  const afterReview = fixtureRequestCounts(server);
+  if (afterReview.posts !== 1) throw new Error('review fetched more content pages: ' + afterReview.posts);
+  return { offered, afterContinue, counts, afterReview, scope: latest.scope ?? null, selected: job.total, ui: text.slice(0, 600) };
+}
+
+async function scenarioPause(cdp, server, project) {
+  await openProject(cdp, project.name);
+  await chooseContent(cdp, { mode: 'sample', limit: 5, posts: true, pages: false });
+  await checkSelectedContent(cdp);
+  await waitRunning(cdp, 60000);
+  const started = Date.now();
+  while (!(await hasDurableContentPage(project.projectId))) {
     if (Date.now() - started > 120000) throw new Error('quick scan did not persist its first content page before pause');
     await sleep(100);
   }
-  const clicked = await waitFor(cdp, clickButton('Pause'), 'pause click');
-  if (!clicked) throw new Error('Pause was not clickable');
-  await waitFor(cdp, 'document.querySelector("[data-testid=interrupted-scan]") !== null', 'durable paused checkpoint', 120000);
-  return { paused: true, requestsAtPause: fixtureRequestCounts(server) };
+  await click(cdp, 'Pause safely');
+  const { state: job } = await waitWorkflowSettled(cdp, dataRoot, project.projectId, { accept: ['paused', 'review', 'failed', 'cancelled'], timeoutMs: 120000 });
+  if (job.status !== 'paused') throw new Error('Pause safely did not pause the selection: ' + job.status);
+  const run = await pausedDiscovery(project.projectId);
+  if (!run) throw new Error('no paused source.discover checkpoint after Pause safely');
+  await waitFor(cdp, 'document.body.innerText.includes("Continue saved work")', 'Continue saved work offered', 60000);
+  return { paused: true, runId: run.runId, step: run.step ?? null, requestsAtPause: fixtureRequestCounts(server) };
 }
 
-async function scenarioResume(cdp) {
-  await openProjectWizard(cdp, scenarioResume.projectId);
-  await waitFor(cdp, 'document.querySelector("[data-testid=interrupted-scan]") !== null', 'interrupted scan panel', 180000);
-  await waitFor(cdp, clickButton('Resume interrupted scan from checkpoint'), 'resume click');
-  await waitForScanComplete(cdp, scenarioResume.projectId);
+async function pausedDiscovery(projectId) {
+  const dir = path.join(dataRoot, 'projects', projectId, 'recovery', 'runs');
+  for (const entry of await readdir(dir).catch(() => [])) {
+    if (!entry.endsWith('.json')) continue;
+    try {
+      const record = JSON.parse(await readFile(path.join(dir, entry), 'utf8'));
+      if (record.kind === 'source.discover' && record.status === 'paused') return record;
+    } catch {}
+  }
+  return null;
+}
+
+async function scenarioResume(cdp, project) {
+  await openProject(cdp, project.name);
+  await waitFor(cdp, 'document.body.innerText.includes("Continue saved work")', 'saved work after restart', 180000);
+  await click(cdp, 'Continue saved work');
+  await waitQuickScanCompleted(project.projectId);
+  const { state: job } = await waitWorkflowSettled(cdp, dataRoot, project.projectId, { accept: ['review', 'failed', 'cancelled'] });
+  if (job.status !== 'review') throw new Error('Continue saved work did not complete: ' + job.status + ' ' + (job.error?.message ?? ''));
+  return { status: job.status, selected: job.total };
 }
 
 async function stopApp(child) {
@@ -417,6 +352,7 @@ async function main() {
   let child = null;
   let cdp = null;
   const env = { ...process.env, ROOTFS: rootfs, APP_DIR: appDir, DATA_HOME: dataHome };
+  const launch = () => spawn(rootfs === '/' ? 'bash' : 'unshare', rootfs === '/' ? [sessionScript] : ['-rmpf', 'bash', sessionScript], { detached: true, stdio: 'ignore', env });
   try {
     stage('fixture ready');
     const bounded = await seedProject(server, 'NASA bounded acceptance', 'nasaboundedscan');
@@ -426,28 +362,29 @@ async function main() {
     await writeSessionScript();
 
     stage('launching packaged app');
-    child = spawn(rootfs === '/' ? 'bash' : 'unshare', rootfs === '/' ? [sessionScript] : ['-rmpf', 'bash', sessionScript], { detached: true, stdio: 'ignore', env });
+    child = launch();
     cdp = await connectCdp();
-    await openProjectWizard(cdp, bounded.projectId);
-    evidence.stages.boundedScan = await scenarioBoundedScan(cdp, server);
+    await waitFor(cdp, 'document.querySelector("[data-testid=app-shell]") !== null', 'app shell', 180000);
+    server.requests.length = 0;
+    evidence.stages.boundedScan = await scenarioBoundedScan(cdp, server, bounded);
+    stage('bounded scan passed', { total: evidence.stages.boundedScan.counts.total });
 
     server.requests.length = 0;
-    await waitFor(cdp, clickButton('Dashboard'), 'return to dashboard after bounded scan');
-    await waitFor(cdp, 'document.body.innerText.includes("Your migration projects")', 'dashboard after bounded scan');
-    await openProjectWizard(cdp, paused.projectId);
-    evidence.stages.pause = await scenarioPause(cdp, server, paused.projectId);
+    evidence.stages.pause = await scenarioPause(cdp, server, paused);
+    stage('pause passed');
     const postsBefore = server.requests.filter((request) => request.path.endsWith('/wp-json/wp/v2/posts')).length;
-    await stopApp(child);
     cdp.close();
     cdp = null;
+    await stopApp(child);
+    child = null;
 
-    child = spawn(rootfs === '/' ? 'bash' : 'unshare', rootfs === '/' ? [sessionScript] : ['-rmpf', 'bash', sessionScript], { detached: true, stdio: 'ignore', env });
+    child = launch();
     cdp = await connectCdp();
     stage('cdp connected');
-    scenarioResume.projectId = paused.projectId;
-    await scenarioResume(cdp);
+    await waitFor(cdp, 'document.querySelector("[data-testid=app-shell]") !== null', 'app shell after restart', 180000);
+    const resumed = await scenarioResume(cdp, paused);
     const postsAfter = server.requests.filter((request) => request.path.endsWith('/wp-json/wp/v2/posts')).length;
-    evidence.stages.resume = { postsBefore, postsAfter, refetched: postsAfter > postsBefore, requests: fixtureRequestCounts(server) };
+    evidence.stages.resume = { ...resumed, postsBefore, postsAfter, refetched: postsAfter > postsBefore, requests: fixtureRequestCounts(server) };
     if (postsAfter > postsBefore) throw new Error('resume re-fetched a completed content page');
 
     const state = await cdp.evaluate('({ shell: !!document.querySelector("[data-testid=app-shell]"), error: document.querySelector("[data-testid=renderer-error-screen]") !== null })');
@@ -457,6 +394,7 @@ async function main() {
     evidence.status = 'fail';
     evidence.error = error instanceof Error ? error.message : String(error);
     evidence.stages.rendererExceptions = cdp?.exceptions ?? [];
+    evidence.visible = await cdp?.evaluate('document.body ? document.body.innerText.slice(0, 3000) : null').catch(() => null);
   } finally {
     if (cdp) cdp.close();
     if (child) await stopApp(child).catch(() => {});
@@ -468,7 +406,7 @@ async function main() {
     }
     evidence.finishedAt = new Date().toISOString();
     await writeFile(outFile, JSON.stringify(evidence, null, 2) + '\n');
-  stage('evidence written', { status: evidence.status });
+    stage('evidence written', { status: evidence.status });
   }
   console.log(JSON.stringify({ status: evidence.status, out: outFile, error: evidence.error ?? null, stages: Object.keys(evidence.stages) }, null, 2));
   if (evidence.status !== 'pass') process.exit(1);
