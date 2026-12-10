@@ -6,6 +6,27 @@ Owner runtime acceptance passed on 2026-11-28. Download the exact accepted
 This unsigned independent Desktop release leaves Publisher and CMS unchanged.
 The original trial metadata is preserved; no rebuild or long test replay was used.
 
+## Beta.6 release candidate (unpublished)
+
+`qortal-migration-studio_0.8.0-beta.6_amd64.deb` RC.1 is an unpublished local
+owner test build, not a public download. It keeps everything in beta.5 below and adds:
+
+- **Listing fields in indexes.** Post and page index entries now carry the
+  item's own publication/update dates, excerpt and category/tag ids. The
+  Generic CMS can then list imported posts with dates and categories and sort
+  them correctly. Republish the indexes of an existing site to apply this.
+- **Exclude WordPress items (IDs).** Under **Content options and download
+  limits**, enter comma-separated numeric post or page IDs (for example a
+  members-login page). QMS never requests those items from WordPress and never
+  plans or publishes them.
+- **Content only.** Tick it to publish content without an application bundle.
+  An application already published under the same Qortal name is left as is.
+- **Items per publication package** (1–1000, default 15). One package publishes
+  its indexes once; use a number at least as large as the selection to publish
+  it in one package. **Use less bandwidth** still caps groups at 5.
+- **Maximum files per preparation** (default 500) raises or lowers the per-run
+  file limit.
+
 ## Simple login restored in beta.5
 
 Beta.4 incorrectly required a browser sign-in merely because the page referenced

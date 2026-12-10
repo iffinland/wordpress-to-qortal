@@ -1,5 +1,7 @@
 # Quick Start
 
+> **Unpublished Desktop release candidate:** `qortal-migration-studio_0.8.0-beta.6_amd64.deb` (RC.1) adds listing dates, excerpt and category/tag ids to post/page index entries, WordPress item exclusion by ID and guided content-only, package-size and file-limit options. This local owner test build is not a public download or a GitHub release; the links below remain the published Desktop 0.8.0-beta.5. See [the release notes](docs/migration-studio/RELEASE-DESKTOP-0.8.0-BETA.6.md).
+
 
 
 

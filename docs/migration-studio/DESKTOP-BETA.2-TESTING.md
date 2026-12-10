@@ -1,3 +1,5 @@
+> **Unpublished Desktop release candidate:** `qortal-migration-studio_0.8.0-beta.6_amd64.deb` is a local owner test build, not a public download. See [the beta.6 notes](RELEASE-DESKTOP-0.8.0-BETA.6.md).
+
 > Historical beta.2 guide. For current Desktop beta.5, see [the project guide](DESKTOP-PROJECTS-TESTING.md).
 
 # QMS Desktop 0.8.0-beta.2 — user and acceptance guide

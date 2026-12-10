@@ -15,6 +15,8 @@ and verifies the resulting QDN resources byte-for-byte.
 
 ## Download Qortal Migration Studio 0.8.0 beta.5
 
+> **Unpublished Desktop release candidate:** `qortal-migration-studio_0.8.0-beta.6_amd64.deb` (RC.1) adds listing dates, excerpt and category/tag ids to post/page index entries, WordPress item exclusion by ID and guided content-only, package-size and file-limit options. This local owner test build is not a public download or a GitHub release; the links below remain the published Desktop 0.8.0-beta.5. See [the release notes](docs/migration-studio/RELEASE-DESKTOP-0.8.0-BETA.6.md).
+
 Desktop **0.8.0-beta.5** is an independent, owner-runtime-accepted release with guided project continuation, project settings, archive/deletion restoration, persistent Home navigation and simplified WordPress login. The DEB is exactly the accepted package, without a rebuild. Publisher **0.8.0-beta.2** and Generic CMS **0.9.0-beta.4** remain unchanged in their independent releases.
 
 | What you need | Download | What it does |

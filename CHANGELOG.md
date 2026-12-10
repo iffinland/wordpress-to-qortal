@@ -1,5 +1,28 @@
 # Changelog
 
+## Unpublished Desktop 0.8.0-beta.6 RC.1 — 2026-12-10
+
+Release candidate for owner runtime testing. This local build is not a public
+download or a GitHub release; public links stay on Desktop 0.8.0-beta.5.
+
+- Post and page index entries now carry `published_at`, `created_at`,
+  `updated_at`, `excerpt`, `category_ids` and `tag_ids` from each item's own
+  content, so CMS catalogs list imported posts with dates and categories and
+  sort them correctly. The fix is in the Desktop engine that builds the
+  handoff; republish the affected indexes to apply it to an existing site.
+- Exclude owner-chosen WordPress items by numeric ID in the guided and
+  advanced setup. Excluded IDs are sent to WordPress as `exclude`, are never
+  requested, and are refused by the planner even when an older scan lists them.
+- Guided **Content options**: **Content only** (publish no application bundle
+  and leave an existing APP under the name untouched), **Items per publication
+  package** (1–1000) and **Maximum files per preparation**.
+- The embedded Generic CMS build now fails if a site-specific name is bundled
+  in the default template. The CMS output is byte-identical to CMS
+  0.9.0-beta.4, so the CMS version is unchanged.
+- Publisher 0.8.0-beta.2 and Generic CMS 0.9.0-beta.4 are unchanged; their
+  rebuilt ZIPs match the published SHA-256.
+- See [release notes](docs/migration-studio/RELEASE-DESKTOP-0.8.0-BETA.6.md).
+
 ## Desktop 0.8.0-beta.5 — owner accepted 2026-11-28
 
 Owner runtime test passed. Integrate the guided project management and simplified

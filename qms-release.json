@@ -13,10 +13,10 @@
   },
   "components": {
     "desktop": {
-      "version": "0.8.0-beta.5",
+      "version": "0.8.0-beta.6",
       "channel": "beta",
       "source": "desktop/package.json",
-      "changelog": "Runtime-accepted Desktop beta.5: guided continuation and project lifecycle, settings, persistent Home navigation and simple normal-password WordPress login."
+      "changelog": "Unpublished Desktop beta.6 RC.1: post/page index entries carry dates, excerpt and category/tag ids; owner-chosen WordPress item exclusions; guided content-only, package size and file-limit options."
     },
     "publisher": {
       "version": "0.8.0-beta.2",
@@ -44,7 +44,7 @@
       "version": "0.9.0-beta.4",
       "tag": "cms-v0.9.0-beta.4",
       "notes": "docs/migration-studio/RELEASE-CMS-0.9.0-BETA.4.md",
-      "title": "Generic CMS 0.9.0-beta.4 \u2014 attachment publishing fixes",
+      "title": "Generic CMS 0.9.0-beta.4 — attachment publishing fixes",
       "runtimeAcceptance": {
         "status": "passed",
         "date": "2026-11-24",
@@ -73,5 +73,12 @@
         "sha256": "09fb3e389e8dbb69a1a7274cc7faa4a7ee46f384ea590b6c80b9ca76176a1eb6"
       }
     }
+  },
+  "development": {
+    "status": "unpublished",
+    "component": "desktop",
+    "version": "0.8.0-beta.6",
+    "baseCommit": "385c488a8ac98052fc116c50e28bb98699a79337",
+    "notes": "docs/migration-studio/DESKTOP-PROJECTS-TESTING.md"
   }
 }
