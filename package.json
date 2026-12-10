@@ -115,10 +115,13 @@
     "cheerio": "^1.0.0",
     "dotenv": "^16.4.7",
     "fflate": "^0.8.3",
-    "tar": "7.5.23"
+    "tar": "8.1.7"
   },
   "devDependencies": {
     "dompurify": "^3.4.17",
     "jsdom": "^25.0.1"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }
