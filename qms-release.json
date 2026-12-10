@@ -1,22 +1,22 @@
 {
   "schema": "qms-release@2",
   "product": "Qortal Migration Studio",
-  "version": "0.8.0-beta.4",
+  "version": "0.8.0-beta.5",
   "channel": "beta",
-  "releaseTag": "v0.8.0-beta.4",
+  "releaseTag": "v0.8.0-beta.5",
   "signing": "unsigned",
   "architecture": "amd64",
   "debianPackage": "qortal-migration-studio",
-  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.4.md",
+  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.5.md",
   "changelog": {
-    "summary": "Desktop 0.8.0-beta.2: guided migration, durable preparation, safe continuation, project backup/restore and DEB compatibility. Publisher 0.8.0-beta.1 and Generic CMS 0.9.0-beta.1 are unchanged."
+    "summary": "Bundle v0.8.0-beta.5: Desktop 0.8.0-beta.6 (index listing fields, WordPress exclusions, guided content options, tar 8 backup hardening), Generic CMS 0.9.0-beta.5 (pdfjs-dist 6 and DOMPurify 3.5 security updates) and the unchanged Migration Publisher 0.8.0-beta.2 in one release."
   },
   "components": {
     "desktop": {
-      "version": "0.8.0-beta.5",
+      "version": "0.8.0-beta.6",
       "channel": "beta",
       "source": "desktop/package.json",
-      "changelog": "Runtime-accepted Desktop beta.5: guided continuation and project lifecycle, settings, persistent Home navigation and simple normal-password WordPress login."
+      "changelog": "Post/page index entries carry dates, excerpt and category/tag ids; owner-chosen WordPress item exclusions; guided content-only, package size and file-limit options; project backup restore on tar 8 with hardened archive checks."
     },
     "publisher": {
       "version": "0.8.0-beta.2",
@@ -25,10 +25,10 @@
       "changelog": "Runtime-accepted modern publishing workspace: automatic identity, searchable scrolling resource list, clear progress and durable pending-upload protection."
     },
     "cms": {
-      "version": "0.9.0-beta.4",
+      "version": "0.9.0-beta.5",
       "channel": "beta",
       "source": "templates/generic-cms/package.json",
-      "changelog": "Runtime-accepted attachment publication: correct Q-Tube mapping, durable scoped attachment drafts, poster edits, stable retries, resource deduplication and streamed video hash verification."
+      "changelog": "Security update: PDF previews use pdfjs-dist 6 (fixes arbitrary JavaScript execution from a malicious PDF) and HTML sanitizing uses DOMPurify 3.5; the default build refuses site-specific names."
     }
   },
   "versionMarkers": [
@@ -37,41 +37,6 @@
     "viewer/package.json",
     "templates/generic-cms/package.json",
     "lib/engine/index.js",
-    "docs/migration-studio/RELEASE-0.8.0-BETA.4.md"
-  ],
-  "componentReleases": {
-    "cms": {
-      "version": "0.9.0-beta.4",
-      "tag": "cms-v0.9.0-beta.4",
-      "notes": "docs/migration-studio/RELEASE-CMS-0.9.0-BETA.4.md",
-      "title": "Generic CMS 0.9.0-beta.4 \u2014 attachment publishing fixes",
-      "runtimeAcceptance": {
-        "status": "passed",
-        "date": "2026-11-24",
-        "candidate": "RC.1",
-        "sha256": "5cb47155cda6ef43b4a95ba2f03969cd786dc2d9a2851aec0ac95ef10d6922ed"
-      }
-    },
-    "publisher": {
-      "version": "0.8.0-beta.2",
-      "tag": "publisher-v0.8.0-beta.2",
-      "notes": "docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.2.md",
-      "runtimeAcceptance": {
-        "status": "passed",
-        "date": "2026-11-23",
-        "candidate": "RC.1",
-        "sha256": "49c1f85f5c0fef091b157c0d9cd219056b981a2b4f6fb264e53fb58fef69014d"
-      }
-    },
-    "desktop": {
-      "version": "0.8.0-beta.5",
-      "tag": "desktop-v0.8.0-beta.5",
-      "notes": "docs/migration-studio/RELEASE-DESKTOP-0.8.0-BETA.5.md",
-      "runtimeAcceptance": {
-        "status": "passed",
-        "date": "2026-11-28",
-        "sha256": "09fb3e389e8dbb69a1a7274cc7faa4a7ee46f384ea590b6c80b9ca76176a1eb6"
-      }
-    }
-  }
+    "docs/migration-studio/RELEASE-0.8.0-BETA.5.md"
+  ]
 }

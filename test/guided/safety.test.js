@@ -4,7 +4,7 @@ import http from 'node:http';
 import { mkdtemp, writeFile, symlink, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import * as tar from 'tar';
+import { create } from 'tar';
 import { restoreProjectBackup } from '../../lib/engine/backup.js';
 import { verifyNameOwnership } from '../../lib/engine/publication/remote.js';
 
@@ -14,7 +14,7 @@ test('backup restore refuses symlink entries before extraction', async (t) => {
   await writeFile(path.join(root, 'qms-project-backup.json'), '{}');
   await symlink('/etc/passwd', path.join(root, 'link'));
   const archive = path.join(root, 'bad.tar.gz');
-  await tar.c({ cwd: root, file: archive, gzip: true }, ['project.json', 'qms-project-backup.json', 'link']);
+  await create({ cwd: root, file: archive, gzip: true }, ['project.json', 'qms-project-backup.json', 'link']);
   await assert.rejects(restoreProjectBackup(path.join(root, 'workspace'), archive), /links or special files/);
 });
 

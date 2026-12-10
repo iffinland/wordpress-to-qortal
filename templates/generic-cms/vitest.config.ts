@@ -22,8 +22,6 @@ export default defineConfig({
     // --localstorage-file is given, and it shadows jsdom's localStorage.
     // Disable it in the forked test workers so jsdom's implementation is used.
     pool: 'forks',
-    poolOptions: {
-      forks: { execArgv: ['--no-experimental-webstorage'] }
-    }
+    execArgv: ['--no-experimental-webstorage']
   }
 });

@@ -1,8 +1,10 @@
-> Current Desktop 0.8.0-beta.5: see [the complete project and continuation guide](DESKTOP-PROJECTS-TESTING.md). Older technical controls below remain available through Project tools.
+> Current Desktop 0.8.0-beta.6: see [the complete project and continuation guide](DESKTOP-PROJECTS-TESTING.md). Older technical controls below remain available through Project tools.
 
 # Qortal Migration Studio user manual
 
-Desktop **0.8.0-beta.5** opens **Guided mode** by default. Follow the [current guided project workflow](DESKTOP-PROJECTS-TESTING.md): website address → content selection → Qortal destination → review and prepare. The app fills in site information and automatically runs local preparation. Import the Publisher confirmation for independent verification; larger selections continue in verified groups. Settings & help includes project backup/restore, node settings and text size.
+Desktop **0.8.0-beta.6** opens **Guided mode** by default. Follow the [current guided project workflow](DESKTOP-PROJECTS-TESTING.md): website address → content selection → Qortal destination → review and prepare. The app fills in site information and automatically runs local preparation. Import the Publisher confirmation for independent verification; larger selections continue in verified groups. Settings & help includes project backup/restore, node settings and text size.
+
+Desktop 0.8.0-beta.6 adds to the guided **Content options and download limits** section: **Maximum files per preparation**, **Items per publication package** (1–1000), **Exclude WordPress items (IDs)** and **Content only** (publish no application bundle; an existing APP under the name is untouched). See the [project guide](DESKTOP-PROJECTS-TESTING.md#new-in-beta6).
 
 The detailed controls below remain available through **Advanced tools**. QMS prepares local material; Qortal Hub performs wallet signing and approval.
 
@@ -47,7 +49,7 @@ Choose the card for the source CMS, normally WordPress. The card exposes the ada
 
 ### Step 4 — Import preferences and source scan
 
-Set **Items prepared per batch** to the number for this run (default 15; use 1 for a one-item run). It is not a total-site limit. Tick each required **Content types** option. **Published after** and **Published before** are optional UTC-inclusive dates; blank means no bound. **Applied published-date filter** shows the effective interval.
+Set **Items prepared per batch** to the number for this run (default 15; use 1 for a one-item run). It is not a total-site limit. Tick each required **Content types** option. **Published after** and **Published before** are optional UTC-inclusive dates; blank means no bound. **Applied published-date filter** shows the effective interval. **Exclude WordPress items (IDs)** takes comma-separated numeric post or page IDs; they are sent to WordPress as `exclude`, never requested, and never planned or published.
 
 Open **Advanced storage, media and recovery settings** only when needed:
 

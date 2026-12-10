@@ -1,14 +1,12 @@
 # Install Qortal Migration Studio on Linux
 
-
-
 This guide installs the self-contained Debian package. The target machine does
 not need Node.js, npm, Git or development tools.
 
-This is the **0.8.0-beta.5** Desktop package from **desktop-v0.8.0-beta.5**.
-It is unsigned and amd64 only. Read [the release notes](RELEASE-DESKTOP-0.8.0-BETA.5.md).
-The original accepted trial metadata is preserved in the published provenance;
-the committed product-source fingerprint and exact DEB checksum are verified.
+This is the **0.8.0-beta.6** Desktop package, `qortal-migration-studio_0.8.0-beta.6_amd64.deb`,
+from the GitHub bundle release **v0.8.0-beta.5**. It is unsigned and amd64 only.
+Read [the release notes](RELEASE-0.8.0-BETA.5.md). The release workflow built it
+from clean committed source; `provenance.intoto.json` records the source commit.
 
 The beginner path needs **no Node.js, npm, Git, compiler or terminal build step**.
 Download the .deb from the release, verify it, and install it with apt. Source
@@ -29,18 +27,18 @@ The package is amd64 only in this release.
 ## Verify the download
 
 ~~~bash
-sha256sum qortal-migration-studio_0.8.0-beta.5_amd64.deb
-cat SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+# expected: qortal-migration-studio_0.8.0-beta.6_amd64.deb: OK
 ~~~
 
-The artifact is **unsigned** in this beta.5 package. Compare the SHA-256 with the
+The artifact is **unsigned** in this beta.6 package. Compare the SHA-256 with the
 published value and inspect sbom.cdx.json and provenance.intoto.json before
 installing. Do not install an artifact whose hash does not match.
 
 ## Install
 
 ~~~bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.5_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.6_amd64.deb
 ~~~
 
 apt resolves the GTK, NSS, libsecret and audio dependencies. Launch **Qortal
@@ -54,22 +52,25 @@ Verify the installed version:
 
 ~~~bash
 dpkg-query -W -f='${Version}\n' qortal-migration-studio
-# expected: 0.8.0~beta.5
+# expected: 0.8.0~beta.6
 ~~~
 
 Downloading the .deb installs the migration tool. It does **not** publish
 anything to QDN. Publishing is a separate, explicit action in a later step; a
 downloaded Q-App ZIP is likewise not deployed until an owner publishes it.
 
-## Upgrading to 0.8.0-beta.1
+## Upgrading from an earlier beta
 
-0.8.0-alpha.3 could install but abort with
+Close QMS, then install the new package over the old one. Keep a project
+backup before upgrading a beta.
+
+Historical note: 0.8.0-alpha.3 could install but abort with
 `QMS_STARTUP_FAILED: Engine host connection closed.` because its engine bundle
-referenced `fflate` without shipping it. 0.8.0-beta.1 ships and verifies the
-complete engine runtime and the imported-card image fix. Replace the package in place:
+referenced `fflate` without shipping it. Every release since 0.8.0-beta.1 ships
+and verifies the complete engine runtime. Replace the package in place:
 
 ~~~bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.5_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.6_amd64.deb
 qortal-migration-studio
 ~~~
 
@@ -141,4 +142,4 @@ clean-install handshake gate.
 
 ## Independent CMS updates
 
-Generic CMS **0.9.0-beta.2** is published independently at [cms-v0.9.0-beta.2](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.2). This update does not require a different DEB: Desktop remains 0.8.0-beta.2 from v0.8.0-beta.4, with the same public bytes and checksum. It retains its original embedded CMS template; updating an existing CMS site uses the separate Q-App update flow and preserves the site's runtime configuration.
+Desktop 0.8.0-beta.6 embeds Generic CMS **0.9.0-beta.5** for new sites. A Generic CMS update can also be released on its own; it does not require a different DEB. Updating an existing CMS site uses the separate Q-App update flow and preserves the site's runtime configuration (`qms-cms-config.json`).

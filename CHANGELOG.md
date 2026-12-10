@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.8.0-beta.5 — 2026-12-10
+
+Bundle release `v0.8.0-beta.5` with all three current downloads: Desktop
+**0.8.0-beta.6** (new), Generic CMS **0.9.0-beta.5** (new) and Migration
+Publisher **0.8.0-beta.2** (unchanged; the published ZIP is reused byte for
+byte and this source rebuilds it identically).
+See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
+
+### Desktop 0.8.0-beta.6
+
+- Post and page index entries now carry `published_at`, `created_at`,
+  `updated_at`, `excerpt`, `category_ids` and `tag_ids` from each item's own
+  content, so CMS catalogs list imported posts with dates and categories and
+  sort them correctly. The fix is in the Desktop engine that builds the
+  handoff; republish the affected indexes to apply it to an existing site.
+- Exclude owner-chosen WordPress items by numeric ID in the guided and
+  advanced setup. Excluded IDs are sent to WordPress as `exclude`, are never
+  requested, and are refused by the planner even when an older scan lists them.
+- Guided **Content options**: **Content only** (publish no application bundle
+  and leave an existing APP under the name untouched), **Items per publication
+  package** (1–1000) and **Maximum files per preparation**.
+- Security: the engine uses `tar` 8.1.7 (was 7.5.23, high-severity symlink,
+  PAX and denial-of-service advisories). Backup restore keeps its full
+  pre-extraction listing check and a second check in the extraction filter;
+  new tests cover traversal, absolute, backslash, dot-segment, control
+  character, PAX path/linkpath, symlink chain, hard link, FIFO and duplicate
+  entries. `css-what` is pinned to 8.1.0 under `cheerio` (moderate advisories).
+  The engine runtime and Desktop production audits report no findings.
+- Embeds Generic CMS 0.9.0-beta.5. See
+  [Desktop notes](docs/migration-studio/RELEASE-DESKTOP-0.8.0-BETA.6.md).
+
+### Generic CMS 0.9.0-beta.5
+
+- Security: `pdfjs-dist` 6.5.438 (was 5.7.284, which could run JavaScript from
+  a malicious PDF) and DOMPurify 3.5.1 (`SAFE_FOR_TEMPLATES` bypasses). A new
+  test extracts text from real PDFs through the bundled pdfjs build.
+- The default template build fails if a site-specific name is bundled.
+- Development only: Vitest 5 (fixes Vitest/tinypool advisories); not shipped.
+
+### Build tooling
+
+- Root and Publisher build dependencies updated within their ranges (vite,
+  postcss, undici); `npm audit` reports no findings for the root, Publisher,
+  CMS, engine runtime and Desktop production trees. Desktop's development
+  audit still reports `tar` 7, `glob` and `minimatch` inside
+  `electron-builder` 26.18 (latest), which has no fixed release; they process
+  only this project's own build inputs and are not shipped.
+- `reuse-qapps.mjs` reuses an unchanged Q-App from the release that ships that
+  exact file (checked against its SHA256SUMS, manifest and GitHub digest) and
+  only after the committed source rebuilds the same bytes. A changed Q-App is
+  built from source and must rebuild byte-identically.
+
 ## Desktop 0.8.0-beta.5 — owner accepted 2026-11-28
 
 Owner runtime test passed. Integrate the guided project management and simplified

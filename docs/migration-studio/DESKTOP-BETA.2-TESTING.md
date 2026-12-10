@@ -1,4 +1,4 @@
-> Historical beta.2 guide. For current Desktop beta.5, see [the project guide](DESKTOP-PROJECTS-TESTING.md).
+> Historical beta.2 guide. For current Desktop beta.6, see [the project guide](DESKTOP-PROJECTS-TESTING.md).
 
 # QMS Desktop 0.8.0-beta.2 — user and acceptance guide
 

@@ -1,13 +1,6 @@
 # Quick Start
 
-
-
-
-
-**Generic CMS 0.9.0-beta.4:** runtime-accepted attachment publishing fixes and independent content discovery for separate APP/WEBSITE installation. See [CMS content connection](docs/migration-studio/CMS-CONTENT-CONNECTION.md).
-
-
-Desktop **0.8.0-beta.5** is the independent [Desktop release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/desktop-v0.8.0-beta.5). Publisher **0.8.0-beta.2** and Generic CMS **0.9.0-beta.4** retain their existing releases. The original bundle remains **v0.8.0-beta.4**.
+**Bundle v0.8.0-beta.5:** Desktop **0.8.0-beta.6**, Generic CMS **0.9.0-beta.5** and the unchanged Migration Publisher **0.8.0-beta.2** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.5). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
 
 ## Beginner path — Qortal Migration Studio desktop app
 
@@ -15,13 +8,13 @@ This path needs **no Node.js, npm, Git, compiler or manual build**. Do not clone
 the repository and do not run npm.
 
 1. Download
-   [qortal-migration-studio_0.8.0-beta.5_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/desktop-v0.8.0-beta.5/qortal-migration-studio_0.8.0-beta.5_amd64.deb)
-   and [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/desktop-v0.8.0-beta.5/SHA256SUMS).
+   [qortal-migration-studio_0.8.0-beta.6_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-studio_0.8.0-beta.6_amd64.deb)
+   and [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/SHA256SUMS).
 2. Verify and install:
 
    ~~~bash
-   sha256sum qortal-migration-studio_0.8.0-beta.5_amd64.deb
-   sudo apt install ./qortal-migration-studio_0.8.0-beta.5_amd64.deb
+   sha256sum -c SHA256SUMS --ignore-missing
+   sudo apt install ./qortal-migration-studio_0.8.0-beta.6_amd64.deb
    qortal-migration-studio
    ~~~
 
@@ -41,7 +34,7 @@ exact Qortal name it runs under. Open it as `qortal://WEBSITE/<name>/` or
 Percent-encoded path names from the URL or Hub globals are decoded before lookup,
 so `developer%20iffi` and `developer iffi` mean the same name. Visitor query
 parameters such as `?name=` are ignored for identity and cannot grant ownership.
-CMS 0.9.0-beta.4 discovers the owner's content catalogs without a project-specific `qms-cms-config.json`. Owner settings and CMS content are separate QDN documents and survive replacement of the frontend.
+The Generic CMS (since 0.9.0-beta.3) discovers the owner's content catalogs without a project-specific `qms-cms-config.json`. Owner settings and CMS content are separate QDN documents and survive replacement of the frontend.
 
 ## For developers / legacy Corbett Report CLI
 
@@ -239,4 +232,4 @@ Open the project and choose **Recovery** (header or project card).
 
 ## Update the CMS without updating Desktop
 
-Download [Generic CMS 0.9.0-beta.4](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.4/qortal-migration-generic-cms-v0.9.0-beta.4.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.4/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. The current Desktop package continues to embed its original CMS template; existing sites can use the separately updated CMS.
+Download [Generic CMS 0.9.0-beta.5](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-generic-cms-v0.9.0-beta.5.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.6 embeds this same CMS 0.9.0-beta.5 template for new sites.
