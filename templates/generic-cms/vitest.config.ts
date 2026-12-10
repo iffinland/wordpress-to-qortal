@@ -17,6 +17,13 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     globals: false,
-    restoreMocks: true
+    restoreMocks: true,
+    // Node 25+ ships a built-in Web Storage global that is undefined unless
+    // --localstorage-file is given, and it shadows jsdom's localStorage.
+    // Disable it in the forked test workers so jsdom's implementation is used.
+    pool: 'forks',
+    poolOptions: {
+      forks: { execArgv: ['--no-experimental-webstorage'] }
+    }
   }
 });
