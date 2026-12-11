@@ -75,8 +75,10 @@ await writeFile(path.join(templateStage, 'template.json'), JSON.stringify({
   bytes: templateFiles.reduce((total, entry) => total + entry.bytes, 0)
 }, null, 2) + '\n');
 
+// On Windows npm is npm.cmd, which Node runs only through a shell.
 execFileSync('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], {
   cwd: stage,
+  shell: process.platform === 'win32',
   stdio: 'inherit'
 });
 

@@ -1,0 +1,90 @@
+name: Build Windows Desktop release candidate
+# Builds an unsigned Windows x64 candidate (NSIS setup + portable ZIP) for the
+# owner's runtime test. It publishes nothing: the files are kept only as a
+# workflow artifact. Releases stay in the existing release workflows.
+on:
+  push:
+    branches: ['rc/desktop-windows-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qms-desktop-windows-rc-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows-rc:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+            templates/generic-cms/package-lock.json
+      - name: Install locked build tools
+        run: bash scripts/release/install-build-deps.sh
+      - name: Build embedded CMS
+        run: |
+          mkdir -p release/windows
+          npm --prefix templates/generic-cms run build
+      - name: Desktop typecheck
+        run: npm --prefix desktop run typecheck
+      - name: Desktop tests on Windows (report)
+        id: desktop_tests
+        continue-on-error: true
+        run: npm --prefix desktop test -- --reporter=default --reporter=junit --outputFile.junit=../release/windows/desktop-tests.xml
+      - name: Build unsigned NSIS setup and portable ZIP
+        run: npm --prefix desktop run dist:win
+      - name: Packaged smoke test
+        env:
+          QMS_SMOKE_TEST: '1'
+          QMS_FILES_ROOT: ${{ runner.temp }}\qms-smoke-files
+        run: |
+          set -o pipefail
+          "desktop/release/win-unpacked/qortal-migration-studio.exe" --qms-smoke-test --disable-gpu 2>&1 | tee release/windows/smoke.log
+          grep -q QMS_SMOKE_OK release/windows/smoke.log
+      - name: Checksums
+        run: |
+          cd desktop/release
+          sha256sum *-setup-x64.exe *-win-x64.zip > SHA256SUMS
+          cat SHA256SUMS
+          cp *-setup-x64.exe *-win-x64.zip SHA256SUMS ../../release/windows/
+      - name: Engine tests used by the desktop app, on Windows (report)
+        id: engine_desktop_tests
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/windows/engine-desktop-tests.tap test/engine/*.test.js test/source/*.test.js test/media/*.test.js test/phase3/*.test.js test/phase4/*.test.js test/phase5/*.test.js test/phase7/*.test.js test/phase8/*.test.js test/guided/*.test.js
+      - name: Engine tests on Windows (report)
+        id: engine_tests
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/windows/engine-tests.tap "test/**/*.test.js"
+      - name: Test summary
+        if: always()
+        run: |
+          {
+            echo "### Windows RC"
+            echo "- Desktop tests: ${{ steps.desktop_tests.outcome }}"
+            echo "- Engine tests used by the desktop app: ${{ steps.engine_desktop_tests.outcome }}"
+            grep -E '^# (tests|pass|fail|cancelled)' release/windows/engine-desktop-tests.tap 2>/dev/null | sed 's/^/- desktop-path engine /' || true
+            echo "- Engine tests: ${{ steps.engine_tests.outcome }}"
+            grep -E '^# (tests|pass|fail|cancelled)' release/windows/engine-tests.tap 2>/dev/null | sed 's/^/- engine /' || true
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the candidate and test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qms-desktop-windows-rc
+          path: release/windows/*
+          if-no-files-found: warn

@@ -33,9 +33,11 @@ if (!validation.ok) {
 console.log('Validated template configuration: ' + configPath);
 
 const env = { ...process.env, CMS_TEMPLATE_CONFIG: configPath };
-const bin = (name) => path.join(templateRoot, 'node_modules', '.bin', name);
-run(bin('tsc'), ['--noEmit'], { env });
-run(bin('vite'), ['build'], { env });
+// Run the tools' JavaScript entry points with this Node: node_modules/.bin
+// holds shell shims on Linux but .cmd files on Windows.
+const tool = (relative) => path.join(templateRoot, 'node_modules', relative);
+run(process.execPath, [tool('typescript/bin/tsc'), '--noEmit'], { env });
+run(process.execPath, [tool('vite/bin/vite.js'), 'build'], { env });
 
 const distDir = path.join(templateRoot, 'dist');
 const defaultConfig = configPath === path.join(templateRoot, 'cms.config.json');
