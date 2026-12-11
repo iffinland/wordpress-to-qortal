@@ -17,6 +17,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
     globals: false,
+    setupFiles: ['tests/support/setup.ts'],
     restoreMocks: true,
     // Node 25+ ships a built-in Web Storage global that is undefined unless
     // --localstorage-file is given, and it shadows jsdom's localStorage.

@@ -93,7 +93,7 @@ export function AdminDashboard(props: {
             ) : dataset.state === 'error' ? (
               <StateNotice state="error" title="Catalog unavailable" message={dataset.message || 'The published catalog could not be read.'} notices={dataset.notices} />
             ) : (
-              <p>Catalog state: <strong>{dataset.state}</strong>{dataset.source ? ' · source: ' + dataset.source : ''}{dataset.generatedAt ? ' · generated ' + formatDate(dataset.generatedAt) : ''}</p>
+              <p>Catalog state: <strong>{dataset.state}</strong>{dataset.source ? ' · source: ' + dataset.source : ''}{dataset.generatedAt ? ' · generated ' + formatDate(dataset.generatedAt) : ''}{dataset.loadingMore ? ' · still loading' : ''}</p>
             )}
             <p><button type="button" className="wpa-button-secondary" onClick={props.onRefresh}>Refresh catalog</button></p>
           </Box>
@@ -101,7 +101,7 @@ export function AdminDashboard(props: {
             <p>{props.identity.message}</p>
             <table className="wpa-form-table wpa-form-table--compact">
               <tbody>
-                <tr><th scope="row">Canonical site</th><td>{props.identity.qdnName || '(not configured)'}</td></tr>
+                <tr><th scope="row">Canonical site</th><td>{props.identity.siteName || props.identity.qdnName}</td></tr>
                 <tr><th scope="row">Role</th><td>{props.identity.role}</td></tr>
                 <tr><th scope="row">QDN name</th><td>{props.identity.qdnName || '(not configured)'}</td></tr>
                 <tr><th scope="row">Account</th><td><code>{props.identity.address}</code></td></tr>

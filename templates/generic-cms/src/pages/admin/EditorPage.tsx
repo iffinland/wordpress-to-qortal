@@ -1,4 +1,5 @@
 import type React from 'react';
+import { editorialContentSiteId } from '../../lib/collaboration.js';
 import { createAttachmentStore } from '../../lib/attachmentStore.js';
 import { preparePostAttachments } from '../../lib/attachmentPublication.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -29,7 +30,7 @@ import {
   writeDrafts
 } from '../../lib/drafts.js';
 import { createScopedStorage, storageScope } from '../../lib/storageScope.js';
-import { deleteNativePost, loadNativeIndex, loadOverlay, publishNativePostDraft, publishOverlayDraft, resolveOverlayConflict } from '../../lib/authoring.js';
+import { deleteSharedItem, deleteNativePost, loadNativeIndex, loadOverlay, publishNativePostDraft, publishOverlayDraft, resolveOverlayConflict } from '../../lib/authoring.js';
 import { SectionsPicker } from './editor/SectionsPicker';
 import { assignmentFor, sameAssignment } from '../../lib/sections.js';
 import { prepareMediaResource, quotePublication } from '../../lib/publish.js';
@@ -193,8 +194,8 @@ export function EditorPage(props: {
     + (effectiveSelections.quitter ? 1 : 0)
     + (effectiveSelections.qtube || effectiveSelections.subwire || effectiveSelections.quitter ? 1 : 0);
   const items = useMemo(() => (props.dataset ? [...props.dataset.posts, ...props.dataset.pages] : []), [props.dataset]);
-  const nativePosts = useMemo(() => items.filter((item) => item.native), [items]);
-  const importedItems = useMemo(() => items.filter((item) => !item.native), [items]);
+  const nativePosts = useMemo(() => items.filter((item) => item.native && (!item.collaborationPublisher || item.collaborationPublisher === props.name)), [items]);
+  const importedItems = useMemo(() => items.filter((item) => !item.native || (item.collaborationPublisher && item.collaborationPublisher !== props.name)), [items]);
 
   useEffect(() => {
     let cancelled = false;
@@ -341,6 +342,7 @@ export function EditorPage(props: {
       // Preserve the author stored with the published content; only an empty
       // value is filled from the configured public author.
       next.author = next.author || configuredAuthor;
+      if (item.collaborationVersion !== undefined) next.sharedVersion = item.collaborationVersion;
       openDraftState(next);
       const updated = upsertDraft(drafts, next);
       persistDrafts(updated);
@@ -404,11 +406,12 @@ export function EditorPage(props: {
         publishedAt: item.publishedAt,
         baseRevision: overlayRevision,
         remoteId: item.id,
-        contentIdentifier: overlayContentIdentifier(props.siteId, item.id),
+        contentIdentifier: overlayContentIdentifier(editorialContentSiteId(props.identity,props.siteId), item.id),
         slugTouched: true,
         slugLocked: true,
         originalSlug,
         slugAliases: item.slugAliases || (existingEntry ? existingEntry.slug_aliases : []),
+        sharedVersion: item.collaborationVersion,
         sourceKind: 'wordpress-overlay',
         sourceItemId: item.id,
         sourceSlug,
@@ -984,7 +987,7 @@ export function EditorPage(props: {
         ? 'verified'
         : destinationProblems.some((row) => row.state === 'ambiguous') ? 'ambiguous' : 'partial');
       const baseMessage = draft.sourceKind === 'wordpress-overlay'
-        ? 'Your edit is published and verified. The imported WordPress resource is unchanged; an incremental sync will not remove this edit.'
+        ? 'Your edit is published and verified. The original source resource is unchanged.'
         : 'Published and verified byte-for-byte. A WordPress incremental sync will not remove this post.';
       const destinationMessage = destinationProblems.length === 0
         ? ''
@@ -1031,8 +1034,10 @@ export function EditorPage(props: {
     setMessage(result.message || 'The conflict could not be resolved.');
   };
 
+  const deleteTimestamp = useRef(0);
   const requestDelete = (id: string) => {
-    const target = nativePosts.find((item) => String(item.id) === String(id));
+    deleteTimestamp.current = Date.now();
+    const target = items.find((item) => String(item.id) === String(id));
     if (!target) return;
     setDeleteTarget(target);
     setDeletePhase('confirm');
@@ -1050,16 +1055,19 @@ export function EditorPage(props: {
     setDeletePhase('deleting');
     setDeleteMessage('');
     setProgress([]);
-    const result: any = await deleteNativePost({
+    const shared = !target.native || Boolean(target.collaborationPublisher && target.collaborationPublisher !== props.name);
+    const result: any = await (shared ? deleteSharedItem : deleteNativePost)({
       identity: props.identity,
       name: props.name,
       siteId: props.siteId,
       item: target,
-      baseRevision: revision,
+      timestamp: deleteTimestamp.current,
+      baseRevision: shared ? overlayRevision : revision,
       storage: createScopedStorage(localStorage, scope),
       onProgress: setProgress
     });
     if (result.index) setRevision(Number(result.index.revision) || revision);
+    if (result.overlay) setOverlayRevision(Number(result.overlay.revision) || overlayRevision);
     if (result.ok) {
       persistDrafts(removeDraft(drafts, target.id));
       setDeletePhase('done');
@@ -1105,7 +1113,7 @@ export function EditorPage(props: {
   const importedConflict = draft && draft.sourceKind === 'wordpress-overlay' ? conflicts[String(draft.sourceItemId)] : null;
   const sourceKindLabel = draft
     ? draft.sourceKind === 'wordpress-overlay'
-      ? 'WordPress-imported post · local edit overlay'
+      ? 'Shared/imported content · edit overlay'
       : draft.remoteId
         ? 'CMS-authored post · published update'
         : 'CMS-authored post · new'
@@ -1218,7 +1226,7 @@ export function EditorPage(props: {
               {draft.remoteId && draft.sourceKind !== 'wordpress-overlay' ? <p className="muted">Editing a published CMS post. Its QDN identity is stable; a title edit does not change the slug.</p> : null}
               {draft.sourceKind === 'wordpress-overlay' ? (
                 <p className="muted">
-                  Editing WordPress source #{draft.sourceId == null ? '(unknown)' : draft.sourceId}
+                  Editing {draft.sourceId == null ? 'shared content' : 'WordPress source #' + draft.sourceId}
                   {draft.sourceOldUrl ? ' · original URL ' + draft.sourceOldUrl : ''}. Imported content ref:{' '}
                   <code>{draft.sourceRef ? draft.sourceRef.identifier : '(none)'}</code>.
                 </p>
@@ -1366,3 +1374,4 @@ export function EditorPage(props: {
     </section>
   );
 }
+

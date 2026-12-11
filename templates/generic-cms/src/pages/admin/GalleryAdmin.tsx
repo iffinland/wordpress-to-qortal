@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CmsDataset, Gallery, GalleryImage, ViewerIdentity } from '../../types';
 import { StateNotice } from '../../components/StateNotice';
-import { loadGalleryCatalog, publishGalleryDraft } from '../../lib/authoring.js';
+import { deleteGallery, loadGalleryCatalog, publishGalleryDraft } from '../../lib/authoring.js';
+import { ScreenTitle } from './AdminShell';
+import type { ReactNode } from 'react';
 import { cmsConfig } from '../../config/cmsConfig';
 import { createScopedStorage, storageScope } from '../../lib/storageScope.js';
 import { prepareMediaResource, quotePublication } from '../../lib/publish.js';
@@ -210,6 +212,28 @@ export function GalleryAdmin(props: {
     props.onRefresh();
   };
 
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const removeGalleryNow = async (gallery: Gallery) => {
+    setState('publishing');
+    setMessage('Waiting for Qortal Hub approval...');
+    const result: any = await deleteGallery({
+      identity: props.identity, name: props.name, siteId: props.siteId, galleryId: gallery.id,
+      baseRevision: revision, storage: createScopedStorage(localStorage, scope)
+    });
+    setConfirmingDelete(null);
+    if (!result.ok) { setState(result.state === 'ambiguous' ? 'ambiguous' : 'failed'); setMessage(result.message || 'The gallery could not be deleted.'); return; }
+    setRevision(result.catalog.revision);
+    setState('verified');
+    setMessage('Gallery “' + gallery.title + '” deleted. Its images stay in the media library.');
+    props.onRefresh();
+  };
+  const box = (id: string, title: string, children: ReactNode) => (
+    <section className="wpa-postbox" aria-labelledby={'wpa-gbox-' + id}>
+      <h2 id={'wpa-gbox-' + id} className="wpa-postbox__title">{title}</h2>
+      <div className="wpa-postbox__inside">{children}</div>
+    </section>
+  );
   const dialogPhase: PublishPhase = !plan ? 'confirm'
     : state === 'publishing' ? 'publishing'
     : state === 'verified' ? 'success'
@@ -218,98 +242,145 @@ export function GalleryAdmin(props: {
     : state === 'failed' ? 'error'
     : 'confirm';
 
-  if (catalogLoading) return <p className="muted">Reading the gallery catalog...</p>;
-
+  if (catalogLoading) return <p className="wpa-muted">Reading the gallery catalog...</p>;
+  const q = query.trim().toLowerCase();
+  const listed = props.galleries.filter((gallery) => !q || gallery.title.toLowerCase().includes(q) || gallery.slug.includes(q));
   return (
-    <section className="admin-section" aria-labelledby="gallery-admin-title">
-      <h2 id="gallery-admin-title">Galleries</h2>
-      <p className="muted">
-        Gallery catalog: <code>DOCUMENT / {props.name} / qms-cms-galleries</code>, revision {revision}. Each batch adds at
-        most {MAX_BATCH_IMAGES} images; there is no lifetime limit. Images are content-addressed and reused.
-      </p>
-      <div className="admin-toolbar">
-        <button type="button" className="button" onClick={startNew}>New gallery</button>
-        <span className="muted">Published fee estimate: {fee}</span>
-      </div>
+    <section aria-labelledby="gallery-admin-title">
+      <ScreenTitle id="gallery-admin-title" title={!editing ? 'Galleries' : props.galleries.some((gallery) => gallery.id === editing.id) ? 'Edit Gallery' : 'Add New Gallery'} action={{ label: 'Add New Gallery', onClick: startNew }} />
       {state === 'failed' ? <StateNotice state="error" title="Gallery not published" message={message} /> : null}
       {state === 'ambiguous' ? <StateNotice state="partial" title="Publication unconfirmed" message={message + ' It was not resent automatically.'} /> : null}
-      {state === 'verified' ? <StateNotice state="partial" title="Gallery published" message={message} /> : null}
-      <p className="admin-message" role="status" aria-live="polite">{message}</p>
-
+      {state === 'verified' ? <StateNotice state="partial" title="Galleries updated" message={message} /> : null}
+      {state !== 'failed' && state !== 'ambiguous' && state !== 'verified' ? <p className="admin-message" role="status" aria-live="polite">{message}</p> : null}
       {!editing ? (
-        props.galleries.length === 0 ? <p className="muted">No published galleries yet.</p> : (
-          <ul className="admin-list">
-            {props.galleries.map((gallery) => (
-              <li key={gallery.id} className="admin-list__item">
-                <span>{gallery.title} <span className="admin-list__meta">{gallery.images.length} image(s) · {gallery.slug}</span></span>
-                <button type="button" className="button button--ghost" onClick={() => edit(gallery)}>Edit / add batch</button>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : (
         <>
-          <div className="admin-toolbar">
-            <button type="button" className="button button--ghost" onClick={() => { setEditing(null); setLocals([]); }}>← All galleries</button>
-            <button type="button" className="button" onClick={startPublish} disabled={state === 'publishing'}>Publish gallery…</button>
+          <div className="wpa-tablenav">
+            <form className="wpa-search-box" role="search" onSubmit={(event) => event.preventDefault()}>
+              <label className="visually-hidden" htmlFor="wpa-gallery-search">Search galleries</label>
+              <input id="wpa-gallery-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </form>
+            <div className="wpa-tablenav__pages"><span className="wpa-tablenav__count">{listed.length} item{listed.length === 1 ? '' : 's'}</span></div>
           </div>
-          <div className="editor-fields">
-            <label>Gallery title<input value={editing.title} onChange={(event) => changeGalleryTitle(event.target.value)} /></label>
-            <label>Slug<input value={editing.slug} onChange={(event) => setEditing({ ...editing, slug: sanitizeSlugTyping(event.target.value), slugTouched: true })} /></label>
-            <button type="button" className="button button--ghost" onClick={regenerateGallerySlug}>Regenerate slug</button>
-            <label>Description<textarea rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} /></label>
-          </div>
-
-          <h3>Images in this gallery ({editing.images.length})</h3>
-          <ul className="gallery-admin-grid">
-            {editing.images.map((image: GalleryImage, index: number) => (
-              <li key={image.service + image.identifier}>
-                <img src={createQdnResourceUrl(image.service, image.name, image.identifier)} alt={image.alt || ''} />
-                <label>Caption<input value={image.caption || ''} onChange={(event) => {
-                  const images = editing.images.map((item: GalleryImage, itemIndex: number) => itemIndex === index ? { ...item, caption: event.target.value, alt: event.target.value } : item);
-                  setEditing({ ...editing, images });
-                }} /></label>
-                <label>Alt text<input value={image.alt || ''} onChange={(event) => {
-                  const images = editing.images.map((item: GalleryImage, itemIndex: number) => itemIndex === index ? { ...item, alt: event.target.value } : item);
-                  setEditing({ ...editing, images });
-                }} /></label>
-                <div className="admin-toolbar">
-                  <button type="button" className="button button--ghost" aria-label={'Move image ' + (index + 1) + ' up'} onClick={() => moveImage(index, -1)} disabled={index === 0}>Move up</button>
-                  <button type="button" className="button button--ghost" aria-label={'Move image ' + (index + 1) + ' down'} onClick={() => moveImage(index, 1)} disabled={index === editing.images.length - 1}>Move down</button>
-                  <button type="button" className="button button--ghost" onClick={() => removeImage(index)}>Remove</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <h3>Add a batch of local images (max {MAX_BATCH_IMAGES})</h3>
-          <input type="file" multiple accept="image/*" onChange={(event) => addFiles(event.target.files)} aria-describedby="gallery-batch-help" />
-          <p id="gallery-batch-help" className="muted">Selected {locals.length} of {MAX_BATCH_IMAGES}. Add captions before publishing. Android file selection depends on the Hub version; when unavailable, reuse existing QDN images.</p>
-          {locals.length > 0 ? (
-            <ul className="gallery-admin-grid">
-              {locals.map((local, index) => (
-                <li key={local.key}>
-                  <img src={local.preview} alt="" />
-                  <span>{local.file.name}</span>
-                  <label>Caption<input value={local.caption} onChange={(event) => setLocals((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, caption: event.target.value } : item))} /></label>
-                  <button type="button" className="button button--ghost" onClick={() => setLocals((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          <h3>Reuse existing QDN media</h3>
-          {existingMedia.length === 0 ? <p className="muted">No existing media found in the catalog or galleries.</p> : (
-            <ul className="gallery-admin-grid">
-              {existingMedia.slice(0, 40).map((image) => (
-                <li key={image.service + image.identifier}>
-                  <img src={createQdnResourceUrl(image.service, image.name, image.identifier)} alt={image.alt || ''} loading="lazy" />
-                  <button type="button" className="button button--ghost" onClick={() => addExisting(image)}>Add</button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <table className="wpa-list-table">
+            <thead>
+              <tr>
+                <th scope="col" className="wpa-list-table__thumb"><span className="visually-hidden">Cover</span></th>
+                <th scope="col" className="wpa-list-table__primary">Title</th>
+                <th scope="col" className="wpa-num">Images</th>
+                <th scope="col">Slug</th>
+                <th scope="col">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {listed.length === 0 ? <tr><td colSpan={5} className="wpa-list-table__empty">{props.galleries.length ? 'No galleries found.' : 'No published galleries yet.'}</td></tr> : listed.map((gallery) => {
+                const cover = gallery.images[0];
+                return (
+                  <tr key={gallery.id}>
+                    <td className="wpa-list-table__thumb">{cover ? <img src={createQdnResourceUrl(cover.service, cover.name, cover.identifier)} alt="" loading="lazy" /> : null}</td>
+                    <td className="wpa-list-table__primary">
+                      <strong><button type="button" className="wpa-button-link wpa-row-title" onClick={() => edit(gallery)}>{gallery.title}</button></strong>
+                      {confirmingDelete === gallery.id ? (
+                        <div className="wpa-inline-edit">
+                          <span role="alert">Delete the gallery “{gallery.title}”? Its images stay in the media library.</span>
+                          <button type="button" className="button button--danger" onClick={() => removeGalleryNow(gallery)} disabled={state === 'publishing'}>Delete gallery</button>
+                          <button type="button" className="wpa-button-secondary" onClick={() => setConfirmingDelete(null)}>Cancel</button>
+                        </div>
+                      ) : null}
+                      <div className="wpa-row-actions">
+                        <button type="button" className="wpa-button-link" aria-label={'Edit ' + gallery.title} onClick={() => edit(gallery)}>Edit</button> |{' '}
+                        <button type="button" className="wpa-button-link wpa-button-link--delete" aria-label={'Delete ' + gallery.title} onClick={() => setConfirmingDelete(gallery.id)}>Delete</button> |{' '}
+                        <a href={'#/gallery/' + encodeURIComponent(gallery.slug)}>View</a>
+                      </div>
+                    </td>
+                    <td className="wpa-num">{gallery.images.length}</td>
+                    <td>{gallery.slug}</td>
+                    <td>{gallery.updatedAt ? new Date(gallery.updatedAt).toLocaleDateString() : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="wpa-muted">Gallery catalog <code>DOCUMENT / {props.name} / qms-cms-galleries</code>, revision {revision}. Fee estimate per batch: {fee}</p>
         </>
+      ) : (
+        <div className="wpa-poststuff">
+          <div className="wpa-post-body">
+            <div className="wpa-titlediv">
+              <label className="visually-hidden" htmlFor="wpa-gallery-title">Gallery title</label>
+              <input id="wpa-gallery-title" className="wpa-title" value={editing.title} maxLength={120} placeholder="Add gallery title" onChange={(event) => changeGalleryTitle(event.target.value)} />
+              <div className="wpa-permalink">
+                <label htmlFor="wpa-gallery-slug">Slug</label>
+                <input id="wpa-gallery-slug" value={editing.slug} onChange={(event) => setEditing({ ...editing, slug: sanitizeSlugTyping(event.target.value), slugTouched: true })} />
+                <button type="button" className="wpa-button-secondary" onClick={regenerateGallerySlug}>Regenerate slug</button>
+              </div>
+            </div>
+            {box('description', 'Description', <label className="wpa-field"><span className="visually-hidden">Description</span><textarea rows={3} value={editing.description} maxLength={600} onChange={(event) => setEditing({ ...editing, description: event.target.value })} /></label>)}
+            {box('images', 'Images in this gallery (' + editing.images.length + ')', editing.images.length === 0 ? <p className="wpa-muted">No images yet. Add local images or reuse published media below.</p> : (
+              <ul className="gallery-admin-grid">
+                {editing.images.map((image: GalleryImage, index: number) => (
+                  <li key={image.service + image.identifier}>
+                    <img src={createQdnResourceUrl(image.service, image.name, image.identifier)} alt={image.alt || ''} />
+                    <label>Caption<input value={image.caption || ''} onChange={(event) => {
+                      const images = editing.images.map((item: GalleryImage, itemIndex: number) => itemIndex === index ? { ...item, caption: event.target.value, alt: event.target.value } : item);
+                      setEditing({ ...editing, images });
+                    }} /></label>
+                    <label>Alt text<input value={image.alt || ''} onChange={(event) => {
+                      const images = editing.images.map((item: GalleryImage, itemIndex: number) => itemIndex === index ? { ...item, alt: event.target.value } : item);
+                      setEditing({ ...editing, images });
+                    }} /></label>
+                    <div className="wpa-row-actions wpa-row-actions--visible">
+                      <button type="button" className="wpa-button-link" aria-label={'Move image ' + (index + 1) + ' up'} onClick={() => moveImage(index, -1)} disabled={index === 0}>Move up</button> |{' '}
+                      <button type="button" className="wpa-button-link" aria-label={'Move image ' + (index + 1) + ' down'} onClick={() => moveImage(index, 1)} disabled={index === editing.images.length - 1}>Move down</button> |{' '}
+                      <button type="button" className="wpa-button-link wpa-button-link--delete" onClick={() => removeImage(index)}>Remove</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ))}
+            {box('upload', 'Add a batch of local images (max ' + MAX_BATCH_IMAGES + ')', (
+              <>
+                <input type="file" multiple accept="image/*" onChange={(event) => addFiles(event.target.files)} aria-describedby="gallery-batch-help" />
+                <p id="gallery-batch-help" className="wpa-muted">Selected {locals.length} of {MAX_BATCH_IMAGES}. Add captions before publishing. Android file selection depends on the Hub version; when unavailable, reuse existing QDN images.</p>
+                {locals.length > 0 ? (
+                  <ul className="gallery-admin-grid">
+                    {locals.map((local, index) => (
+                      <li key={local.key}>
+                        <img src={local.preview} alt="" />
+                        <span>{local.file.name}</span>
+                        <label>Caption<input value={local.caption} onChange={(event) => setLocals((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, caption: event.target.value } : item))} /></label>
+                        <button type="button" className="wpa-button-link wpa-button-link--delete" onClick={() => setLocals((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            ))}
+            {box('reuse', 'Reuse existing QDN media', existingMedia.length === 0 ? <p className="wpa-muted">No existing media found in the catalog or galleries.</p> : (
+              <ul className="gallery-admin-grid gallery-admin-grid--compact">
+                {existingMedia.slice(0, 40).map((image) => (
+                  <li key={image.service + image.identifier}>
+                    <img src={createQdnResourceUrl(image.service, image.name, image.identifier)} alt={image.alt || ''} loading="lazy" />
+                    <button type="button" className="wpa-button-secondary" onClick={() => addExisting(image)}>Add</button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+          <div className="wpa-post-sidebar">
+            {box('publish', 'Publish', (
+              <div className="wpa-submitbox">
+                <div className="wpa-minor-publishing">
+                  <div className="wpa-misc-pub">Images: <strong>{editing.images.length}</strong>{locals.length ? ' + ' + locals.length + ' new' : ''}</div>
+                  <div className="wpa-misc-pub">Fee estimate: <strong>{fee}</strong></div>
+                </div>
+                <div className="wpa-major-publishing">
+                  <button type="button" className="wpa-button-link" onClick={() => { setEditing(null); setLocals([]); }}>← All galleries</button>
+                  <button type="button" className="wpa-button-primary" onClick={startPublish} disabled={state === 'publishing'}>Publish gallery…</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
       {plan ? (
         <ConfirmPublishDialog
@@ -336,4 +407,5 @@ export function GalleryAdmin(props: {
     </section>
   );
 }
+
 

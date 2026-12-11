@@ -1,7 +1,7 @@
 import type { CmsTemplateConfig } from '../types';
 import { validateCmsConfig } from '../lib/config.js';
 import { discoverHostedQdnName, discoverHostedQdnResource, safeDecodeQdnName } from '../lib/qortal.js';
-import { discoverSiteContent, bindDiscoveredContent } from '../lib/contentDiscovery.js';
+import { discoverSiteContent, bindDiscoveredContent, cachedCatalogFetch, cachedListPublisherDocuments } from '../lib/contentDiscovery.js';
 import { removeTemplatePlaceholders } from '../lib/settings.js';
 
 /** Build-time defaults embedded by Vite. */
@@ -151,7 +151,8 @@ export async function loadRuntimeCmsConfig(): Promise<RuntimeCmsConfig> {
         source: 'build',
         notice: ''
       };
-      const discovery = await discoverSiteContent(hosting);
+      // Catalog reads here are reused by the repository that starts next.
+      const discovery = await discoverSiteContent(hosting, { read: cachedCatalogFetch, search: cachedListPublisherDocuments, warm: true });
       if (discovery.status === 'unavailable') {
         return {
           ...configUnavailableForHostedSite('The project-specific qms-cms-config.json is absent and the public content connection could not be resolved. ' + discovery.message),

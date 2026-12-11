@@ -1,3 +1,5 @@
+import { TEAM_ID, EDITOR_DOCUMENTS, editorialIdentifier, readEditorDocument, sameName } from './collaboration.js';
+import { discoverHostedQdnName } from './qortal.js';
 import { publishedFileMatches, verifyPublishedFile } from './fileVerification.js';
 /**
  * Owner-guarded publication. Every function revalidates the active account
@@ -16,7 +18,7 @@ import {
   sha256Hex,
   verifyPublishedBytes
 } from './qortal.js';
-import { stableStringify } from './settings.js';
+import { stableStringify, integrityOf } from './settings.js';
 import { readFileBytes } from './mediaBytes.js';
 
 const inFlight = new Map();
@@ -74,13 +76,14 @@ export function isDeclinedError(error) {
   return message.includes('declin') || message.includes('reject') || message.includes('cancel') || message.includes('denied');
 }
 
-async function guardOwner(identity) {
+async function guardEditor(identity, name = identity?.qdnName) {
   const result = await revalidateViewerIdentity(identity);
   if (!result.ok) {
     const error = new Error(result.message);
     error.code = result.error || 'not-owner';
     throw error;
   }
+  if (!sameName(result.identity.qdnName,name)) throw new Error('Publications must use the verified editor publishing name.');
   return result.identity;
 }
 
@@ -100,6 +103,11 @@ export async function quotePublication(count = 1) {
 
 export async function readRemoteJson(service, name, identifier) {
   try {
+    const siteName = discoverHostedQdnName('');
+    if (service === 'DOCUMENT' && siteName && !sameName(siteName,name) && EDITOR_DOCUMENTS.has(identifier)) {
+      try { return await readEditorDocument(siteName,name,identifier); }
+      catch (error) { return {schema:'qms-cms-unavailable@1', error:error.message}; }
+    }
     return await fetchQdnResource({ service, name, identifier }, 10000);
   } catch {
     return null;
@@ -110,6 +118,17 @@ function bytesToBase64Bytes(bytes) {
   let binary = '';
   for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
   return btoa(binary);
+}
+
+
+async function prepareEditorialItem(identity, name, item) {
+  if (item.identifier === TEAM_ID && (!identity?.owner || identity.role !== 'owner')) throw Error('Only the site owner can change coauthors.');
+  if (identity?.role !== 'coauthor' || !EDITOR_DOCUMENTS.has(item.identifier)) return item;
+  const siteName = discoverHostedQdnName('');
+  if (!siteName || !sameName(siteName,identity.siteName) || !sameName(name,identity.qdnName)) throw Error('The editorial publication context changed.');
+  const document={...item.document,canonical_site_name:siteName};
+  if (document.integrity) document.integrity={algorithm:'sha256',value:await integrityOf(document)};
+  return {...item,identifier:await editorialIdentifier(name,item.identifier),document};
 }
 
 export async function publishJsonResource({
@@ -124,11 +143,13 @@ export async function publishJsonResource({
   storage,
   verifyTimeoutMs = 60000
 }) {
+  try { const item = await prepareEditorialItem(identity,name,{identifier,document}); identifier = item.identifier; document = item.document; }
+  catch (error) { return {ok:false,state:'denied',message:error.message}; }
   const key = resourceKey(service, name, identifier);
   if (inFlight.has(key)) return { ok: false, state: 'in-flight', message: 'This resource is already being published in another action.' };
   inFlight.set(key, true);
   try {
-    const owner = await guardOwner(identity);
+    const owner = await guardEditor(identity, name);
     const bytes = serialiseJsonDocument(document);
     const sha256 = await sha256Hex(bytes);
     const pending = readPending(storage).find((entry) => entry.key === key);
@@ -247,6 +268,8 @@ async function verifyEntry(entry, name, timeoutMs) {
 }
 
 export async function publishBatch({ identity, name, resources, storage, verifyTimeoutMs = 60000, onProgress = undefined }) {
+  try { resources = await Promise.all(resources.map((item) => prepareEditorialItem(identity,name,item))); }
+  catch (error) { return {ok:false,state:'denied',message:error.message,results:[]}; }
   // A featured image and video poster can be the same resource. Include it once,
   // but never silently choose between different bytes at identical coordinates.
   const distinct = new Map();
@@ -282,7 +305,7 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
     key: keys[index], ok: false, state: 'not-sent', message: ''
   }));
   try {
-    const owner = await guardOwner(identity);
+    const owner = await guardEditor(identity, name);
     const prepared = [];
     for (let index = 0; index < resources.length; index += 1) {
       const item = resources[index];
@@ -333,6 +356,7 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
     };
     if (prepared.length === 0) return finish();
 
+    if (identity?.role === 'coauthor') await guardEditor(identity,name);
     prepared.forEach((entry) => recordPending(storage, {
       key: entry.key, service: entry.service, name, identifier: entry.item.identifier, sha256: entry.sha256, bytes: entry.size,
       submittedAt: new Date().toISOString(), owner: owner.address, title: entry.item.title || ''
@@ -377,6 +401,7 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
       // The Hub rejected the action itself, so nothing was approved or published.
       for (const entry of prepared) {
         try {
+          if (identity?.role === 'coauthor') await guardEditor(identity,name);
           await publishQdnResource(toPayload(entry));
         } catch (error) {
           if (isDeclinedError(error)) {
@@ -520,7 +545,7 @@ export async function publishMediaFile(options = {}) {
   if (inFlight.has(key)) return { ok: false, state: 'in-flight', message: 'This file is already being published.' };
   inFlight.set(key, true);
   try {
-    // Capture first, before guardOwner and before any other await.
+    // Capture first, before guardEditor and before any other await.
     let captured;
     if (bytes) {
       captured = mediaBytes(bytes);
@@ -544,7 +569,7 @@ export async function publishMediaFile(options = {}) {
       ? sourceName + '.' + extensionFor(sourceType)
       : sourceName;
     const identifier = ('qms-cms-media-' + sha256.slice(0, 32)).slice(0, 64);
-    const owner = await guardOwner(identity);
+    const owner = await guardEditor(identity, name);
     const status = await getQdnResourceStatus(service, name, identifier);
     if (status && status.status === 'READY') {
       return {
@@ -603,3 +628,4 @@ export async function publishMediaFile(options = {}) {
 export async function fetchPublishedSettings(name) {
   return await readRemoteJson('DOCUMENT', name, 'qms-cms-site-settings');
 }
+

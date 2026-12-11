@@ -1,3 +1,4 @@
+import { editorialCatalogSiteId, editorialContentSiteId, assertSharedDraftFresh } from './collaboration.js';
 import {
   buildNativeContentPayload,
   emptyNativeIndex,
@@ -22,6 +23,7 @@ import {
   GALLERY_CATALOG_IDENTIFIER,
   readGalleryCatalog,
   upsertGallery,
+  removeGallery,
   validateGalleryDraft
 } from './gallery.js';
 import {
@@ -138,11 +140,12 @@ export async function publishSettingsDraft({ identity, name, draft, baseRevision
 
 export async function loadNativeIndex(name, siteId = '') {
   const payload = await readRemoteJson('DOCUMENT', name, 'qms-cms-native-index');
-  if (!payload) return { ok: true, index: emptyNativeIndex(siteId), errors: [] };
+  if (!payload) return { ok: true, index: emptyNativeIndex(editorialCatalogSiteId(name,siteId)), errors: [] };
   return readNativeIndex(payload);
 }
 
 export async function publishNativePostDraft({ identity, name, siteId, draft, baseRevision, storage, author, timestamp, extraResources = /** @type {any[]} */ ([]), sectionsAssignment = /** @type {any} */ (null), onProgress = /** @type {any} */ (undefined) }) {
+  try { await assertSharedDraftFresh(identity,draft); } catch (error) { return {ok:false,state:'source-conflict',message:error.message}; }
   const remote = await loadNativeIndex(name, siteId);
   if (!remote.ok) return { ok: false, state: 'invalid-remote', message: remote.errors.join(' ') };
   const index = remote.index;
@@ -165,8 +168,8 @@ export async function publishNativePostDraft({ identity, name, siteId, draft, ba
   }
   const slugAliases = mergeAliases(draft.slugAliases, previousSlug, nextSlug);
   const contentIdentifier = slugChanged
-    ? nativeContentIdentifier(siteId, nextSlug)
-    : (draft.contentIdentifier || nativeContentIdentifier(siteId, nextSlug));
+    ? nativeContentIdentifier(editorialContentSiteId(identity,siteId), nextSlug)
+    : (draft.contentIdentifier || nativeContentIdentifier(editorialContentSiteId(identity,siteId), nextSlug));
   const now = Number(timestamp) || Date.now();
   const featured = draft.featuredImageResolved || resolveFeaturedImage(draft, null, { name });
   const mediaDocument = {
@@ -470,8 +473,14 @@ export async function publishTaxonomyChange(options) {
     if (terms.some((term) => String(term.id) !== String(termId) && String(term.name).toLowerCase() === clean.toLowerCase())) {
       return { ok: false, state: 'invalid', message: 'Another term already uses this name.' };
     }
+    const nextSlug = options.slug === undefined ? null : slugify(String(options.slug || '').trim() || clean);
+    if (nextSlug !== null) {
+      if (!nextSlug) return { ok: false, state: 'invalid', message: 'The slug must contain letters or digits.' };
+      const others = [...terms, ...(Array.isArray(options.catalogTerms) ? options.catalogTerms : [])].filter((term) => String(term.id) !== String(termId));
+      if (others.some((term) => String(term.slug) === nextSlug)) return { ok: false, state: 'invalid', message: 'Another term already uses this slug.' };
+    }
     nextTerms = terms.map((term) => (String(term.id) === String(termId)
-      ? { ...term, name: clean }
+      ? { ...term, name: clean, ...(nextSlug ? { slug: nextSlug } : {}) }
       : term));
   } else {
     nextTerms = terms.filter((term) => String(term.id) !== String(termId));
@@ -504,6 +513,105 @@ export async function publishTaxonomyChange(options) {
   };
 }
 
+const MAX_LIBRARY_FILES = 2000;
+
+/**
+ * Owner edits to imported or shared catalog data, stored as overrides in the
+ * owner's native index. Imported QDN resources are never modified.
+ *
+ * change:
+ *   { kind: 'categories'|'tags', termId, name, slug }  edit a term
+ *   { kind: 'categories'|'tags', termId, deleted: true }  hide a term
+ *   { kind: 'media', ref, title, alt } / { kind: 'media', ref, deleted: true }
+ *   { kind: 'media-add', files: [{ service, name, identifier, title, mime_type }] }
+ *   any of the above with restore: true drops the override
+ */
+export async function publishCatalogChange(options) {
+  const { identity, name, siteId, baseRevision, storage, timestamp, change } = options;
+  if (!change || typeof change !== 'object') return { ok: false, state: 'invalid', message: 'No change was given.' };
+  const remote = await loadNativeIndex(name, siteId);
+  if (!remote.ok) return { ok: false, state: 'invalid-remote', message: remote.errors.join(' ') };
+  const index = remote.index;
+  if (Number(index.revision) > Number(baseRevision || 0)) {
+    return { ok: false, state: 'conflict', message: 'The CMS index moved from revision ' + baseRevision + ' to ' + index.revision + '. Reload before saving.', index };
+  }
+  const now = Number(timestamp) || Date.now();
+  const overrides = index.overrides && typeof index.overrides === 'object' && !Array.isArray(index.overrides) ? { ...index.overrides } : {};
+  let media = Array.isArray(index.media) ? [...index.media] : [];
+  let summary = '';
+  if (change.kind === 'categories' || change.kind === 'tags') {
+    const id = String(change.termId || '');
+    if (!id) return { ok: false, state: 'invalid', message: 'No term was given.' };
+    const map = { ...(overrides[change.kind] || {}) };
+    if (change.restore) {
+      delete map[id];
+      summary = 'Restore a term';
+    } else if (change.deleted) {
+      // The name is kept so the Hidden view can list and restore the term.
+      map[id] = { deleted: true, name: String(change.name || '').slice(0, 80), slug: String(change.slug || '').slice(0, 80) };
+      summary = 'Hide a term';
+    } else {
+      const clean = String(change.name || '').trim();
+      if (!clean) return { ok: false, state: 'invalid', message: 'A name is required.' };
+      if (clean.length > 80) return { ok: false, state: 'invalid', message: 'A term name must be 80 characters or fewer.' };
+      const slug = slugify(String(change.slug || '').trim() || clean);
+      if (!slug) return { ok: false, state: 'invalid', message: 'The slug must contain letters or digits.' };
+      const others = (Array.isArray(options.catalogTerms) ? options.catalogTerms : []).filter((term) => String(term.id) !== id);
+      if (others.some((term) => String(term.slug) === slug)) return { ok: false, state: 'invalid', message: 'Another term already uses this slug.' };
+      if (others.some((term) => String(term.name).toLowerCase() === clean.toLowerCase())) return { ok: false, state: 'invalid', message: 'Another term already uses this name.' };
+      map[id] = { name: clean, slug };
+      summary = 'Edit a term';
+    }
+    overrides[change.kind] = map;
+  } else if (change.kind === 'media') {
+    const ref = change.ref || {};
+    if (!ref.service || !ref.identifier) return { ok: false, state: 'invalid', message: 'No media file was given.' };
+    const key = String(ref.service) + '/' + String(ref.name || '') + '/' + String(ref.identifier);
+    const map = { ...(overrides.media || {}) };
+    if (change.restore) delete map[key];
+    else if (change.deleted) map[key] = { deleted: true };
+    else {
+      const title = String(change.title || '').trim();
+      const alt = String(change.alt || '').trim();
+      if (title.length > 200 || alt.length > 300) return { ok: false, state: 'invalid', message: 'The title or alternative text is too long.' };
+      map[key] = { title, alt };
+    }
+    overrides.media = map;
+    summary = change.restore ? 'Restore a media file' : change.deleted ? 'Remove a media file from the library' : 'Edit media details';
+  } else if (change.kind === 'media-add') {
+    const files = (Array.isArray(change.files) ? change.files : []).filter((file) => file && file.service && file.identifier);
+    if (!files.length) return { ok: false, state: 'invalid', message: 'No media files were given.' };
+    const keyOf = (file) => file.service + '/' + (file.name || '') + '/' + file.identifier;
+    const seen = new Set(media.map(keyOf));
+    for (const file of files) {
+      if (seen.has(keyOf(file))) continue;
+      seen.add(keyOf(file));
+      media.push({ service: String(file.service), name: String(file.name || name), identifier: String(file.identifier), title: String(file.title || '').slice(0, 200), mime_type: file.mime_type || null, uploaded_at: new Date(now).toISOString() });
+    }
+    if (media.length > MAX_LIBRARY_FILES) media = media.slice(media.length - MAX_LIBRARY_FILES);
+    summary = 'Add ' + files.length + ' file(s) to the media library';
+  } else {
+    return { ok: false, state: 'invalid', message: 'Unknown catalog change.' };
+  }
+  const nextIndex = {
+    ...index,
+    revision: (Number(index.revision) || 0) + 1,
+    updated_at: new Date(now).toISOString(),
+    overrides,
+    media
+  };
+  const result = await publishJsonResource({
+    identity,
+    name,
+    identifier: NATIVE_INDEX_IDENTIFIER,
+    document: nextIndex,
+    title: 'CMS content index revision ' + nextIndex.revision,
+    description: summary + ' for ' + name + '.',
+    storage
+  });
+  return { ...result, index: result.ok ? nextIndex : index };
+}
+
 export async function loadGalleryCatalog(name) {
   const payload = await readRemoteJson('DOCUMENT', name, GALLERY_CATALOG_IDENTIFIER);
   if (!payload) return { ok: true, catalog: emptyGalleryCatalog(), errors: [] };
@@ -532,6 +640,22 @@ export async function publishGalleryDraft({ identity, name, siteId, gallery, new
   return { ok: batch.ok, state: batch.state, message: batch.message, results: batch.results, fallbackUsed: Boolean(batch.fallbackUsed), failedImages: mediaFailed.map((entry) => entry.identifier), catalog: updated.catalog };
 }
 
+/** Remove one gallery from the catalog. Its image files stay on QDN and in the media library. */
+export async function deleteGallery({ identity, name, siteId, galleryId, baseRevision, storage, now = Date.now() }) {
+  const remote = await loadGalleryCatalog(name);
+  if (!remote.ok) return { ok: false, state: 'invalid-remote', message: 'Published galleries are invalid and were not overwritten: ' + remote.errors.join(' ') };
+  if (!(remote.catalog.galleries || []).some((item) => item.id === galleryId)) return { ok: false, state: 'invalid', message: 'This gallery is no longer published. Reload.' };
+  const updated = removeGallery(remote.catalog, galleryId, { baseRevision, siteId, now: now || Date.now() });
+  if (!updated.ok) return { ok: false, state: 'conflict', message: updated.message };
+  const result = await publishJsonResource({
+    identity, name, identifier: GALLERY_CATALOG_IDENTIFIER, document: updated.catalog,
+    title: 'Gallery catalog revision ' + updated.catalog.revision,
+    description: 'Owner-published gallery catalog for ' + name + '.',
+    storage
+  });
+  return { ...result, catalog: updated.catalog };
+}
+
 export function applyPublishedSettings(config, settings, qdnName) {
   return mergeSettingsIntoConfig(config, settings, { qdnName });
 }
@@ -555,6 +679,7 @@ export async function loadOverlay(name) {
  */
 export async function publishOverlayDraft(options) {
   const { identity, name, siteId, draft, baseRevision, storage, author, timestamp } = options;
+  try { await assertSharedDraftFresh(identity,draft); } catch (error) { return {ok:false,state:'source-conflict',message:error.message}; }
   const remote = await loadOverlay(name);
   if (!remote.ok) return { ok: false, state: 'invalid-remote', message: 'The published edit overlay is invalid and was not overwritten: ' + remote.errors.join(' ') };
   const overlay = remote.overlay;
@@ -580,7 +705,7 @@ export async function publishOverlayDraft(options) {
     };
   }
   const now = Number(timestamp) || Date.now();
-  const contentIdentifier = overlayContentIdentifier(siteId, draft.sourceItemId);
+  const contentIdentifier = overlayContentIdentifier(editorialContentSiteId(identity,siteId), draft.sourceItemId);
   const featured = draft.featuredImageResolved || resolveFeaturedImage(draft, null, { name });
   const mediaDocument = {
     featured: featuredMediaEntry(featured, name),
@@ -759,4 +884,20 @@ export async function loadSectionsDocument(name, siteId = 'site') {
   } catch (error) {
     return { ok: false, errors: [error && error.message ? error.message : String(error)], doc: readSections(null, siteId).doc };
   }
+}
+
+
+/** Hide another editor's/imported item through our own overlay, never their resource. */
+export async function deleteSharedItem({identity,name,siteId,item,baseRevision,storage,onProgress,timestamp = Date.now()}) {
+  try {
+    await assertSharedDraftFresh(identity,{sourceItemId:item.id,sharedVersion:item.collaborationVersion});
+    const remote=await loadOverlay(name);
+    if(!remote.ok)return {ok:false,state:'invalid-remote',message:remote.errors.join(' ')};
+    const now=Number(timestamp)||Date.now();
+    const entry={source_item_id:String(item.id),source_type:item.type,source_slug:item.originalSlug||item.slug,state:'deleted',edited_at:new Date(now).toISOString(),edited_by:{name,address:identity.address}};
+    const updated=upsertOverlayEntry(remote.overlay,entry,{baseRevision,siteId,identity,now});
+    if(!updated.ok)return {ok:false,state:'conflict',message:updated.message};
+    const batch=await publishBatch({identity,name,storage,onProgress,resources:[{stage:'overlay',identifier:OVERLAY_IDENTIFIER,document:updated.overlay,title:'CMS shared content removal',description:'Hide '+item.slug+' from the canonical site without modifying the source.'}]});
+    return {...batch,overlay:updated.overlay,message:batch.ok?'The item is hidden from the site. Its original QDN resources remain unchanged.':batch.message};
+  }catch(error){return {ok:false,state:'failed',message:error.message};}
 }

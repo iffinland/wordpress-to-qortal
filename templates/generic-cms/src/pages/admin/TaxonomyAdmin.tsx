@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CmsDataset, ViewerIdentity } from '../../types';
-import { loadNativeIndex, publishTaxonomyChange } from '../../lib/authoring.js';
+import { loadNativeIndex, publishCatalogChange, publishTaxonomyChange } from '../../lib/authoring.js';
 import { createScopedStorage, storageScope } from '../../lib/storageScope.js';
 
 type Kind = 'categories' | 'tags';
-type EditState = { kind: Kind; id: string; name: string } | null;
+type EditState = { kind: Kind; id: string; name: string; slug: string } | null;
 type ConfirmState = { kind: Kind; id: string } | null;
 
 /**
- * Owner-side category and tag maintenance for CMS-authored taxonomy.
+ * Category and tag screens: add, edit (name and slug) and delete every term.
  *
- * The term id stays stable on rename, so every CMS entry follows without a
- * rewrite of content resources. Imported WordPress taxonomy is read-only and
- * is never modified by this screen.
+ * The term id stays stable, so posts follow without a rewrite of content
+ * resources. CMS terms change in the owner's term list; imported terms change
+ * through owner overrides in the same index. Imported QDN resources are never
+ * modified, and a deleted imported term can be restored.
  */
 export function TaxonomyAdmin(props: {
   identity: ViewerIdentity;
@@ -79,65 +80,87 @@ export function TaxonomyAdmin(props: {
   const usedByNative = (kind: Kind, id: string) => nativeItems.filter((item) => idsFor(kind, item).includes(id)).length;
   const usedByImported = (kind: Kind, id: string) => importedItems.some((item) => idsFor(kind, item).includes(id));
 
-  const saveRename = async () => {
+  const storage = () => createScopedStorage(localStorage, scope!);
+  const applyResult = (result: any) => {
+    if (result.index) { setIndex(result.index); setRevision(Number(result.index.revision) || revision); }
+  };
+  const managedIdsFor = (kind: Kind) => new Set((Array.isArray(index && index[kind]) ? index[kind] : []).map((term: any) => String(term.id)));
+  /** CMS terms that imported content does not use change in the term list; every other term through an owner override. */
+  const isCmsTerm = (kind: Kind, id: string) => managedIdsFor(kind).has(id) && !usedByImported(kind, id);
+
+  const saveEdit = async () => {
     if (!editing || !scope) { setMessage('Verify the owner account before changing taxonomy.'); return; }
+    const kind = editing.kind;
+    if (!isCmsTerm(kind, editing.id) && !props.identity.owner) { setMessage('Only the site owner can edit imported terms.'); return; }
     setBusy(true);
-    const result: any = await publishTaxonomyChange({
-      identity: props.identity,
-      name: props.name,
-      siteId: props.siteId,
-      kind: editing.kind,
-      action: 'rename',
-      termId: editing.id,
-      newName: editing.name,
-      baseRevision: revision,
-      storage: createScopedStorage(localStorage, scope),
-      usedByImported: usedByImported(editing.kind, editing.id)
-    });
+    const catalogTerms = props.dataset ? props.dataset[kind] : [];
+    const result: any = isCmsTerm(kind, editing.id)
+      ? await publishTaxonomyChange({
+        identity: props.identity, name: props.name, siteId: props.siteId, kind, action: 'rename',
+        termId: editing.id, newName: editing.name, slug: editing.slug, catalogTerms,
+        baseRevision: revision, storage: storage()
+      })
+      : await publishCatalogChange({
+        identity: props.identity, name: props.name, siteId: props.siteId, baseRevision: revision, storage: storage(),
+        catalogTerms, change: { kind, termId: editing.id, name: editing.name, slug: editing.slug }
+      });
     setBusy(false);
+    applyResult(result);
     if (result.ok) {
-      setIndex(result.index);
-      setRevision(Number(result.index.revision) || revision);
       setEditing(null);
-      setMessage('Renamed. The term id and slug stay stable; existing CMS content keeps the same classification.');
+      setMessage('Saved. Posts keep the same term; the site shows the new name and slug.');
       props.onRefresh();
       return;
     }
-    setMessage(result.message || 'The rename could not be confirmed.');
-    if (result.index) { setIndex(result.index); setRevision(Number(result.index.revision) || revision); }
+    setMessage(result.message || 'The change could not be confirmed.');
   };
 
   const removeTerm = async () => {
     if (!confirming || !scope) { setMessage('Verify the owner account before changing taxonomy.'); return; }
+    const kind = confirming.kind;
+    if (!isCmsTerm(kind, confirming.id) && !props.identity.owner) { setMessage('Only the site owner can delete imported terms.'); return; }
     setBusy(true);
-    const result: any = await publishTaxonomyChange({
-      identity: props.identity,
-      name: props.name,
-      siteId: props.siteId,
-      kind: confirming.kind,
-      action: 'delete',
-      termId: confirming.id,
-      baseRevision: revision,
-      storage: createScopedStorage(localStorage, scope),
-      usedByImported: usedByImported(confirming.kind, confirming.id)
-    });
+    const term = (props.dataset ? props.dataset[kind] : []).find((entry: any) => String(entry.id) === confirming.id) as any;
+    const result: any = isCmsTerm(kind, confirming.id)
+      ? await publishTaxonomyChange({
+        identity: props.identity, name: props.name, siteId: props.siteId, kind, action: 'delete',
+        termId: confirming.id, baseRevision: revision, storage: storage()
+      })
+      : await publishCatalogChange({
+        identity: props.identity, name: props.name, siteId: props.siteId, baseRevision: revision, storage: storage(),
+        change: { kind, termId: confirming.id, deleted: true, name: term ? term.name : '', slug: term ? term.slug : '' }
+      });
     setBusy(false);
+    applyResult(result);
     if (result.ok) {
-      setIndex(result.index);
-      setRevision(Number(result.index.revision) || revision);
       setConfirming(null);
-      setMessage('Term removed from the CMS taxonomy and from CMS-authored items. Imported content is unchanged.');
+      setMessage(isCmsTerm(kind, confirming.id)
+        ? 'Term deleted from the CMS taxonomy and from CMS-authored items.'
+        : 'Term deleted from the site. Imported QDN resources are unchanged; restore it from the Hidden view.');
       props.onRefresh();
       return;
     }
     setMessage(result.message || 'The removal could not be confirmed.');
-    if (result.index) { setIndex(result.index); setRevision(Number(result.index.revision) || revision); }
+  };
+
+  const restoreTerm = async (kind: Kind, id: string) => {
+    if (!scope || !props.identity.owner) { setMessage('Only the site owner can restore terms.'); return; }
+    setBusy(true);
+    const result: any = await publishCatalogChange({
+      identity: props.identity, name: props.name, siteId: props.siteId, baseRevision: revision, storage: storage(),
+      change: { kind, termId: id, restore: true }
+    });
+    setBusy(false);
+    applyResult(result);
+    setMessage(result.ok ? 'Term restored.' : (result.message || 'The term could not be restored.'));
+    if (result.ok) props.onRefresh();
   };
 
   const [createName, setCreateName] = useState('');
   const [createSlug, setCreateSlug] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<'all' | 'hidden'>('all');
   const PER_PAGE = 20;
 
   const createTerm = async (kind: Kind) => {
@@ -178,8 +201,11 @@ export function TaxonomyAdmin(props: {
     for (const term of props.dataset ? props.dataset[kind] : []) all.set(String(term.id), term);
     for (const term of managed) all.set(String(term.id), { ...all.get(String(term.id)), ...term });
     const allItems = props.dataset ? [...props.dataset.posts, ...props.dataset.pages] : [];
+    const overrides = (index && index.overrides && index.overrides[kind]) || {};
+    const hidden = Object.keys(overrides).filter((id) => overrides[id] && overrides[id].deleted).map((id) => ({ id, name: overrides[id].name || id, slug: overrides[id].slug || '' }));
     const q = query.trim().toLowerCase();
-    const rows = [...all.values()]
+    const source = view === 'hidden' && hidden.length ? hidden : [...all.values()];
+    const rows = source
       .filter((term) => !q || String(term.name).toLowerCase().includes(q) || String(term.slug || '').toLowerCase().includes(q))
       .sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
@@ -203,6 +229,10 @@ export function TaxonomyAdmin(props: {
           </form>
         </div>
         <div className="wpa-col-right">
+          <ul className="wpa-subsubsub">
+            <li><button type="button" className={'wpa-button-link' + (view === 'all' || !hidden.length ? ' is-current' : '')} onClick={() => { setView('all'); setPage(1); }}>All <span className="wpa-count">({all.size})</span></button>{hidden.length ? ' |' : ''}</li>
+            {hidden.length ? <li><button type="button" className={'wpa-button-link' + (view === 'hidden' ? ' is-current' : '')} onClick={() => { setView('hidden'); setPage(1); }}>Hidden <span className="wpa-count">({hidden.length})</span></button></li> : null}
+          </ul>
           <div className="wpa-tablenav">
             <form className="wpa-search-box" role="search" onSubmit={(event) => event.preventDefault()}>
               <label className="visually-hidden" htmlFor={'wpa-term-search-' + kind}>Search {kind}</label>
@@ -231,32 +261,55 @@ export function TaxonomyAdmin(props: {
             <tbody>
               {visible.length === 0 ? <tr><td colSpan={4} className="wpa-list-table__empty">No {kind} found.</td></tr> : visible.map((term) => {
                 const id = String(term.id);
+                const label = singular.toLowerCase();
+                if (view === 'hidden' && hidden.length) {
+                  return (
+                    <tr key={id}>
+                      <td className="wpa-list-table__primary">
+                        <strong className="wpa-term-name">{term.name}</strong>
+                        <div className="wpa-row-actions">
+                          <button type="button" className="wpa-button-link" aria-label={'Restore ' + term.name} onClick={() => restoreTerm(kind, id)} disabled={busy || !props.identity.owner}>Restore</button>
+                        </div>
+                      </td>
+                      <td>{term.slug || '—'}</td>
+                      <td>Imported · deleted</td>
+                      <td className="wpa-num">—</td>
+                    </tr>
+                  );
+                }
                 const isManaged = managedIds.has(id);
                 const imported = usedByImported(kind, id);
                 const count = allItems.filter((item) => idsFor(kind, item).map(String).includes(id)).length;
-                const editable = isManaged && !imported;
+                const editable = Boolean(scope) && (isCmsTerm(kind, id) || props.identity.owner);
+                const edited = Boolean(overrides[id]);
                 return (
                   <tr key={id}>
                     <td className="wpa-list-table__primary">
                       {editing && editing.kind === kind && editing.id === id ? (
-                        <div className="wpa-inline-edit">
-                          <label className="visually-hidden" htmlFor={'rename-' + kind + '-' + id}>New {kind === 'categories' ? 'category' : 'tag'} name</label>
-                          <input id={'rename-' + kind + '-' + id} value={editing.name} maxLength={80} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
-                          <button type="button" className="wpa-button-primary" onClick={saveRename} disabled={busy}>Save name</button>
-                          <button type="button" className="wpa-button-secondary" onClick={() => setEditing(null)} disabled={busy}>Cancel</button>
-                        </div>
+                        <form className="wpa-inline-edit wpa-inline-edit--stack" onSubmit={(event) => { event.preventDefault(); void saveEdit(); }}>
+                          <label className="wpa-field">Name
+                            <input aria-label={'New ' + label + ' name'} value={editing.name} maxLength={80} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
+                          </label>
+                          <label className="wpa-field">Slug
+                            <input aria-label={'New ' + label + ' slug'} value={editing.slug} maxLength={80} spellCheck={false} onChange={(event) => setEditing({ ...editing, slug: event.target.value })} />
+                          </label>
+                          <span>
+                            <button type="submit" className="wpa-button-primary" disabled={busy || !editing.name.trim()}>Update {singular}</button>{' '}
+                            <button type="button" className="wpa-button-secondary" onClick={() => setEditing(null)} disabled={busy}>Cancel</button>
+                          </span>
+                        </form>
                       ) : <strong className="wpa-term-name">{term.name}</strong>}
                       {confirming && confirming.kind === kind && confirming.id === id ? (
                         <div className="wpa-inline-edit">
-                          <span role="alert">Remove “{term.name}” from CMS content?</span>
-                          <button type="button" className="button button--danger" onClick={removeTerm} disabled={busy}>Remove term</button>
+                          <span role="alert">{isCmsTerm(kind, id) ? 'Delete “' + term.name + '” from CMS content?' : 'Delete “' + term.name + '” from the site? It can be restored later.'}</span>
+                          <button type="button" className="button button--danger" onClick={removeTerm} disabled={busy}>Delete {label}</button>
                           <button type="button" className="wpa-button-secondary" onClick={() => setConfirming(null)} disabled={busy}>Cancel</button>
                         </div>
                       ) : null}
                       <div className="wpa-row-actions">
                         {editable ? (
                           <>
-                            <button type="button" className="wpa-button-link" aria-label={'Rename ' + term.name} onClick={() => { setConfirming(null); setEditing({ kind, id, name: term.name }); }} disabled={busy}>Rename</button> |{' '}
+                            <button type="button" className="wpa-button-link" aria-label={'Edit ' + term.name} onClick={() => { setConfirming(null); setEditing({ kind, id, name: term.name, slug: term.slug || '' }); }} disabled={busy}>Edit</button> |{' '}
                             <button type="button" className="wpa-button-link wpa-button-link--delete" aria-label={'Delete ' + term.name} onClick={() => { setEditing(null); setConfirming({ kind, id }); }} disabled={busy}>Delete</button> |{' '}
                           </>
                         ) : null}
@@ -264,7 +317,7 @@ export function TaxonomyAdmin(props: {
                       </div>
                     </td>
                     <td>{term.slug || '—'}</td>
-                    <td>{isManaged ? (imported ? 'CMS · also used by imported content' : 'CMS') : 'Imported (read-only)'}</td>
+                    <td>{isManaged ? (imported ? 'CMS · also used by imported content' : 'CMS') : edited ? 'Imported · edited' : 'Imported'}</td>
                     <td className="wpa-num">{count}</td>
                   </tr>
                 );
@@ -272,8 +325,8 @@ export function TaxonomyAdmin(props: {
             </tbody>
           </table>
           <p className="wpa-muted">
-            Revision {revision}. Renaming changes the display name only; the stable id and URL slug are preserved. Deleting removes the term from
-            CMS-authored items. Imported WordPress terms are read-only.
+            Revision {revision}. Editing keeps the term id, so posts stay classified. Imported terms are changed through the
+            site's own CMS index; the imported QDN resources stay as they were, and a deleted imported term can be restored.
           </p>
         </div>
       </div>

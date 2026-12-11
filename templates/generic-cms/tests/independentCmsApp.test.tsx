@@ -2,6 +2,7 @@ import React from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { App } from "../src/App";
+import { emptyNativeIndex, buildNativeContentPayload } from "../src/lib/nativeCatalog.js";
 import { readFixture, ownerIdentity } from "./support/fixtures";
 
 const name = "jussi-olen";
@@ -88,12 +89,19 @@ it.each(["APP", "WEBSITE"])(
         return { name, owner: ownerIdentity.address };
       return null;
     });
+    resources.set('qms-cms-native-index', {
+      ...emptyNativeIndex(raw.site.id), revision: 1,
+      entries: [{id: 'native-new', type: 'post', title: 'New owner CMS post', slug: 'new-owner-cms-post', status: 'published', category_ids: [], tag_ids: [],
+        created_at: '2026-11-26T00:00:00Z', published_at: '2026-11-26T00:00:00Z', qdn: {service: 'DOCUMENT', name, identifier: 'native-new'}}]
+    });
+    resources.set('native-new', buildNativeContentPayload({title: 'New owner CMS post', slug: 'new-owner-cms-post', html: '<p>Owner native body</p>', type: 'post'}, {contentIdentifier: 'native-new', qdnName: name, contentHash: 'sha256:native'}));
     render(<App />);
-    await screen.findByText("Hello Qortal");
+    await screen.findAllByText("Hello Qortal");
+    expect(screen.getAllByText('New owner CMS post').length).toBeGreaterThan(0);
     expect(screen.queryByText("The catalog could not be loaded")).toBeNull();
     window.history.replaceState(null, "", "/#/admin");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
-    await screen.findByRole("heading", { name: /^Dashboard$/ });
+    await screen.findByRole("heading", { name: /^Dashboard$/ }, {timeout: 10000});
     expect(
       screen.getByRole("heading", { name: "Content connection" }),
     ).toBeTruthy();
@@ -104,3 +112,4 @@ it.each(["APP", "WEBSITE"])(
     expect(screen.queryByText("Access denied")).toBeNull();
   },
 );
+

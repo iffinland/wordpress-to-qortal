@@ -309,6 +309,38 @@ export function normalizeIndexPayload(payload, kind, manifest) {
     .filter(Boolean);
 }
 
+// Legacy cr-qdn indexes refer to terms by their numeric WordPress source_id,
+// while the term itself is keyed by id/key/slug. Map source ids to term ids so
+// legacy posts stay attached to their categories and tags.
+function legacySourceTermIds(payload) {
+  const ids = new Map();
+  for (const entry of readEntries(payload) || []) {
+    const term = normalizeTerm(entry);
+    const raw = entry && entry.source_id;
+    const sourceId = raw === null || raw === undefined || raw === '' ? null : numeric(raw);
+    if (term && sourceId !== null && !ids.has(String(sourceId))) ids.set(String(sourceId), term.id);
+  }
+  return ids;
+}
+
+function remapTermIds(items, key, ids) {
+  if (ids.size === 0) return;
+  for (const item of items) {
+    item[key] = [...new Set((item[key] || []).map((id) => ids.get(String(id)) || String(id)))];
+  }
+}
+
+// A Publisher url-map index maps source URLs to the content resource.
+function deniedContentIdentifiers(payload, denylist) {
+  const identifiers = new Set();
+  const entries = payload && typeof payload === 'object' && payload.entries && typeof payload.entries === 'object' && !Array.isArray(payload.entries)
+    ? payload.entries : {};
+  for (const [url, ref] of Object.entries(entries)) {
+    if (denylist.deniesUrl(url) && ref && typeof ref.identifier === 'string') identifiers.add(ref.identifier);
+  }
+  return identifiers;
+}
+
 export function normalizeTermsPayload(payload) {
   const entries = readEntries(payload);
   if (entries === null) {
@@ -488,11 +520,20 @@ export async function loadCmsDataset(rawManifest, options = {}) {
   if (mediaResult.ok) {
     media = normalizeMediaPayload(mediaResult.payload);
   }
+  if (manifest.kind === 'cr-qdn') {
+    const content = [...posts, ...pages];
+    if (availability.categories) remapTermIds(content, 'categoryIds', legacySourceTermIds(categoriesResult.payload));
+    if (availability.tags) remapTermIds(content, 'tagIds', legacySourceTermIds(tagsResult.payload));
+  }
 
   if (!availability.posts && !availability.pages) {
     if (options.cache) {
+      const cacheDenylist = options.denylist && !options.denylist.empty ? options.denylist : null;
+      const cachedKeep = (item) => !cacheDenylist || !cacheDenylist.deniesItem(item);
       return {
         ...options.cache,
+        posts: (options.cache.posts || []).filter(cachedKeep),
+        pages: (options.cache.pages || []).filter(cachedKeep),
         state: 'stale',
         fromCache: true,
         cachedAt: options.cache.cachedAt || null,
@@ -525,6 +566,21 @@ export async function loadCmsDataset(rawManifest, options = {}) {
       'warning',
       'The catalog manifest counts do not match the loaded indexes. The catalog may be partially published.'
     ));
+  }
+
+  // Owner-excluded sources are removed after the count check: the published
+  // index still lists them, so they are not evidence of a partial catalog.
+  const denylist = options.denylist;
+  if (denylist && !denylist.empty) {
+    let deniedRefs = new Set();
+    if (manifest.kind !== 'cr-qdn' && denylist.hasUrls && manifest.entrypoints.urlMap) {
+      const urlMap = await readIndex(manifest, 'urlMap', fetchRef);
+      deniedRefs = deniedContentIdentifiers(urlMap.ok ? urlMap.payload : null, denylist);
+    }
+    const keep = (item) => !denylist.deniesItem(item)
+      && !(item.contentRef && deniedRefs.has(item.contentRef.identifier));
+    posts = posts.filter(keep);
+    pages = pages.filter(keep);
   }
 
   const generatedAt = manifest.generatedAt;
@@ -617,3 +673,4 @@ export function normalizeContentPayload(payload, item) {
 }
 
 export { normalizeName, isoTime, DEFAULT_STALE_MS };
+

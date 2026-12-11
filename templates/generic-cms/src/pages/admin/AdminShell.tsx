@@ -14,6 +14,7 @@ const ICONS = {
   media: icon(<><rect x="3" y="4" width="14" height="12" rx="1" /><circle cx="7.5" cy="8.5" r="1.5" /><path d="M3 14l4-4 3 3 2-2 5 5" /></>),
   pages: icon(<><path d="M5 2h7l3 3v13H5z" /><path d="M12 2v3h3" /></>),
   appearance: icon(<><path d="M4 16c0-2 1-3 3-3 1.5 0 2 1 2 2s-.5 2-2.5 2H4z" /><path d="M9 13l7-8-1.5-1.5-7 8" /></>),
+  users: icon(<><circle cx="10" cy="7" r="3" /><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" /></>),
   settings: icon(<><circle cx="10" cy="10" r="2.5" /><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" /></>),
   collapse: icon(<><circle cx="10" cy="10" r="7" /><path d="M11.5 7L8.5 10l3 3" /></>),
   home: icon(<><path d="M3 9.5L10 3l7 6.5" /><path d="M5 8v9h10V8" /></>),
@@ -41,6 +42,9 @@ export function adminMenu(identity: ViewerIdentity): MenuItem[] {
     { id: 'appearance', label: 'Appearance', icon: ICONS.appearance, section: 'menus', children: [
       { section: 'menus', label: 'Menus' }
     ] },
+    identity.owner
+      ? { id: 'users', label: 'Users', icon: ICONS.users, section: 'authors', children: [{ section: 'authors', label: 'Coauthors' }] }
+      : { id: 'users', label: 'Users', icon: ICONS.users, section: 'imports', children: [{ section: 'imports', label: 'Publisher imports' }] },
     { id: 'settings', label: 'Settings', icon: ICONS.settings, section: 'settings', children: [{ section: 'settings', label: 'General' }] }
   ];
   return items;
@@ -63,9 +67,9 @@ export function AdminShell(props: {
   section: AdminSection;
   siteTitle: string;
   notices?: ReactNode;
+  children: ReactNode;
   /** Extra toolbar actions, such as an update check. */
   toolbarExtra?: ReactNode;
-  children: ReactNode;
 }) {
   const items = adminMenu(props.identity);
   const active = activeMenuItem(items, props.section);

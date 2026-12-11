@@ -99,6 +99,9 @@ export function ContentConnectionPanel(props: {
           props.discovery?.message || "No imported catalog is connected yet."
         )}
       </p>
+      {props.discovery?.source === "legacy-default" && props.discovery?.message ? (
+        <p className="muted">{props.discovery.message}</p>
+      ) : null}
       {(candidates.length > 1 ||
         (candidates.length > 0 &&
           props.discovery?.status === "unavailable")) && (
@@ -146,3 +149,4 @@ export function ContentConnectionPanel(props: {
     </section>
   );
 }
+

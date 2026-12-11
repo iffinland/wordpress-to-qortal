@@ -130,6 +130,12 @@ export function evaluateOwnership(options = {}) {
   };
 }
 
+export function canEditContent(identity) {
+  return Boolean(identity && identity.address && identity.qdnName && identity.nameRecordStatus === 'verified'
+    && ((identity.role === 'owner' && identity.owner === true)
+      || (identity.role === 'coauthor' && identity.owner === false && identity.canEdit === true && identity.teamVerified === true && identity.siteName)));
+}
+
 export function canMutate(identity) {
   return Boolean(
     identity
@@ -182,4 +188,5 @@ export function evaluateRevalidation(identity, facts = {}) {
   }
   return { ok: true, error: null, message: '', identity: next };
 }
+
 

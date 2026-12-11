@@ -34,9 +34,9 @@ export function DeletePostDialog(props: {
             Visitors will no longer find it through this site.
           </p>
           <p>
-            QDN resources are mutable, not erasable. The existing content resource is overwritten in place with a
-            deletion marker under the same identifier; older historical versions and any copies outside this CMS
-            are not physically erased. This action cannot be undone from the CMS.
+            QDN resources are mutable, not erasable. For your own content, a deletion marker replaces the current resource.
+            Shared or imported content is hidden through your own edit overlay; its source is unchanged.
+            Historical versions and copies outside this CMS are not physically erased.
           </p>
         </div>
         {props.phase === 'error' && props.message ? (
@@ -69,3 +69,4 @@ export function DeletePostDialog(props: {
     </div>
   );
 }
+

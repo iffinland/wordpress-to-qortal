@@ -67,6 +67,7 @@ export function readSections(payload, siteId = 'site') {
       site_id: String(payload.site_id || siteId),
       updated_at: payload.updated_at || null,
       sections,
+      editor_changes: Array.isArray(payload.editor_changes) ? payload.editor_changes : [],
       home_hidden_ids: uniqueStrings(payload.home_hidden_ids)
     }
   };
@@ -115,6 +116,7 @@ export function applyAssignment(doc, assignment, options = {}) {
       version: SECTIONS_VERSION,
       revision: remoteRevision + 1,
       updated_at: new Date(options.now || Date.now()).toISOString(),
+      editor_changes: [...(current.editor_changes || []).filter((entry) => entry.post_id !== postId), {post_id:postId,slugs:wanted,hideFromHome:Boolean(assignment.hideFromHome),updated_at:new Date(options.now || Date.now()).toISOString()}],
       sections: sections.filter((section) => section.post_ids.length > 0),
       home_hidden_ids: hidden
     }
@@ -180,3 +182,4 @@ export function postsForSection(posts, doc, slug) {
   const byId = new Map((posts || []).filter((item) => item.type === 'post' && item.status === 'published').map((item) => [String(item.id), item]));
   return section.post_ids.map((id) => byId.get(id)).filter(Boolean);
 }
+

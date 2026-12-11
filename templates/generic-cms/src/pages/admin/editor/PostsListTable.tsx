@@ -64,7 +64,7 @@ export function PostsListTable(props: {
       title: item.title,
       slug: item.slug,
       type: item.type,
-      author: props.ownerName,
+      author: item.collaborationPublisher || props.ownerName,
       categories: names(item.categoryIds, terms.categories),
       tags: names(item.tagIds, terms.tags),
       date: item.publishedAt || item.updatedAt || item.createdAt,

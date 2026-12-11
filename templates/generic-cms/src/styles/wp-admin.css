@@ -1435,6 +1435,13 @@ html.wpa-html body {
   margin: 4px 0;
 }
 
+.wpa-inline-edit--stack {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 360px;
+  padding: 8px 0;
+}
+
 .wpa-term-name {
   color: var(--wpa-text);
   font-size: 14px;
@@ -1444,4 +1451,49 @@ html.wpa-html body {
   .wpa-col-wrap {
     grid-template-columns: 1fr;
   }
+}
+
+/* Galleries list and edit screen */
+.wpa-list-table th.wpa-list-table__thumb,
+.wpa-list-table td.wpa-list-table__thumb {
+  width: 60px;
+}
+
+.wpa-list-table__thumb img {
+  display: block;
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border: 1px solid var(--wpa-border-light);
+}
+
+.wpa .wpa-row-actions--visible {
+  position: static;
+  left: auto;
+  visibility: visible;
+  opacity: 1;
+}
+
+.wpa .gallery-admin-grid--compact {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+}
+
+/* Users screens */
+.wpa-muted-inline {
+  color: var(--wpa-text-2);
+}
+
+.wpa-tablenav--bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.wpa-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0;
 }

@@ -76,9 +76,22 @@ function mergeTerms(base, extra) {
  * always wins a slug or id collision; the CMS editor blocks those collisions
  * before publishing, so this is a last-resort safety net, not a silent overwrite.
  */
-export function mergeNativeCatalog(dataset, nativeIndex) {
+export function mergeNativeCatalog(dataset, nativeIndex, options = {}) {
   if (!dataset) return dataset;
-  if (!nativeIndex || !Array.isArray(nativeIndex.entries) || nativeIndex.entries.length === 0) return dataset;
+  if (!nativeIndex || !Array.isArray(nativeIndex.entries)) return dataset;
+  // A coauthor's index adds content only; owner overrides come from the owner index.
+  const supplement = Boolean(options.supplement);
+  const finish = (next) => (supplement ? next : applyCatalogOverrides({ ...next, nativeIndex }, nativeIndex));
+  if (nativeIndex.entries.length === 0) {
+    // Terms added on the Categories/Tags screens exist before any CMS post uses them.
+    const extraCategories = termList(nativeIndex.categories);
+    const extraTags = termList(nativeIndex.tags);
+    return finish(extraCategories.length || extraTags.length ? {
+      ...dataset,
+      categories: mergeTerms(dataset.categories, extraCategories.map((term) => ({ ...term, count: 0 }))),
+      tags: mergeTerms(dataset.tags, extraTags.map((term) => ({ ...term, count: 0 })))
+    } : dataset);
+  }
   const notices = [...(dataset.notices || [])];
   const importedIds = new Set([...dataset.posts, ...dataset.pages].map((item) => item.id));
   const importedSlugs = new Set([...dataset.posts, ...dataset.pages].map((item) => item.type + ':' + item.slug));
@@ -142,15 +155,85 @@ export function mergeNativeCatalog(dataset, nativeIndex) {
     ...term,
     count: allPosts.filter((item) => item.tagIds.includes(term.id)).length
   }));
-  return {
+  return finish({
     ...dataset,
     posts,
     pages,
     categories,
     tags,
     notices,
-    nativeIndex
-  };
+    ...(supplement ? {} : { nativeIndex })
+  });
+}
+
+/** Stable key of a QDN media file across the catalog, galleries and overrides. */
+export function mediaKey(ref) {
+  if (!ref) return '';
+  return String(ref.service || '') + '/' + String(ref.name || '') + '/' + String(ref.identifier || '');
+}
+
+function overrideMap(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+/** The owner's override for one media file; a ref without a publisher name matches by service and identifier. */
+export function mediaOverride(overrides, ref) {
+  const media = overrideMap(overrides && overrides.media);
+  if (!ref) return null;
+  const exact = media[mediaKey(ref)];
+  if (exact) return exact;
+  if (ref.name) return null;
+  const suffix = '/' + String(ref.identifier || '');
+  const key = Object.keys(media).find((candidate) => candidate.startsWith(String(ref.service || '') + '/') && candidate.endsWith(suffix));
+  return key ? media[key] : null;
+}
+
+/**
+ * Apply the owner's catalog overrides from the native index:
+ *   overrides.categories/tags[termId] = { name?, slug?, deleted? }
+ *   overrides.media[service/name/identifier] = { title?, alt?, deleted? }
+ *   media[] = files uploaded through the Media Library
+ * Imported resources are never modified; the site shows the edited view.
+ */
+export function applyCatalogOverrides(dataset, nativeIndex) {
+  if (!dataset || !nativeIndex || typeof nativeIndex !== 'object') return dataset;
+  const overrides = overrideMap(nativeIndex.overrides);
+  const library = Array.isArray(nativeIndex.media) ? nativeIndex.media : [];
+  if (!Object.keys(overrides).length && !library.length) return dataset;
+  const next = { ...dataset, catalogOverrides: overrides };
+  for (const [kind, itemKey] of [['categories', 'categoryIds'], ['tags', 'tagIds']]) {
+    const map = overrideMap(overrides[kind]);
+    if (!Object.keys(map).length) continue;
+    const removed = new Set(Object.keys(map).filter((id) => map[id] && map[id].deleted));
+    next[kind] = (dataset[kind] || [])
+      .filter((term) => !removed.has(String(term.id)))
+      .map((term) => {
+        const change = map[String(term.id)];
+        return change ? { ...term, name: change.name ? String(change.name) : term.name, slug: change.slug ? String(change.slug) : term.slug } : term;
+      })
+      .sort((left, right) => String(left.name).localeCompare(String(right.name)));
+    if (removed.size) {
+      for (const list of ['posts', 'pages']) {
+        next[list] = (next[list] || []).map((item) => ({ ...item, [itemKey]: (item[itemKey] || []).filter((id) => !removed.has(String(id))) }));
+      }
+    }
+  }
+  const media = [...(dataset.media || [])];
+  const known = new Set(media.map((ref) => (ref && ref.qdn ? mediaKey(ref.qdn) : '')));
+  for (const file of library) {
+    if (!file || !file.service || !file.identifier) continue;
+    const qdn = { service: String(file.service), name: String(file.name || ''), identifier: String(file.identifier) };
+    if (known.has(mediaKey(qdn))) continue;
+    known.add(mediaKey(qdn));
+    media.push({ url: '', qdn, role: 'library', alt: file.title ? String(file.title) : null, mimeType: file.mime_type || null, uploadedAt: file.uploaded_at || null });
+  }
+  next.media = media
+    .filter((ref) => !(ref && ref.qdn && (mediaOverride(overrides, ref.qdn) || {}).deleted))
+    .map((ref) => {
+      const change = ref && ref.qdn ? mediaOverride(overrides, ref.qdn) : null;
+      return change ? { ...ref, alt: change.alt != null ? String(change.alt) : ref.alt, title: change.title != null ? String(change.title) : ref.title } : ref;
+    });
+  return next;
 }
 
 export function nativeContentIdentifier(siteId, slug) {
@@ -303,4 +386,5 @@ export function removeNativeEntry(index, id, options = {}) {
     }
   };
 }
+
 

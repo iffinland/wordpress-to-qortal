@@ -1,3 +1,4 @@
+import { loadTeam, sameName } from './collaboration.js';
 import { evaluateOwnership, evaluateRevalidation, requireOwner } from './ownership.js';
 import { parseQortalLink } from './links.js';
 
@@ -6,6 +7,31 @@ const READ_TIMEOUT_MS = 15000;
 const READ_RETRIES = 1;
 const RETRY_DELAY_MS = 350;
 const inFlightReads = new Map();
+
+// Short-lived cache for catalog reads only. One page load reads the same
+// registry, name records, manifests and resource listings from several
+// places (config discovery, settings, catalog). Callers opt in explicitly;
+// ownership checks and every read before a write stay uncached.
+const CATALOG_CACHE_TTL_MS = 30000;
+const catalogCache = new Map();
+
+export function clearCatalogReadCache() {
+  catalogCache.clear();
+}
+
+export function cachedCatalogRead(key, loader) {
+  const hit = catalogCache.get(key);
+  if (hit && Date.now() - hit.at < CATALOG_CACHE_TTL_MS) return hit.promise;
+  const promise = Promise.resolve().then(loader);
+  catalogCache.set(key, { at: Date.now(), promise });
+  // Failures are never cached: the next reader retries the node.
+  promise.catch(() => { if (catalogCache.get(key)?.promise === promise) catalogCache.delete(key); });
+  return promise;
+}
+
+function cloneValue(value) {
+  return value === null || typeof value !== 'object' ? value : structuredClone(value);
+}
 
 function getInjectedGlobalBridge() {
   try {
@@ -173,9 +199,13 @@ async function fetchOnce(url, timeoutMs) {
   }
 }
 
-export async function fetchQdnResource(ref, timeoutMs = READ_TIMEOUT_MS) {
+export async function fetchQdnResource(ref, timeoutMs = READ_TIMEOUT_MS, options = {}) {
   const name = ref && ref.name ? ref.name : '';
   const url = createQdnResourceUrl(ref.service, name, ref.identifier);
+  if (options && options.cache) {
+    // Each reader gets its own copy so no caller can mutate a shared value.
+    return cloneValue(await cachedCatalogRead('resource:' + url, () => fetchQdnResource(ref, timeoutMs)));
+  }
   const existing = inFlightReads.get(url);
   if (existing) return existing;
   const operation = (async () => {
@@ -218,8 +248,18 @@ async function fetchNameRecordThroughBridge(name) {
   return validNameRecord(record) ? record : null;
 }
 
-export async function fetchNameRecord(name, timeoutMs = 6000) {
+export async function fetchNameRecord(name, timeoutMs = 6000, options = {}) {
   if (!name) return { record: null, error: 'No name was provided.', source: '' };
+  if (options && options.cache) {
+    const key = 'name:' + String(name).normalize('NFKC').trim().toLowerCase();
+    const result = await cachedCatalogRead(key, async () => {
+      const read = await fetchNameRecord(name, timeoutMs);
+      // Only a verified record is reused; an error is retried by the next reader.
+      if (!read.record) throw Object.assign(new Error(read.error || 'Name record unavailable.'), { nameResult: read });
+      return read;
+    }).catch((error) => error.nameResult || { record: null, error: error.message, source: '' });
+    return cloneValue(result);
+  }
   let directError = '';
   try {
     const response = await fetch(getTrustedNodeUrl() + '/names/' + encodeURIComponent(name), {
@@ -407,7 +447,7 @@ async function readIdentityFacts() {
 }
 
 export async function resolveViewerIdentity(options = {}) {
-  const qdnName = String(options.qdnName || discoverHostedQdnName('')).trim();
+  const qdnName = String(discoverHostedQdnName('') || options.qdnName || '').trim();
   const bridgeAvailable = hasQortalBridge();
   const facts = await readIdentityFacts();
   const nameResult = qdnName ? await fetchNameRecord(qdnName) : { record: null, error: null, source: '' };
@@ -421,6 +461,12 @@ export async function resolveViewerIdentity(options = {}) {
     bridgeAvailable,
     displayName: facts.primaryName || facts.names[0] || ''
   });
+  if (!identity.owner && bridgeAvailable && facts.account?.address && nameResult.record?.owner && facts.names.length) {
+    const team = await loadTeam(qdnName, nameResult.record);
+    const author = team.ok ? team.active.find((entry) => entry.address === facts.account.address && facts.names.some((name) => sameName(name,entry.name))) : null;
+    if (author) return {...identity, role:'coauthor', owner:false, canEdit:true, teamVerified:true, siteName:qdnName, qdnName:author.name, name:author.name, nameRecordStatus:'verified', action:'none', reason:'trusted-coauthor', message:'Coauthor access is enabled. Publications use ' + author.name + '.'};
+    if (!team.ok) return {...identity, action:'retry', message:'Coauthor access could not be verified: ' + team.message};
+  }
   if (nameResult.error && identity.nameRecordStatus !== 'verified') {
     return {
       ...identity,
@@ -494,6 +540,13 @@ export async function connectOwnerAccount(qdnName) {
  * account and name record again; a cached identity is never sufficient.
  */
 export async function revalidateViewerIdentity(identity) {
+  if (identity?.role === 'coauthor') {
+    const hosted = discoverHostedQdnName('');
+    if (!hosted || !sameName(hosted,identity.siteName)) return {ok:false,error:'site-changed',message:'The canonical site changed. Reload before publishing.',identity:null};
+    const next = await resolveViewerIdentity({qdnName:hosted});
+    if (next.role !== 'coauthor' || next.address !== identity.address || !sameName(next.qdnName,identity.qdnName)) return {ok:false,error:'coauthor-revoked',message:'Coauthor access or the active account changed. Publishing was cancelled.',identity:next};
+    return {ok:true,error:null,message:'',identity:next};
+  }
   const guard = requireOwner(identity, 'publishing changes');
   if (!guard.ok) return { ok: false, error: guard.error, message: guard.message, identity: null };
   if (!hasQortalBridge()) {
@@ -556,6 +609,8 @@ export async function fetchUnitFee(txType = 'ARBITRARY', timeoutMs = 6000) {
 }
 
 export async function publishQdnResource(payload) {
+  // A write makes cached catalog reads stale for this page.
+  clearCatalogReadCache();
   return requestQortal({
     action: 'PUBLISH_QDN_RESOURCE',
     service: payload.service,
@@ -589,6 +644,8 @@ function failedIdentifiers(source) {
  * treated as ambiguous by callers.
  */
 export async function publishQdnResources(resources, options = {}) {
+  // A write makes cached catalog reads stale for this page.
+  clearCatalogReadCache();
   const payload = {
     action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
     resources: resources.map((item) => ({
@@ -742,3 +799,4 @@ export async function openQortalUseGroupLink(value) {
     message: 'Open this link inside Qortal Hub to join the community chat, or copy it into Hub.'
   };
 }
+

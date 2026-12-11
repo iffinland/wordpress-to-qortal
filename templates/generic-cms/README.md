@@ -33,8 +33,16 @@ Downloading a ZIP is not deployment.
   Documentation / Knowledge Base, Photography / Gallery, Business / Services,
   Video / Media and Personal Journal. Choose one in **Admin → Site settings →
   Appearance**; content, media, links and publishing stay shared.
-- **Owner-only administration** verified against the live on-chain name record.
-  Non-owners see an Access denied page and no admin controls.
+- **WordPress-style administration** in its own full-screen workspace:
+  toolbar, side menu, Dashboard, Posts and Pages list tables, the classic edit
+  screen, Categories, Tags, Media Library, Galleries, Appearance → Menus,
+  Users and Settings. Every term, media file and gallery can be edited and
+  deleted. Imported terms and media change through owner overrides, so the
+  imported QDN resources stay as published and a deletion can be undone.
+- **Owner and coauthor access** verified against the live on-chain name
+  record. The owner approves coauthors on the Users screen; each coauthor
+  publishes with their own Qortal name. Everyone else sees an Access denied
+  page and no admin controls.
 - **Light, dark and system themes** with pre-hydration application, local
   persistence, accessible contrast and no reload.
 - **Versioned site settings** (title, tagline, description, navigation, footer,
@@ -73,14 +81,19 @@ Downloading a ZIP is not deployment.
 Home, posts, post, page, category, tag, archive, search, galleries and
 owner-gated admin sections:
 
-- `#/admin` — overview and import/adoption
-- `#/admin/settings` — owner site settings
-- `#/admin/editor` — CMS posts
-- `#/admin/galleries` — gallery batches
+- `#/admin` — Dashboard
+- `#/admin/editor`, `#/admin/post-new` — Posts, Add New Post
+- `#/admin/pages`, `#/admin/page-new` — Pages, Add New Page
+- `#/admin/categories`, `#/admin/tags` — terms
+- `#/admin/media`, `#/admin/galleries` — Media Library, Galleries
+- `#/admin/menus` — Appearance → Menus
+- `#/admin/authors` — coauthors (owner); `#/admin/imports` — a coauthor's Publisher catalogs
+- `#/admin/settings` — General settings
 
 ## Security model
 
-Only the verified on-chain owner of the exact QDN name can use admin. The check
+Only the verified on-chain owner of the exact QDN name, and the coauthors the
+owner has approved, can use admin. Coauthor management stays with the owner. The check
 requires the active account, the exact name record on the trusted node and the
 account name list to agree. Missing bridge, account, name record or node access
 fails closed. Query parameters (`?name=`, `?node=`), localStorage and React
@@ -136,6 +149,8 @@ navigation to `#/admin` by a non-owner still shows **Access denied**.
 | CMS content index | DOCUMENT | `qms-cms-native-index` | CMS-authored posts/pages |
 | Full-text search | DOCUMENT | `qms-cms-search-index` | Versioned `qms-cms-search-index@1` text index |
 | Gallery catalog | DOCUMENT | `qms-cms-galleries` | Versioned galleries |
+| Coauthors | DOCUMENT | `qms-cms-coauthors` | Owner-approved coauthor names and addresses |
+| Coauthor documents | DOCUMENT | `qms-<site hash>-<identifier>` | A coauthor's own index, overlay, galleries and Publisher imports |
 | CMS post content | DOCUMENT | stable per slug | `qms-qdn-content@1` |
 | Gallery images | IMAGE/VIDEO/FILE | `qms-cms-media-<hash>` | Content-addressed media |
 

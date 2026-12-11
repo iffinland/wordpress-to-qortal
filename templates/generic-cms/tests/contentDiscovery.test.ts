@@ -14,7 +14,7 @@ import {
   publishNativePostDraft,
   publishOverlayDraft,
 } from "../src/lib/authoring.js";
-import { resolveViewerIdentity } from "../src/lib/qortal.js";
+import { clearCatalogReadCache, resolveViewerIdentity } from "../src/lib/qortal.js";
 
 const name = "jussi-olen";
 const catalogId = "qms-nsabcdefgh-man-site-manifest-0123456789";
@@ -236,6 +236,7 @@ describe("CMS installed independently of Publisher", () => {
     expect(before.discovery.status).toBe("empty");
     expect(before.config.site.id).toBe(standaloneSiteId(name));
     seedImport();
+    clearCatalogReadCache(); // a new page view
     const after = await loadRuntimeCmsConfig();
     expect(after.discovery.status).toBe("connected");
     expect(after.config.content.manifestIdentifier).toBe(catalogId);
@@ -257,6 +258,7 @@ describe("CMS installed independently of Publisher", () => {
       buildContentConnection({ name, identifier: "default" }, candidate),
     );
     host("WEBSITE");
+    clearCatalogReadCache(); // a new page view
     loaded = await loadRuntimeCmsConfig();
     expect(loaded.config.content.manifestIdentifier).toBe(catalogId);
     expect(loaded.config.site.id).toBe("site-fixture");
@@ -269,6 +271,7 @@ describe("CMS installed independently of Publisher", () => {
     const raw = seedImport();
     raw.target.qdnName = "OtherSite";
     put(catalogId, raw);
+    clearCatalogReadCache(); // a new page view
     const rejected = await loadRuntimeCmsConfig();
     expect(rejected.discovery.status).toBe("unavailable");
     expect(rejected.config.content.manifestIdentifier).toBe("");

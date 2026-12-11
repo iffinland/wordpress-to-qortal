@@ -178,7 +178,7 @@ describe('editing imported WordPress content', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit Hello Qortal' }));
     const title = await screen.findByLabelText('Title') as HTMLInputElement;
     expect(title.value).toBe('Hello Qortal');
-    expect(screen.getByText(/WordPress-imported post · local edit overlay/)).toBeTruthy();
+    expect(screen.getByText(/Shared\/imported content · edit overlay/)).toBeTruthy();
     expect(screen.getByText(/Editing WordPress source #42/)).toBeTruthy();
     expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('hello-qortal');
   });

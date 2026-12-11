@@ -1,3 +1,5 @@
+import { discoverHostedQdnName, discoverHostedQdnResource } from './qortal.js';
+import { canEditContent } from './ownership.js';
 /**
  * Per-account, per-deployment local storage scope.
  *
@@ -18,7 +20,7 @@ export function deploymentBinding(deployment, fallback = {}) {
 }
 
 export function verifiedOwnerAddress(identity) {
-  if (!identity || identity.role !== 'owner' || identity.owner !== true) return '';
+  if (!canEditContent(identity)) return '';
   if (identity.nameRecordStatus !== 'verified') return '';
   const address = String(identity.address || '').trim();
   return address;
@@ -27,13 +29,18 @@ export function verifiedOwnerAddress(identity) {
 export function storageScope({ deployment, identity, siteId } = {}) {
   const owner = verifiedOwnerAddress(identity);
   if (!owner) return null;
-  const binding = deploymentBinding(deployment, { siteId });
+  const hosted = discoverHostedQdnResource(deployment || {name:identity.siteName || identity.qdnName,service:'APP',identifier:'default'});
+  const target = identity.siteName || identity.qdnName;
+  const actualName=discoverHostedQdnName('');
+  if (actualName && actualName.trim().toLowerCase() !== String(target).trim().toLowerCase()) return null;
+  const binding = deploymentBinding(hosted, { siteId });
   const key = [
     binding.service,
     encodeURIComponent(binding.name),
     encodeURIComponent(binding.identifier),
     encodeURIComponent(binding.siteId),
-    owner
+    owner,
+    ...(identity.role === 'coauthor' ? [encodeURIComponent(identity.qdnName)] : [])
   ].join(':');
   return { owner, binding, key };
 }
@@ -92,3 +99,4 @@ export function createScopedStorage(storage, scope) {
 export function legacyKey(base, siteId) {
   return String(base) + ':' + String(siteId || 'site');
 }
+

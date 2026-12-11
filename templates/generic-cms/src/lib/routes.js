@@ -53,7 +53,7 @@ export function parseHashRoute(hash = '') {
 }
 
 /** Every administration screen; `taxonomy` is the former combined terms screen. */
-export const ADMIN_SECTIONS = ['settings', 'editor', 'post-new', 'pages', 'page-new', 'galleries', 'taxonomy', 'categories', 'tags', 'media', 'menus'];
+export const ADMIN_SECTIONS = ['authors', 'imports', 'settings', 'editor', 'post-new', 'pages', 'page-new', 'galleries', 'taxonomy', 'categories', 'tags', 'media', 'menus'];
 
 function encode(value) {
   return encodeURIComponent(String(value));

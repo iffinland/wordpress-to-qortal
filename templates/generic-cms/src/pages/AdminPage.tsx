@@ -1,4 +1,7 @@
 import type React from 'react';
+import { canEditContent } from '../lib/ownership.js';
+import { CoauthorsPanel } from './admin/CoauthorsPanel';
+import { PublisherImportsPanel } from './admin/PublisherImportsPanel';
 import { StateNotice } from '../components/StateNotice';
 import { AccessDeniedPage } from './AccessDeniedPage';
 import type { AdminSection, CmsDataset, SectionsDocument, ViewerIdentity } from '../types';
@@ -10,7 +13,7 @@ import { AdminShell } from './admin/AdminShell';
 import { AdminDashboard } from './admin/AdminDashboard';
 import { MediaLibrary } from './admin/MediaLibrary';
 
-function OwnerAdmin(props: {
+function EditorialAdmin(props: {
   dataset: CmsDataset | null;
   loading?: boolean;
   identity: ViewerIdentity;
@@ -28,6 +31,7 @@ function OwnerAdmin(props: {
   loadContent: any;
   initialEditorId?: string;
   notices?: React.ReactNode;
+  /** Extra actions for the admin toolbar, such as update checks. */
   toolbarExtra?: React.ReactNode;
 }) {
   const section = props.section;
@@ -49,7 +53,9 @@ function OwnerAdmin(props: {
     />
   );
   let screen: React.ReactNode = null;
-  if (section === 'settings' || section === 'menus') screen = (
+  if (section === 'authors') screen = props.identity.owner ? <CoauthorsPanel identity={props.identity} onRefresh={props.onRefresh} /> : <p>Only the site owner can manage coauthors.</p>;
+  else if (section === 'imports') screen = <PublisherImportsPanel identity={props.identity} siteId={props.siteId} onRefresh={props.onRefresh} />;
+  else if (section === 'settings' || section === 'menus') screen = (
     <SettingsPanel
       view={section === 'menus' ? 'menus' : 'general'}
       pages={props.dataset ? props.dataset.pages : []}
@@ -85,16 +91,16 @@ function OwnerAdmin(props: {
       onRefresh={props.onRefresh}
     />
   );
-  else if (section === 'media') screen = <MediaLibrary identity={props.identity} name={props.qdnName} siteId={props.siteId} deployment={props.settingsConfig ? props.settingsConfig.deployment : undefined} dataset={props.dataset} galleries={props.galleries} />;
+  else if (section === 'media') screen = <MediaLibrary identity={props.identity} name={props.qdnName} siteId={props.siteId} deployment={props.settingsConfig ? props.settingsConfig.deployment : undefined} dataset={props.dataset} galleries={props.galleries} onRefresh={props.onRefresh} />;
   else screen = <AdminDashboard dataset={props.dataset} loading={props.loading} identity={props.identity} onRefresh={props.onRefresh} />;
 
   return (
     <AdminShell
       identity={props.identity}
       section={section}
-      toolbarExtra={props.toolbarExtra}
       siteTitle={props.settingsConfig?.site?.title || (props.dataset ? props.dataset.site.title : '')}
       notices={props.notices}
+      toolbarExtra={props.toolbarExtra}
     >
       {screen}
     </AdminShell>
@@ -135,9 +141,9 @@ export function AdminPage(props: {
   toolbarExtra?: React.ReactNode;
 }) {
   if (props.identityLoading) {
-    return <div className="wpa-login"><div className="wpa-login__box"><StateNotice state="loading" title="Checking QDN name ownership..." message="Administration opens only for the verified on-chain owner." /></div></div>;
+    return <div className="wpa-login"><div className="wpa-login__box"><StateNotice state="loading" title="Checking QDN name ownership..." message="Administration opens for the verified on-chain owner and approved coauthors." /></div></div>;
   }
-  const owner = Boolean(props.identity && props.identity.owner && props.identity.role === 'owner' && props.identity.nameRecordStatus === 'verified');
+  const owner = canEditContent(props.identity);
   if (!owner) {
     return (
       <div className="wpa-login"><div className="wpa-login__box">
@@ -154,14 +160,14 @@ export function AdminPage(props: {
     );
   }
   return (
-    <OwnerAdmin
+    <EditorialAdmin
       dataset={props.dataset}
       loading={props.loading}
       identity={props.identity as ViewerIdentity}
       section={props.section || 'overview'}
       onRefresh={props.onRefresh}
       settingsConfig={props.settingsConfig || { site: {}, navigation: [], theme: { colors: {} } }}
-      qdnName={props.qdnName || (props.identity ? props.identity.qdnName : '')}
+      qdnName={props.identity?.qdnName || props.qdnName || ''}
       siteId={props.siteId || (props.dataset ? props.dataset.site.id : 'site')}
       remoteSettings={props.remoteSettings || null}
       onSettingsPreview={props.onSettingsPreview || (() => undefined)}
@@ -176,4 +182,5 @@ export function AdminPage(props: {
     />
   );
 }
+
 
