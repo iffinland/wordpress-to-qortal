@@ -44,34 +44,44 @@ if (process.argv.includes('--prepare')) {
   const unchangedPaths = ['desktop', 'lib', 'src', 'broker', 'patches', 'package.json'];
   const changed = execFileSync('git', ['diff', '--name-only', baseline.source.commit, git.commit, '--', ...unchangedPaths], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
   if (changed) throw new Error('CMS-only release changed Desktop/Publisher inputs:\n' + changed);
-  // Publisher has its own accepted release; the original bundle still lists beta.1.
-  const publisherRecord = release.componentReleases.publisher;
-  const publisherBase = `https://github.com/${repo}/releases/download/${publisherRecord.tag}/`;
-  const publisherBytes = await fetchBytes(publisherBase + 'publisher-release-manifest.json');
-  const publisherManifest = JSON.parse(publisherBytes);
-  const publisher = publisherManifest.artifact;
-  if (publisherManifest.tag !== publisherRecord.tag || publisherManifest.version !== release.components.publisher.version || publisher.componentVersion !== release.components.publisher.version) throw new Error('Published Publisher manifest/version mismatch.');
-  const publisherChanged = execFileSync('git', ['diff', '--name-only', publisherManifest.source.commit, git.commit, '--', 'viewer'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+  // Publisher either has its own accepted release or ships in the baseline
+  // bundle; either way its public bytes and unchanged sources are verified.
+  const publisherRecord = release.componentReleases.publisher || null;
+  const publisherBase = publisherRecord ? `https://github.com/${repo}/releases/download/${publisherRecord.tag}/` : base;
+  let publisherBytes = null;
+  let publisher;
+  let publisherSource;
+  if (publisherRecord) {
+    publisherBytes = await fetchBytes(publisherBase + 'publisher-release-manifest.json');
+    const publisherManifest = JSON.parse(publisherBytes);
+    publisher = publisherManifest.artifact;
+    if (publisherManifest.tag !== publisherRecord.tag || publisherManifest.version !== release.components.publisher.version || publisher.componentVersion !== release.components.publisher.version) throw new Error('Published Publisher manifest/version mismatch.');
+    publisherSource = publisherManifest.source.commit;
+  } else {
+    publisher = baseline.artifacts.find((item) => item.kind === 'publisher');
+    publisherSource = baseline.source.commit;
+  }
+  const publisherChanged = execFileSync('git', ['diff', '--name-only', publisherSource, git.commit, '--', 'viewer'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
   if (publisherChanged) throw new Error('CMS-only release changed Publisher inputs:\n' + publisherChanged);
   const oldLock = JSON.parse(execFileSync('git', ['show', baseline.source.commit + ':package-lock.json'], { cwd: REPO_ROOT, encoding: 'utf8' }));
   const newLock = await readJson(path.join(REPO_ROOT, 'package-lock.json'));
   for (const lock of [oldLock, newLock]) delete lock.packages.viewer.version;
   if (JSON.stringify(oldLock) !== JSON.stringify(newLock)) throw new Error('CMS-only release changed shared dependencies.');
   const baselineSums = parseChecksums((await fetchBytes(base + 'SHA256SUMS')).toString());
-  const publisherSums = parseChecksums((await fetchBytes(publisherBase + 'SHA256SUMS')).toString());
+  const publisherSums = publisherRecord ? parseChecksums((await fetchBytes(publisherBase + 'SHA256SUMS')).toString()) : baselineSums;
   const unchanged = [];
   for (const kind of ['deb', 'publisher']) {
     const entry = kind === 'publisher' ? publisher : baseline.artifacts.find((item) => item.kind === kind);
     const component = kind === 'deb' ? 'desktop' : 'publisher';
     const sums = kind === 'publisher' ? publisherSums : baselineSums;
     const artifactBase = kind === 'publisher' ? publisherBase : base;
-    const tag = kind === 'publisher' ? publisherRecord.tag : release.releaseTag;
+    const tag = kind === 'publisher' && publisherRecord ? publisherRecord.tag : release.releaseTag;
     if (!entry || entry.componentVersion !== release.components[component].version || sums.get(entry.name) !== entry.sha256) throw new Error('Published version/checksum mismatch: ' + kind);
     const publicBytes = await fetchBytes(artifactBase + entry.name);
     if (publicBytes.length !== entry.bytes || hash(publicBytes) !== entry.sha256) throw new Error('Existing public artifact failed verification: ' + entry.name);
     unchanged.push({ kind, name: entry.name, sha256: entry.sha256, bytes: entry.bytes, tag });
   }
-  await writeFile(path.join(REPO_ROOT, 'release/publisher-release-manifest.json'), publisherBytes);
+  if (publisherBytes) await writeFile(path.join(REPO_ROOT, 'release/publisher-release-manifest.json'), publisherBytes);
   await writeFile(path.join(REPO_ROOT, 'release/release-manifest.json'), baselineBytes);
   await writeJson(manifestPath, { schema: 'qms-component-release@1', component: 'cms', version, tag: record.tag, source: git, artifact: { kind: 'cms', name, bytes, sha256, componentVersion: version }, unchanged, runtimeAcceptance: record.runtimeAcceptance, checks: checked.checks, preparedAt: new Date().toISOString() });
   await writeFile(path.join(out, 'SHA256SUMS'), sha256 + '  ' + name + '\n');
