@@ -122,7 +122,7 @@ function configForDiscoveredContent(
   return {
     config: ensureAdminNavigation(config),
     source: 'runtime',
-    notice: discovery.status === 'connected' ? '' : discovery.message,
+    notice: discovery.status === 'connected' ? discovery.ownerNotice || '' : discovery.message,
     discovery
   };
 }

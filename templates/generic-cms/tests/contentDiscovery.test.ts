@@ -241,13 +241,24 @@ describe("CMS installed independently of Publisher", () => {
     expect(after.discovery.status).toBe("connected");
     expect(after.config.content.manifestIdentifier).toBe(catalogId);
   });
-  it("does not guess between two projects and a saved owner connection works across services", async () => {
+  it("shows the newest of two projects with an owner notice, and a saved owner connection pins another across services", async () => {
     const first = seedImport();
+    first.generated_at = "2026-11-10T20:20:58.819Z";
+    put(catalogId, first);
     const other = catalogId.replace("0123456789", "9876543210");
-    seedImport(other, "site-other");
+    const newer = seedImport(other, "site-other");
+    newer.generated_at = "2026-12-10T18:59:16.283Z";
+    put(other, newer);
     let loaded = await loadRuntimeCmsConfig();
-    expect(loaded.discovery.status).toBe("ambiguous");
-    expect(loaded.config.content.manifestIdentifier).toBe("");
+    expect(loaded.discovery.status).toBe("connected");
+    expect(loaded.discovery.source).toBe("discovery-newest");
+    expect(loaded.discovery.candidates).toHaveLength(2);
+    expect(loaded.config.content.manifestIdentifier).toBe(other);
+    expect(loaded.config.site.id).toBe("site-other");
+    expect(loaded.notice).toMatch(/2 imported catalogs were found/);
+    expect(loaded.notice).toMatch(/Admin → Content connection/);
+    const repo = createCmsRepository(loaded.config);
+    expect((await repo.loadDataset()).posts.length).toBeGreaterThan(0);
     const candidate = validateDiscoveredManifest(
       first,
       { service: "DOCUMENT", name, identifier: catalogId },
@@ -288,7 +299,7 @@ describe("CMS installed independently of Publisher", () => {
     );
     expect(result.status).toBe("empty");
   });
-  it("fails honestly if another candidate cannot be read, or the resource search is incomplete", async () => {
+  it("shows the readable catalog when another cannot be read yet, and fails honestly when nothing is readable or the search fails", async () => {
     const raw = seedImport();
     const refs = [
       { name, service: "DOCUMENT", identifier: catalogId },
@@ -309,8 +320,22 @@ describe("CMS installed independently of Publisher", () => {
         },
       },
     );
-    expect(result.status).toBe("unavailable");
+    expect(result.status).toBe("connected");
+    expect(result.selected?.ref.identifier).toBe(catalogId);
     expect(result.candidates).toHaveLength(1);
+    expect(result.ownerNotice).toMatch(/could not be read yet/);
+    const none = await discoverSiteContent(
+      { name, identifier: "default" },
+      {
+        search: async (_name: string, _offset: number, id?: string) =>
+          id ? [] : refs,
+        read: async () => {
+          throw Error("not downloaded");
+        },
+      },
+    );
+    expect(none.status).toBe("unavailable");
+    expect(none.candidates).toHaveLength(0);
     const search = vi.fn(async () => {
       throw Error("Node unavailable");
     });
