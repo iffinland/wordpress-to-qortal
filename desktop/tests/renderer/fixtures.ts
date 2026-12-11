@@ -71,6 +71,8 @@ export function project(overrides: Partial<ProjectDocument> = {}): ProjectDocume
 export function settings(overrides: Partial<DesktopSettings> = {}): DesktopSettings {
   return {
     dataRoot: '/home/user/.local/share/qortal-migration-studio',
+    filesRoot: '/home/user/Documents/Qortal Migration Studio',
+    filesRootConfirmed: true,
     configFile: '/home/user/.config/qortal-migration-studio/desktop-config.json',
     keyring: { available: false, backend: 'session-memory', persistentCredentials: false },
     appVersion: '0.5.0',
@@ -192,11 +194,17 @@ export function mockApi(overrides: Partial<QmsApi> = {}): QmsApi {
     backup: vi.fn(async () => ({ cancelled: true })),
     restoreBackup: vi.fn(async () => ({ cancelled: true })),
     chooseWorkspace: vi.fn(async () => ({ cancelled: true })),
+    filesRoot: {
+      choose: vi.fn(async () => ({ cancelled: true as const })),
+      confirm: vi.fn(async () => settings()),
+      open: vi.fn(async () => ({ opened: true, path: '/home/user/Documents/Qortal Migration Studio' }))
+    },
     app: {
       info: vi.fn(async () => ({ apiVersion: 'qms-engine@1', version: '0.1.9-phase8', dataRoot: '/data', repoRoot: '/repo', sourceContract: 'qms-source-adapter@1', contentSchema: 'qms-content@1', planSchema: 'qms-plan@1', identitySchema: 'qms-identity-state@1', syncSchema: 'qms-sync-state@1', syncScanSchema: 'qms-sync-scan@1', syncConflictSchema: 'qms-sync-conflict@1', withdrawalSchema: 'qms-withdrawal-record@1', eventSchema: 'qms-event@1', adapters: [adapter()] })),
       settings: vi.fn(async () => settings()),
       setDataRoot: vi.fn(async () => settings()),
       openPath: vi.fn(async () => ({ opened: true, path: '/tmp' })),
+      revealPath: vi.fn(async () => ({ revealed: true, path: '/tmp' })),
       openUrl: vi.fn(async () => ({ ok: true })),
       reportError: vi.fn(async () => ({ recorded: true }))
     },

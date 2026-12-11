@@ -21,7 +21,7 @@ await mkdir(work, { recursive: true });
 const checks = [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const check = (name, ok, detail) => { checks.push({ name, status: ok ? 'pass' : 'fail', detail }); if (!ok) throw new Error(name + ': ' + JSON.stringify(detail)); };
-const env = { ...process.env, DISPLAY: '127.0.0.1:' + display, XDG_DATA_HOME: path.join(work, 'data'), XDG_CONFIG_HOME: path.join(work, 'config'), QMS_ISOLATED_TEST: '1' };
+const env = { ...process.env, DISPLAY: '127.0.0.1:' + display, XDG_DATA_HOME: path.join(work, 'data'), XDG_CONFIG_HOME: path.join(work, 'config'), QMS_FILES_ROOT: path.join(work, 'files'), QMS_ISOLATED_TEST: '1' };
 let xvfb, child, cdp, fixture, qdn;
 let log = '';
 class Cdp {

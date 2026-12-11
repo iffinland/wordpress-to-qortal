@@ -142,6 +142,10 @@ export interface EngineInfo {
 
 export interface DesktopSettings {
   dataRoot: string;
+  /** Visible folder for publication packages and support files. */
+  filesRoot: string;
+  /** False until the user has accepted or chosen the project files folder. */
+  filesRootConfirmed: boolean;
   configFile: string;
   keyring: { available: boolean; backend: string; persistentCredentials: boolean };
   appVersion: string;
@@ -845,11 +849,17 @@ export interface QmsApi {
   backup(projectId: string): Promise<Record<string, unknown>>;
   restoreBackup(): Promise<Record<string, unknown>>;
   chooseWorkspace(): Promise<Record<string, unknown>>;
+  filesRoot: {
+    choose(): Promise<DesktopSettings | { cancelled: true }>;
+    confirm(): Promise<DesktopSettings>;
+    open(): Promise<Record<string, unknown>>;
+  };
   app: {
     info(): Promise<EngineInfo>;
     settings(): Promise<DesktopSettings>;
     setDataRoot(path: string): Promise<DesktopSettings>;
     openPath(path: string): Promise<Record<string, unknown>>;
+    revealPath(path: string): Promise<Record<string, unknown>>;
     openUrl(url: string): Promise<Record<string, unknown>>;
     reportError(entry: { source?: string; message: string; stack?: string; componentStack?: string }): Promise<Record<string, unknown>>;
   };

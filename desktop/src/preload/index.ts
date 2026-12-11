@@ -24,11 +24,17 @@ const api = {
   backup: (projectId: string) => invoke(IPC.backup, { projectId }),
   restoreBackup: () => invoke(IPC.restoreBackup),
   chooseWorkspace: () => invoke(IPC.chooseWorkspace),
+  filesRoot: {
+    choose: () => invoke(IPC.chooseFilesRoot),
+    confirm: () => invoke(IPC.confirmFilesRoot),
+    open: () => invoke(IPC.openFilesRoot)
+  },
   app: {
     info: () => invoke(IPC.appInfo),
     settings: () => invoke(IPC.appSettings),
     setDataRoot: (path: string) => invoke(IPC.setDataRoot, { path }),
     openPath: (path: string) => invoke(IPC.openPath, { path }),
+    revealPath: (path: string) => invoke(IPC.revealPath, { path }),
     openUrl: (url: string) => invoke(IPC.openUrl, { url }),
     reportError: (entry: { source?: string; message: string; stack?: string; componentStack?: string }) =>
       invoke(IPC.appReportError, entry)

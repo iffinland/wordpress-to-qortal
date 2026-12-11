@@ -14,6 +14,8 @@ Choose **New site/project — new identity and catalog** for a new migration. En
 
 Use **Continue this site** only to resume that local project. Its controls open **History & diagnostics**, **Sync**, **Recovery**, and **Publishing**. **Open workspace folder** reveals the local workspace; choose a different workspace before creating a project if it lacks disk space.
 
+**Project files folder (next Desktop version).** On first start the app asks where to save your project files and suggests `Documents/Qortal Migration Studio`. Choose **Use this folder** or **Choose another folder…**. The publication package for Migration Publisher and support files are saved there, one folder per website; **Show publication package** opens that folder with the file selected. Change the folder later in **Settings & help** (**Open folder**, **Change folder…**). Packages made earlier stay where they were saved. Internal project data stays in the workspace.
+
 ## 2. Project setup wizard
 
 The numbered step bar is the operating order. **Back** returns to a saved prior step; **Continue** saves this screen. **Back to dashboard** exits setup. Resolve any **Check this step** message before moving forward.

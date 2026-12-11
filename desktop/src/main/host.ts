@@ -12,6 +12,8 @@ export interface HostPaths {
   entry: string;
   cwd: string;
   dataRoot: string;
+  /** Visible project files folder passed to the engine as QMS_FILES_ROOT. */
+  filesRoot?: string | null;
   repoRoot: string;
 }
 
@@ -45,6 +47,7 @@ export class EngineHost {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
         QMS_DATA_ROOT: this.paths.dataRoot,
+        QMS_FILES_ROOT: this.paths.filesRoot ?? '',
         QMS_REPO_ROOT: this.paths.repoRoot
       },
       stdio: ['pipe', 'pipe', 'pipe']
@@ -158,20 +161,21 @@ export class EngineHost {
     this.child = null;
   }
 
-  async restart(dataRoot = this.paths.dataRoot): Promise<void> {
+  async restart(dataRoot = this.paths.dataRoot, filesRoot = this.paths.filesRoot ?? null): Promise<void> {
     await this.stop();
-    this.paths = { ...this.paths, dataRoot };
+    this.paths = { ...this.paths, dataRoot, filesRoot };
     await this.start();
   }
 }
 
-export function resolveHostPaths(appPath: string, isPackaged: boolean, resourcesPath: string, dataRoot: string, repoRootFallback: string): HostPaths {
+export function resolveHostPaths(appPath: string, isPackaged: boolean, resourcesPath: string, dataRoot: string, repoRootFallback: string, filesRoot: string | null = null): HostPaths {
   if (isPackaged) {
     const root = path.join(resourcesPath, 'engine');
     return {
       entry: path.join(root, 'bin/qms-host.js'),
       cwd: root,
       dataRoot,
+      filesRoot,
       repoRoot: root
     };
   }
@@ -180,6 +184,7 @@ export function resolveHostPaths(appPath: string, isPackaged: boolean, resources
     entry: path.join(repoRoot, 'bin/qms-host.js'),
     cwd: repoRoot,
     dataRoot,
+    filesRoot,
     repoRoot: repoRootFallback
   };
 }

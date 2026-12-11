@@ -85,7 +85,8 @@ The .deb is self-contained; a package that needs host npm is a packaging bug.
 
 | Data | Location |
 | --- | --- |
-| Projects, media, handoffs, history | $XDG_DATA_HOME/qortal-migration-studio (default ~/.local/share/qortal-migration-studio) |
+| Project files you need: publication packages (ZIP) and support files, one folder per website (next Desktop version) | The project files folder you chose; default ~/Documents/Qortal Migration Studio |
+| Internal project data: projects, media, handoffs, history | $XDG_DATA_HOME/qortal-migration-studio (default ~/.local/share/qortal-migration-studio) |
 | Desktop window/config state | $XDG_CONFIG_HOME/Qortal Migration Studio |
 | Program files | /opt/qortal-migration-studio |
 | Launcher | /usr/bin/qortal-migration-studio and the desktop menu |
@@ -101,7 +102,7 @@ sudo apt remove qortal-migration-studio
 ~~~
 
 This removes program files, the launcher and the desktop entry. It does **not**
-remove ~/.local/share/qortal-migration-studio.
+remove ~/.local/share/qortal-migration-studio or your project files folder.
 
 To remove everything, including projects and history:
 

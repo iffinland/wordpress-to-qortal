@@ -40,6 +40,8 @@ const rootfs = path.resolve(argument('rootfs', '/home/iffi/dev-workspace/tmp/qms
 const work = path.resolve(argument('work', '/tmp/qms-packaged-e2e'));
 const dataHome = path.join(work, 'datahome');
 const dataRoot = path.join(dataHome, 'qortal-migration-studio');
+// Visible project files folder (Documents/Qortal Migration Studio for users).
+const filesRoot = path.join(work, 'files');
 const outFile = path.resolve(argument('out', path.join(work, 'packaged-handoff-e2e.json')));
 const sessionScript = path.join(work, 'session.sh');
 const CDP_PORT = Number(argument('port', '9333'));
@@ -148,7 +150,7 @@ rm -rf "$W/config"; mkdir -p "$W/config"
 Xvfb :98 -screen 0 1366x900x24 -nolisten unix -nolisten local -listen tcp -ac >"$W/xvfb.log" 2>&1 &
 for i in $(seq 1 80); do (exec 3<>/dev/tcp/127.0.0.1/6098) 2>/dev/null && { exec 3>&-; break; }; sleep 0.25; done
 if ! (exec 3<>/dev/tcp/127.0.0.1/6098) 2>/dev/null; then echo XVFB_FAILED; cat "$W/xvfb.log"; exit 1; fi
-export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run"
+export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run" QMS_FILES_ROOT="$W/files"
 export DISPLAY=127.0.0.1:98
 exec env QMS_ISOLATED_TEST=1 "$APP/qortal-migration-studio" --qms-isolated-test --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=${CDP_PORT} --remote-allow-origins=* >"$W/app.log" 2>&1
 `;
@@ -172,7 +174,7 @@ unshare --kill-child=TERM -rmpf bash -c '
 ' >"$W/xvfb.log" 2>&1 &
 for i in $(seq 1 80); do (exec 3<>/dev/tcp/127.0.0.1/6098) 2>/dev/null && { exec 3>&-; break; }; sleep 0.25; done
 if ! (exec 3<>/dev/tcp/127.0.0.1/6098) 2>/dev/null; then echo XVFB_FAILED; cat "$W/xvfb.log"; exit 1; fi
-export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run"
+export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run" QMS_FILES_ROOT="$W/files"
 export DISPLAY=127.0.0.1:98
 LIBS="$APP"
 exec env QMS_ISOLATED_TEST=1 LD_LIBRARY_PATH="$LIBS:$APP" "$APP/qortal-migration-studio" --qms-isolated-test --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=${CDP_PORT} --remote-allow-origins=* >"$W/app.log" 2>&1
@@ -561,7 +563,7 @@ async function main() {
     }
     await exportPrepared(cdp);
     stage('zip exported');
-    const firstZip = await newestZip(dataRoot);
+    const firstZip = await newestZip(filesRoot);
     if (!firstZip) throw new Error('no exported ZIP found after export');
     evidence.stages.firstZip = { path: firstZip, ...(await verifyZip(firstZip)) };
     if (evidence.stages.firstZip.resources !== 30) throw new Error('exported ZIP does not contain 30 resources');
@@ -569,7 +571,7 @@ async function main() {
 
     // Simulate the owner's state: the handoff directory is complete but the
     // ZIP is gone. A restart must package it without regenerating anything.
-    await rm(path.join(dataRoot, 'exports'), { recursive: true, force: true });
+    await rm(filesRoot, { recursive: true, force: true });
     evidence.stages.recovery = { zipRemoved: true, handoffDirKept: true };
 
     await stopApp(child);
@@ -582,7 +584,7 @@ async function main() {
     stage('restart cdp connected');
     await openPublishing(cdp);
     evidence.stages.restart = await packageExisting(cdp);
-    const recreated = await newestZip(dataRoot);
+    const recreated = await newestZip(filesRoot);
     if (!recreated) throw new Error('package-existing did not produce a ZIP');
     const after = await handoffSnapshot(evidence.stages.seed.projectId);
     evidence.stages.restartZip = {

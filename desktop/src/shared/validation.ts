@@ -400,6 +400,9 @@ export function validateIpcPayload(channel: string, payload: unknown): Dict {
   switch (channel) {
     case IPC.projectTrash:
     case IPC.chooseWorkspace:
+    case IPC.chooseFilesRoot:
+    case IPC.confirmFilesRoot:
+    case IPC.openFilesRoot:
     case IPC.restoreBackup:
       return {};
     case IPC.backup:
@@ -454,6 +457,7 @@ export function validateIpcPayload(channel: string, payload: unknown): Dict {
       return { path: absolutePath(params.path, 'path') };
 
     case IPC.openPath:
+    case IPC.revealPath:
       return { path: absolutePath(params.path, 'path') };
 
     case IPC.projectList:

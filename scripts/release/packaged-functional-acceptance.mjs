@@ -291,7 +291,7 @@ async function writeSessionScript() {
       'echo $! >"$W/xvfb.pid"',
       'for i in $(seq 1 80); do (exec 3<>/dev/tcp/127.0.0.1/' + (6000 + DISPLAY_NUMBER) + ') 2>/dev/null && { exec 3>&-; break; }; sleep 0.25; done',
       'if ! (exec 3<>/dev/tcp/127.0.0.1/' + (6000 + DISPLAY_NUMBER) + ') 2>/dev/null; then echo XVFB_FAILED; cat "$W/xvfb.log"; exit 1; fi',
-      'export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run"',
+      'export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run" QMS_FILES_ROOT="$W/files"',
       'export DISPLAY=127.0.0.1:' + DISPLAY_NUMBER,
       'exec env QMS_ISOLATED_TEST=1 "$APP/qortal-migration-studio" --qms-isolated-test --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=' + CDP_PORT + ' --remote-allow-origins=* >"$W/app.log" 2>&1'
     ].join('\n');
@@ -317,7 +317,7 @@ async function writeSessionScript() {
     'echo $! >"$W/xvfb.pid"',
     'for i in $(seq 1 80); do (exec 3<>/dev/tcp/127.0.0.1/6099) 2>/dev/null && { exec 3>&-; break; }; sleep 0.25; done',
     'if ! (exec 3<>/dev/tcp/127.0.0.1/6099) 2>/dev/null; then echo XVFB_FAILED; cat "$W/xvfb.log"; exit 1; fi',
-    'export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run"',
+    'export XDG_DATA_HOME="$W/datahome" XDG_CONFIG_HOME="$W/config" XDG_RUNTIME_DIR="$W/run" QMS_FILES_ROOT="$W/files"',
     'export DISPLAY=127.0.0.1:99',
     'LIBS="$APP"',
     'exec env QMS_ISOLATED_TEST=1 LD_LIBRARY_PATH="$LIBS:$APP" "$APP/qortal-migration-studio" --qms-isolated-test --no-sandbox --disable-gpu --disable-dev-shm-usage --remote-debugging-port=' + CDP_PORT + ' --remote-allow-origins=* >"$W/app.log" 2>&1'

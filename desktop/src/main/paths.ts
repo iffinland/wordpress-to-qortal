@@ -7,6 +7,10 @@ import path from 'node:path';
 export interface DesktopConfig {
   schema: 'qms-desktop-config@1';
   dataRoot: string;
+  /** Visible folder for the files the user needs (publication packages, support files). */
+  filesRoot?: string;
+  /** True once the user has accepted or chosen the project files folder. */
+  filesRootConfirmed?: boolean;
   updateNodeUrl?: string;
   /** Preferred Qortal/Qortium read-only nodes, user-editable. */
   qortalNodes?: string[];
@@ -21,6 +25,36 @@ export function defaultDataRoot(): string {
   return path.join(base, 'qortal-migration-studio');
 }
 
+export const FILES_FOLDER_NAME = 'Qortal Migration Studio';
+
+/** QMS_FILES_ROOT (absolute) presets the project files folder, e.g. for tests or portable use. */
+export function filesRootOverride(): string | null {
+  const value = process.env.QMS_FILES_ROOT?.trim();
+  return value && path.isAbsolute(value) ? path.resolve(value) : null;
+}
+
+/** The suggested project files folder: Documents/Qortal Migration Studio. */
+export function defaultFilesRoot(): string {
+  const override = filesRootOverride();
+  if (override) return override;
+  let documents: string;
+  try {
+    documents = app.getPath('documents');
+  } catch {
+    documents = path.join(os.homedir(), 'Documents');
+  }
+  return path.join(documents, FILES_FOLDER_NAME);
+}
+
+/** The project files folder in use: the user's choice, else the suggestion. */
+export function effectiveFilesRoot(config: DesktopConfig): string {
+  return filesRootOverride() ?? config.filesRoot ?? defaultFilesRoot();
+}
+
+export function filesRootConfirmed(config: DesktopConfig): boolean {
+  return Boolean(filesRootOverride()) || config.filesRootConfirmed === true;
+}
+
 export function configFile(): string {
   return path.join(app.getPath('userData'), 'desktop-config.json');
 }
@@ -31,35 +65,41 @@ export function exportsDir(dataRoot: string): string {
 
 const FORBIDDEN_ROOTS = ['/usr', '/etc', '/opt', '/var', '/boot', '/proc', '/sys', '/dev', '/bin', '/sbin', '/lib'];
 
-export async function validateDataRoot(candidate: string): Promise<string> {
-  if (typeof candidate !== 'string' || candidate.trim() === '') {
-    throw Object.assign(new Error('Workspace location is required.'), { code: 'DATA_ROOT_INVALID' });
-  }
-  if (candidate.includes('\u0000')) {
-    throw Object.assign(new Error('Workspace location contains invalid characters.'), { code: 'DATA_ROOT_INVALID' });
-  }
+async function validateUserFolder(candidate: string, label: string, code: string): Promise<string> {
+  const invalid = (message: string) => Object.assign(new Error(label + ' ' + message), { code });
+  if (typeof candidate !== 'string' || candidate.trim() === '') throw invalid('is required.');
+  if (candidate.includes('\u0000')) throw invalid('contains invalid characters.');
   const resolved = path.resolve(candidate.trim());
-  if (!path.isAbsolute(resolved) || resolved === '/') {
-    throw Object.assign(new Error('Workspace location must be an absolute directory.'), { code: 'DATA_ROOT_INVALID' });
-  }
+  if (!path.isAbsolute(resolved) || resolved === '/') throw invalid('must be an absolute directory.');
   const installRoot = path.resolve(app.getAppPath());
   if (resolved === installRoot || resolved.startsWith(installRoot + path.sep)) {
-    throw Object.assign(new Error('Workspace location cannot be inside the application installation.'), { code: 'DATA_ROOT_INVALID' });
+    throw invalid('cannot be inside the application installation.');
   }
-  await mkdir(resolved, { recursive: true, mode: 0o700 });
-  await access(resolved, fsConstants.W_OK);
+  const insideSystem = (candidatePath: string) => FORBIDDEN_ROOTS.some((forbidden) => candidatePath === forbidden || candidatePath.startsWith(forbidden + path.sep));
+  if (insideSystem(resolved)) throw invalid('cannot be a system directory.');
+  try {
+    await mkdir(resolved, { recursive: true, mode: 0o700 });
+    await access(resolved, fsConstants.W_OK);
+  } catch (error) {
+    throw invalid('cannot be created or written (' + ((error as { code?: string }).code ?? 'error') + '). Choose a folder in your home folder.');
+  }
   // Resolve symlinks after creation so a link inside the home directory cannot
   // redirect project data into a system path or the application installation.
   const resolvedReal = await realpath(resolved);
   if (resolvedReal === installRoot || resolvedReal.startsWith(installRoot + path.sep)) {
-    throw Object.assign(new Error('Workspace location resolves inside the application installation.'), { code: 'DATA_ROOT_INVALID' });
+    throw invalid('resolves inside the application installation.');
   }
-  for (const forbidden of FORBIDDEN_ROOTS) {
-    if (resolvedReal === forbidden || resolvedReal.startsWith(forbidden + path.sep)) {
-      throw Object.assign(new Error('Workspace location resolves to a system directory.'), { code: 'DATA_ROOT_INVALID' });
-    }
-  }
+  if (insideSystem(resolvedReal)) throw invalid('resolves to a system directory.');
   return resolvedReal;
+}
+
+export async function validateDataRoot(candidate: string): Promise<string> {
+  return validateUserFolder(candidate, 'Workspace location', 'DATA_ROOT_INVALID');
+}
+
+/** Create and check the project files folder; returns its real path. */
+export async function validateFilesRoot(candidate: string): Promise<string> {
+  return validateUserFolder(candidate, 'Project files folder', 'FILES_ROOT_INVALID');
 }
 
 export async function loadConfig(): Promise<DesktopConfig> {
@@ -76,6 +116,8 @@ export async function loadConfig(): Promise<DesktopConfig> {
     return {
       schema: 'qms-desktop-config@1',
       dataRoot: resolved,
+      ...(typeof parsed.filesRoot === 'string' && path.isAbsolute(parsed.filesRoot) ? { filesRoot: path.resolve(parsed.filesRoot) } : {}),
+      ...(parsed.filesRootConfirmed === true ? { filesRootConfirmed: true } : {}),
       ...(typeof parsed.updateNodeUrl === 'string' && parsed.updateNodeUrl ? { updateNodeUrl: parsed.updateNodeUrl } : {}),
       ...(nodes.length > 0 ? { qortalNodes: nodes } : {}),
       ...(typeof parsed.qortalNodeUrl === 'string' && parsed.qortalNodeUrl ? { qortalNodeUrl: parsed.qortalNodeUrl } : {}),
@@ -97,6 +139,8 @@ export async function saveConfig(config: DesktopConfig): Promise<void> {
 export function desktopSettings(config: DesktopConfig, keyring: { available: boolean; backend: string }, extra: Record<string, unknown>) {
   return {
     dataRoot: config.dataRoot,
+    filesRoot: effectiveFilesRoot(config),
+    filesRootConfirmed: filesRootConfirmed(config),
     updateNodeUrl: config.updateNodeUrl ?? null,
     qortalNodes: config.qortalNodes ?? [],
     qortalNodeUrl: config.qortalNodeUrl ?? null,

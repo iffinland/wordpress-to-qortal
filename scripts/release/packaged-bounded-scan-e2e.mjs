@@ -111,7 +111,7 @@ async function writeSessionScript() {
       'mkdir -p "$W/config"',
       'rm -rf "$W/config"; mkdir -p "$W/config"',
       'export XDG_DATA_HOME=' + shellQuote(dataHome),
-      'export XDG_CONFIG_HOME="$W/config"',
+      'export XDG_CONFIG_HOME="$W/config" QMS_FILES_ROOT="$W/files"',
       'export DISPLAY=127.0.0.1:99 QMS_ISOLATED_TEST=1',
       'Xvfb :99 -screen 0 1366x900x24 -nolisten unix -nolisten local -listen tcp -ac >"$W/xvfb.log" 2>&1 &',
       'for i in $(seq 1 80); do (echo >/dev/tcp/127.0.0.1/6099) 2>/dev/null && break; sleep 0.2; done',
@@ -124,7 +124,7 @@ async function writeSessionScript() {
   const inner = [
     'set -e',
     'export XDG_DATA_HOME=/mnt/datahome',
-    'export XDG_CONFIG_HOME=/home/qms/.config',
+    'export XDG_CONFIG_HOME=/home/qms/.config QMS_FILES_ROOT=/mnt/datahome/files',
     'export DISPLAY=127.0.0.1:99',
     'export ELECTRON_DISABLE_SECURITY_WARNINGS=1 QMS_ISOLATED_TEST=1',
     'Xvfb :99 -screen 0 1366x900x24 -nolisten unix -nolisten local -listen tcp -ac >/tmp/xvfb.log 2>&1 &',

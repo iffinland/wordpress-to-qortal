@@ -11,6 +11,7 @@ import { runHost } from '../lib/engine/host/server.js';
 
 const engine = createEngine({
   dataRoot: process.env.QMS_DATA_ROOT ? process.env.QMS_DATA_ROOT : undefined,
+  filesRoot: process.env.QMS_FILES_ROOT ? process.env.QMS_FILES_ROOT : undefined,
   repoRoot: process.env.QMS_REPO_ROOT ? process.env.QMS_REPO_ROOT : undefined
 });
 
