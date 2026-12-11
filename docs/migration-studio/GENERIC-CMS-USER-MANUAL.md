@@ -137,9 +137,25 @@ Engagement belongs to the hosted deployment, site id and stable post id. Editing
 
 ### Install the independent CMS update
 
-[Download CMS 0.9.0-beta.5](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-generic-cms-v0.9.0-beta.5.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.6 embeds the same CMS 0.9.0-beta.5 for new sites. No QDN registry transaction is included in this GitHub delivery.
+[Download CMS 0.9.0-beta.6](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/qortal-migration-generic-cms-v0.9.0-beta.6.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.6 still embeds CMS 0.9.0-beta.5 for new sites. No QDN registry transaction is included in this GitHub delivery.
 
 CMS 0.9.0-beta.5 is a security update with no visible change: PDF text previews use pdfjs-dist 6 and HTML sanitizing uses DOMPurify 3.5.
+
+## Administration — 0.9.0-beta.6
+
+Admin opens as its own full-screen workspace, laid out like the WordPress admin. Use the side menu:
+
+- **Dashboard**: counts, recent posts, catalog status and your account. Content connection is shown here.
+- **Posts** and **Pages**: list tables. Hover a row for **Edit**, **Delete** and **View**. **Add New** opens the edit screen; the **Publish** box on the right publishes through Qortal Hub.
+- **Posts → Categories** and **Posts → Tags**: add a term on the left. In the table, **Edit** changes the name and slug and **Delete** removes the term. Imported terms are changed in your site's CMS index; the imported QDN data stays as it was. A deleted imported term appears under **Hidden**, where **Restore** brings it back.
+- **Media → Library**: upload files, then click a file to edit its title and alternative text, copy its URL, or **Delete from library**. Choose **Deleted** in the filter to restore a file. QDN files themselves cannot be erased; posts that already use a file keep working.
+- **Media → Galleries**: **Add New Gallery**, or **Edit** and **Delete** a gallery. Deleting a gallery keeps its images in the media library.
+- **Appearance → Menus**: the site navigation.
+- **Users → Coauthors** (owner): enter a registered Qortal name, choose **Add coauthor**, then **Review coauthor changes** and approve in Hub. Coauthors open Admin with their own account and publish under their own name. Remove a name the same way.
+- **Users → Publisher imports** (coauthor): choose which of your Migration Publisher catalogs this site shows.
+- **Settings → General**: site identity, template and colors.
+
+Every change that publishes asks for approval in Qortal Hub and may cost a small QDN fee.
 
 
 ## Independent installation — 0.9.0-beta.3

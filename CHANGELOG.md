@@ -1,5 +1,13 @@
 # Changelog
 
+## Generic CMS 0.9.0-beta.6 — 2026-12-11
+
+- WordPress-style administration as its own full-screen workspace: toolbar, collapsible side menu, Dashboard, Posts and Pages list tables, the classic edit screen, Categories, Tags, Media Library, Galleries, Appearance → Menus, Users and Settings.
+- Edit and delete for every term, media file and gallery. Imported terms and media change through owner overrides in the CMS index and can be restored; imported QDN resources are never rewritten.
+- Coauthor system: the owner approves coauthors, who publish with their own Qortal names and connect their own Publisher catalogs.
+- Staged catalog loading with shared, parallel reads.
+- Owner runtime test passed for RC.1. The byte-identical accepted ZIP is published as CMS 0.9.0-beta.6. Desktop DEB and Publisher are unchanged.
+
 ## 0.8.0-beta.5 — 2026-12-10
 
 Bundle release `v0.8.0-beta.5` with all three current downloads: Desktop

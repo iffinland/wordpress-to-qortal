@@ -4,7 +4,9 @@
 
 
 
-**Bundle v0.8.0-beta.5:** Desktop 0.8.0-beta.6, Generic CMS 0.9.0-beta.5 and the unchanged Migration Publisher 0.8.0-beta.2 in one release. See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
+**Generic CMS 0.9.0-beta.6:** WordPress-style administration with edit and delete for every post, page, term, media file and gallery, and coauthors who publish with their own Qortal names. See the [CMS release notes](docs/migration-studio/RELEASE-CMS-0.9.0-BETA.6.md).
+
+**Bundle v0.8.0-beta.5:** Desktop 0.8.0-beta.6 and the unchanged Migration Publisher 0.8.0-beta.2. See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
 
 
 Qortal Migration Studio (QMS) is a Linux desktop application for moving a
@@ -15,19 +17,20 @@ and verifies the resulting QDN resources byte-for-byte.
 
 ## Download Qortal Migration Studio 0.8.0 beta.5
 
-Bundle **v0.8.0-beta.5** lists all three current downloads. Desktop **0.8.0-beta.6** adds listing dates, excerpt and category/tag ids to post/page index entries, WordPress item exclusion by ID, guided content-only, package-size and file-limit options, and hardened project backup restore. Generic CMS **0.9.0-beta.5** is a security update (PDF previews and HTML sanitizing). Migration Publisher **0.8.0-beta.2** is unchanged: this release reuses its published bytes.
+Bundle **v0.8.0-beta.5** lists all three current downloads. Desktop **0.8.0-beta.6** adds listing dates, excerpt and category/tag ids to post/page index entries, WordPress item exclusion by ID, guided content-only, package-size and file-limit options, and hardened project backup restore. Migration Publisher **0.8.0-beta.2** is unchanged: this release reuses its published bytes. Generic CMS **0.9.0-beta.6** is a separate [CMS-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.6) with WordPress-style administration and coauthors; the Desktop DEB and Publisher are unchanged.
 
 | What you need | Download | What it does |
 | --- | --- | --- |
 | **Qortal Migration Studio (Linux .deb)** | [qortal-migration-studio_0.8.0-beta.6_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-studio_0.8.0-beta.6_amd64.deb) | The desktop application that reads WordPress, prepares media and handoffs, and verifies published QDN resources. |
 | **Migration Publisher (Q-App ZIP)** | [qortal-migration-publisher-v0.8.0-beta.2.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-publisher-v0.8.0-beta.2.zip) | The Qortal Q-App that opens QMS handoff packages, reviews fees, publishes through Qortal Hub and returns a receipt. |
-| **Generic CMS (Q-App ZIP)** | [qortal-migration-generic-cms-v0.9.0-beta.5.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-generic-cms-v0.9.0-beta.5.zip) | The neutral website/APP Q-App that renders a published QDN catalog and supports owner editing of imported and CMS-authored content. |
+| **Generic CMS (Q-App ZIP)** | [qortal-migration-generic-cms-v0.9.0-beta.6.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/qortal-migration-generic-cms-v0.9.0-beta.6.zip) | The neutral website/APP Q-App that renders a published QDN catalog, with a WordPress-style admin for the owner and approved coauthors. |
 
-Verify all three files with the release's
+Verify Desktop and Publisher with the bundle's
 [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/SHA256SUMS)
 (`sha256sum -c SHA256SUMS --ignore-missing`). Read the
 [release notes](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/RELEASE-NOTES.md)
 or open the [v0.8.0-beta.5 prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.5).
+Verify the [CMS checksum](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/SHA256SUMS) and read the [CMS 0.9.0-beta.6 release notes](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.6).
 
 Read the field-by-field operational manuals: [Qortal Migration Studio](docs/migration-studio/QORTAL-MIGRATION-STUDIO-USER-MANUAL.md), [Migration Publisher](docs/migration-studio/MIGRATION-PUBLISHER-USER-MANUAL.md), and [Generic CMS](docs/migration-studio/GENERIC-CMS-USER-MANUAL.md).
 
@@ -64,7 +67,7 @@ migrate, or by the Qortal project.
 
 ## Beta status
 
-Desktop **0.8.0-beta.6** is the current desktop beta in bundle **v0.8.0-beta.5**, with Generic CMS **0.9.0-beta.5** and Migration Publisher **0.8.0-beta.2**. Components keep independent versions: an unchanged component keeps its version and its exact published bytes. See the [project guide](docs/migration-studio/DESKTOP-PROJECTS-TESTING.md) and [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
+Desktop **0.8.0-beta.6** is the current desktop beta in bundle **v0.8.0-beta.5**, with Migration Publisher **0.8.0-beta.2**. Generic CMS **0.9.0-beta.6** is the current CMS, released separately; Desktop 0.8.0-beta.6 still embeds CMS 0.9.0-beta.5 for new sites. Components keep independent versions: an unchanged component keeps its version and its exact published bytes. See the [project guide](docs/migration-studio/DESKTOP-PROJECTS-TESTING.md) and [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
 
 The earlier rc.2 added bounded source
 discovery for very large WordPress sites: the wizard defaults to a Quick scan
