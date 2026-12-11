@@ -16,10 +16,35 @@ function response(body: unknown): Response {
 }
 
 describe('desktop update service', () => {
+  it('on Windows asks for the win-x64 artifact and reports unverified without one', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'qms-desktop-updates-'));
+    try {
+      const doc = registry() as unknown as { components: { desktop: { artifacts: Record<string, unknown>[]; supportedPlatforms: string[] } } };
+      const withoutWindows = new DesktopUpdates({ platform: 'win-x64', appVersion: '0.8.0-alpha.1', userDataDir: dir, nodeUrl: 'http://localhost:12391', now: () => NOW,
+        fetchImpl: vi.fn(async () => response(doc)) as unknown as typeof fetch });
+      expect((await withoutWindows.start()).status).toBe('unverified');
+      doc.components.desktop.artifacts.push({ platform: 'win-x64', format: 'zip', name: 'qortal-migration-studio-0.9.0-alpha.1-win-x64.zip', bytes: 1000, sha256: 'b'.repeat(64),
+        url: 'https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.9.0-alpha.1/qortal-migration-studio-0.9.0-alpha.1-win-x64.zip' });
+      doc.components.desktop.supportedPlatforms.push('win-x64');
+      const dir2 = await mkdtemp(path.join(os.tmpdir(), 'qms-desktop-updates-'));
+      try {
+        const withWindows = new DesktopUpdates({ platform: 'win-x64', appVersion: '0.8.0-alpha.1', userDataDir: dir2, nodeUrl: 'http://localhost:12391', now: () => NOW,
+          fetchImpl: vi.fn(async () => response(doc)) as unknown as typeof fetch });
+        const state = await withWindows.start();
+        expect(state.status).toBe('update_available');
+        expect(state.artifact?.format).toBe('zip');
+      } finally {
+        await rm(dir2, { recursive: true, force: true });
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('reports a newer verified desktop release and records it in the cache', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'qms-desktop-updates-'));
     try {
-      const service = new DesktopUpdates({
+      const service = new DesktopUpdates({ platform: 'linux-x64',
         appVersion: '0.8.0-alpha.1',
         userDataDir: dir,
         nodeUrl: 'http://localhost:12391',
@@ -42,7 +67,7 @@ describe('desktop update service', () => {
   it('does not block startup when the node is offline and no cache exists', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'qms-desktop-updates-'));
     try {
-      const service = new DesktopUpdates({
+      const service = new DesktopUpdates({ platform: 'linux-x64',
         appVersion: '0.8.0-alpha.1',
         userDataDir: dir,
         nodeUrl: 'http://localhost:12391',
@@ -61,10 +86,10 @@ describe('desktop update service', () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'qms-desktop-updates-'));
     try {
       const fetchImpl = vi.fn(async () => response(registry())) as unknown as typeof fetch;
-      const first = new DesktopUpdates({ appVersion: '0.8.0-alpha.1', userDataDir: dir, nodeUrl: 'http://localhost:12391', now: () => NOW, fetchImpl });
+      const first = new DesktopUpdates({ platform: 'linux-x64', appVersion: '0.8.0-alpha.1', userDataDir: dir, nodeUrl: 'http://localhost:12391', now: () => NOW, fetchImpl });
       await first.start();
       const offline = vi.fn(async () => { throw new Error('offline'); }) as unknown as typeof fetch;
-      const second = new DesktopUpdates({ appVersion: '0.8.0-alpha.1', userDataDir: dir, nodeUrl: 'http://localhost:12391', now: () => NOW + 60_000, fetchImpl: offline });
+      const second = new DesktopUpdates({ platform: 'linux-x64', appVersion: '0.8.0-alpha.1', userDataDir: dir, nodeUrl: 'http://localhost:12391', now: () => NOW + 60_000, fetchImpl: offline });
       const state = await second.start();
       expect(state.status).toBe('update_available');
       expect(state.stale).toBe(false);
@@ -77,9 +102,9 @@ describe('desktop update service', () => {
   it('falls back to a stale cache without a badge after a failed refresh', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'qms-desktop-updates-'));
     try {
-      const first = new DesktopUpdates({ appVersion: '0.8.0-alpha.1', userDataDir: dir, nodeUrl: 'http://localhost:12391', now: () => NOW, fetchImpl: vi.fn(async () => response(registry())) as unknown as typeof fetch });
+      const first = new DesktopUpdates({ platform: 'linux-x64', appVersion: '0.8.0-alpha.1', userDataDir: dir, nodeUrl: 'http://localhost:12391', now: () => NOW, fetchImpl: vi.fn(async () => response(registry())) as unknown as typeof fetch });
       await first.start();
-      const second = new DesktopUpdates({
+      const second = new DesktopUpdates({ platform: 'linux-x64',
         appVersion: '0.8.0-alpha.1',
         userDataDir: dir,
         nodeUrl: 'http://localhost:12391',
