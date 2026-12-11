@@ -1157,6 +1157,7 @@ export function PublisherPage({
                   !bridgeReady ||
                   !matching ||
                   !selected.size ||
+                  !toPublish.length ||
                   pendingCount > 0
                 }
                 onClick={() => void run()}
@@ -1170,7 +1171,7 @@ export function PublisherPage({
                   ? "Working…"
                   : toPublish.length
                     ? "Publish " + toPublish.length + " items"
-                    : "Publish"}
+                    : "Everything is published"}
                 {!busy && <ArrowRight size={17} />}
               </button>
               <button

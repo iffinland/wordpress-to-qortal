@@ -317,6 +317,11 @@ test("one click publishes the whole package in one Hub request, confirms it and 
     h.d.querySelector(".mp-alert.info").textContent,
     /All 3 published items are confirmed/,
   );
+  assert.equal(h.publishButton().disabled, true);
+  assert.equal(
+    h.publishButton().textContent.trim(),
+    "Everything is published",
+  );
   assert.match(
     h.d.querySelector(".mp-result").textContent,
     /All selected items verified/,
