@@ -11,7 +11,7 @@ CMS **0.9.0-beta.6** is the owner runtime-accepted RC.1 ZIP renamed for public d
 - Coauthors: the owner adds or removes coauthors on the Users screen (`qms-cms-coauthors`). A coauthor signs in with their own Qortal name, edits the site's content, and publishes under that name. On their Publisher imports screen a coauthor connects their own Migration Publisher catalogs (`qms-cms-imports`). The site merges the content of every active coauthor.
 - Catalog loading: the catalog appears in stages, reads are shared and run in parallel, and a repeat visit shows the last catalog at once.
 
-Validation of the candidate: 559 CMS tests, TypeScript, the build with its bundle checks (including no site-specific names) and two identical builds of the ZIP. Publication verifies the accepted hash and the public download.
+Owner runtime test passed on 2026-12-11. Validation of the candidate: 559 CMS tests, TypeScript, the build with its bundle checks (including no site-specific names) and two identical builds of the ZIP. Publication verifies the accepted hash and the public download.
 
 Download `qortal-migration-generic-cms-v0.9.0-beta.6.zip` and verify `SHA256SUMS`.
 
