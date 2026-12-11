@@ -11,7 +11,7 @@ Publishing a site is now one click and one approval in Hub.
 - **Simple screen.** The publish card shows the site name, the items to publish, size, fee (network fee per item × items) and the number of Hub approvals. One **Publish N items** button; **Everything is published** when nothing is left. Changed items on QDN get a clear **Replace and publish** prompt. The item list and the options are optional sections.
 - Protection kept: the state is saved before every Hub call, unconfirmed items are never resent, a declined request uploads nothing, and every item is still verified against its package hash.
 
-The owner tested it in Qortal Hub on 2026-12-11: a 51-item, 1.3 MB package was published with one approval and confirmed in full. The release ZIP is built from commit `7823bc6`. The only change after the tested build: the Publish button is disabled when nothing is left to publish.
+The owner tested it in Qortal Hub on 2026-12-11: a 51-item, 1.3 MB package was published with one approval and confirmed in full. The release ZIP is built from the release commit: Publisher code as in commit `7823bc6`, with the version set to 0.8.0-beta.3. The only code change after the tested build: the Publish button is disabled when nothing is left to publish.
 
 Download `qortal-migration-publisher-v0.8.0-beta.3.zip` and verify its entry in `SHA256SUMS`.
 
