@@ -19,7 +19,14 @@ export interface DesktopConfig {
   updatedAt: string;
 }
 
-export function defaultDataRoot(): string {
+export function defaultDataRoot(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string {
+  if (platform === 'win32') {
+    // Internal project data (media, handoffs, history) is large and per
+    // machine: Local AppData, not the roaming profile.
+    const local = env.LOCALAPPDATA?.trim();
+    const base = local && path.win32.isAbsolute(local) ? local : path.win32.join(os.homedir(), 'AppData', 'Local');
+    return path.win32.join(base, 'qortal-migration-studio');
+  }
   const xdg = process.env.XDG_DATA_HOME?.trim();
   const base = xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), '.local', 'share');
   return path.join(base, 'qortal-migration-studio');
@@ -63,19 +70,48 @@ export function exportsDir(dataRoot: string): string {
   return path.join(dataRoot, 'exports');
 }
 
-const FORBIDDEN_ROOTS = ['/usr', '/etc', '/opt', '/var', '/boot', '/proc', '/sys', '/dev', '/bin', '/sbin', '/lib'];
+const LINUX_SYSTEM_ROOTS = ['/usr', '/etc', '/opt', '/var', '/boot', '/proc', '/sys', '/dev', '/bin', '/sbin', '/lib'];
+
+/** System folders a workspace or project files folder must never be in. */
+export function systemRoots(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
+  if (platform !== 'win32') return LINUX_SYSTEM_ROOTS;
+  const drive = (env.SystemDrive?.trim() || 'C:') + '\\';
+  const roots = [
+    env.SystemRoot || env.windir || path.win32.join(drive, 'Windows'),
+    env.ProgramFiles || path.win32.join(drive, 'Program Files'),
+    env['ProgramFiles(x86)'] || path.win32.join(drive, 'Program Files (x86)'),
+    env.ProgramData || path.win32.join(drive, 'ProgramData')
+  ];
+  return [...new Set(roots.filter(Boolean).map((root) => path.win32.resolve(root)))];
+}
+
+/** True when candidate is root or inside it; case-insensitive on Windows. */
+export function isInsideFolder(root: string, candidate: string, platform: NodeJS.Platform = process.platform): boolean {
+  const api = platform === 'win32' ? path.win32 : path.posix;
+  const fold = (value: string) => platform === 'win32' ? api.resolve(value).toLowerCase() : api.resolve(value);
+  const base = fold(root);
+  const target = fold(candidate);
+  return target === base || target.startsWith(base.endsWith(api.sep) ? base : base + api.sep);
+}
+
+/** A drive or filesystem root (/, C:\\) is never a valid folder choice. */
+export function isFilesystemRoot(candidate: string, platform: NodeJS.Platform = process.platform): boolean {
+  const api = platform === 'win32' ? path.win32 : path.posix;
+  const resolved = api.resolve(candidate);
+  return api.parse(resolved).root.toLowerCase() === resolved.toLowerCase();
+}
 
 async function validateUserFolder(candidate: string, label: string, code: string): Promise<string> {
   const invalid = (message: string) => Object.assign(new Error(label + ' ' + message), { code });
   if (typeof candidate !== 'string' || candidate.trim() === '') throw invalid('is required.');
   if (candidate.includes('\u0000')) throw invalid('contains invalid characters.');
   const resolved = path.resolve(candidate.trim());
-  if (!path.isAbsolute(resolved) || resolved === '/') throw invalid('must be an absolute directory.');
+  if (!path.isAbsolute(resolved) || isFilesystemRoot(resolved)) throw invalid('must be an absolute directory.');
   const installRoot = path.resolve(app.getAppPath());
-  if (resolved === installRoot || resolved.startsWith(installRoot + path.sep)) {
+  if (isInsideFolder(installRoot, resolved)) {
     throw invalid('cannot be inside the application installation.');
   }
-  const insideSystem = (candidatePath: string) => FORBIDDEN_ROOTS.some((forbidden) => candidatePath === forbidden || candidatePath.startsWith(forbidden + path.sep));
+  const insideSystem = (candidatePath: string) => systemRoots().some((forbidden) => isInsideFolder(forbidden, candidatePath));
   if (insideSystem(resolved)) throw invalid('cannot be a system directory.');
   try {
     await mkdir(resolved, { recursive: true, mode: 0o700 });
@@ -86,7 +122,7 @@ async function validateUserFolder(candidate: string, label: string, code: string
   // Resolve symlinks after creation so a link inside the home directory cannot
   // redirect project data into a system path or the application installation.
   const resolvedReal = await realpath(resolved);
-  if (resolvedReal === installRoot || resolvedReal.startsWith(installRoot + path.sep)) {
+  if (isInsideFolder(installRoot, resolvedReal)) {
     throw invalid('resolves inside the application installation.');
   }
   if (insideSystem(resolvedReal)) throw invalid('resolves to a system directory.');

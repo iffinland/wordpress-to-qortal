@@ -1,4 +1,4 @@
-import { BrowserWindow, app, dialog } from 'electron';
+import { BrowserWindow, app, dialog, safeStorage } from 'electron';
 import path from 'node:path';
 import { isSourceLoginNavigation } from './source-login.js';
 import { EngineHost, resolveHostPaths } from './host.js';
@@ -19,7 +19,10 @@ let host: EngineHost | null = null;
 let updates: DesktopUpdates | null = null;
 let currentConfig: DesktopConfig = { schema: 'qms-desktop-config@1', dataRoot: defaultDataRoot(), updatedAt: '' };
 let keyringStatus = { available: false, backend: 'session-memory' };
-const credentials = new CredentialStore();
+const credentials = new CredentialStore({
+  safeStorage,
+  directory: path.join(app.getPath('userData'), 'credentials')
+});
 let quitting = false;
 
 function settingsPayload(): Record<string, unknown> {
@@ -149,7 +152,7 @@ if (!gotLock) {
     try {
       currentConfig.dataRoot = await validateDataRoot(currentConfig.dataRoot);
     } catch {
-      currentConfig.dataRoot = await validateDataRoot(process.env.HOME + '/.local/share/qortal-migration-studio');
+      currentConfig.dataRoot = await validateDataRoot(defaultDataRoot());
     }
     await saveConfig(currentConfig);
     host = await startHost(currentConfig.dataRoot);

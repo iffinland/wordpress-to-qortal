@@ -72,8 +72,13 @@ describe('desktop security posture', () => {
     const credentials = await readFile(path.join(root, 'src/main/credentials.ts'), 'utf8');
     expect(credentials).toContain('secret-tool');
     expect(credentials).toContain('session-memory');
-    expect(credentials).not.toContain('writeFile');
     expect(credentials).not.toContain('localStorage');
+    // The only file write is the Windows DPAPI backend, and it writes only
+    // safeStorage ciphertext (behaviour covered in windows.spec.ts).
+    const writes = credentials.match(/writeFile\([^;]*;/g) ?? [];
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('this.safeStorage!.encryptString(plainText)');
+    expect(credentials).toContain("this.backend === 'windows-dpapi'");
   });
 });
 
