@@ -137,7 +137,9 @@ Engagement belongs to the hosted deployment, site id and stable post id. Editing
 
 ### Install the independent CMS update
 
-[Download CMS 0.9.0-beta.6](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/qortal-migration-generic-cms-v0.9.0-beta.6.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.7 embeds CMS 0.9.0-beta.6 for new sites; the same ZIP is also in bundle v0.8.0-beta.6. No QDN registry transaction is included in this GitHub delivery.
+[Download CMS 0.9.0-beta.7](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.7/qortal-migration-generic-cms-v0.9.0-beta.7.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.7/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.7 embeds CMS 0.9.0-beta.6 for new sites; the same ZIP is also in bundle v0.8.0-beta.6. No QDN registry transaction is included in this GitHub delivery.
+
+CMS 0.9.0-beta.7: when a Qortal name has several imported catalogs (for example after a second import), the site shows the newest readable one instead of an error. The owner sees a notice naming the catalog date; to show another catalog, choose it in Admin → Content connection. A name with no connected catalog now says so plainly.
 
 CMS 0.9.0-beta.5 is a security update with no visible change: PDF text previews use pdfjs-dist 6 and HTML sanitizing uses DOMPurify 3.5.
 
