@@ -107,7 +107,7 @@ describe('public navigation through the rendered application', () => {
 
     navigate('#/admin');
     await screen.findByText('Access denied');
-    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Go to the site/ })).toBeTruthy();
   }, 20000);
 
   it('hides the global catalog and config warnings on working public pages', async () => {

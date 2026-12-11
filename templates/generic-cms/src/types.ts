@@ -223,7 +223,7 @@ export type ArchiveRoute = {
   page: number;
 };
 
-export type AdminSection = 'overview' | 'settings' | 'editor' | 'pages' | 'galleries' | 'taxonomy';
+export type AdminSection = 'overview' | 'settings' | 'editor' | 'post-new' | 'pages' | 'page-new' | 'galleries' | 'taxonomy' | 'categories' | 'tags' | 'media' | 'menus';
 
 export type AppRoute =
   | { kind: 'home' }

@@ -46,11 +46,14 @@ export function parseHashRoute(hash = '') {
   if (parts[0] === 'gallery') return parts[1] ? { kind: 'gallery', slug: parts[1] } : { kind: 'gallery' };
   if (parts[0] === 'admin') {
     if (!parts[1]) return { kind: 'admin' };
-    const section = parts[1] === 'settings' || parts[1] === 'editor' || parts[1] === 'pages' || parts[1] === 'galleries' || parts[1] === 'taxonomy' ? parts[1] : 'overview';
+    const section = ADMIN_SECTIONS.includes(parts[1]) ? parts[1] : 'overview';
     return { kind: 'admin', section, id: parts[2] ? parts[2] : undefined };
   }
   return { kind: 'not-found' };
 }
+
+/** Every administration screen; `taxonomy` is the former combined terms screen. */
+export const ADMIN_SECTIONS = ['settings', 'editor', 'post-new', 'pages', 'page-new', 'galleries', 'taxonomy', 'categories', 'tags', 'media', 'menus'];
 
 function encode(value) {
   return encodeURIComponent(String(value));

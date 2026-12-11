@@ -152,7 +152,7 @@ describe('post editor publish lifecycle inside the dialog', () => {
         onRefresh={() => undefined}
       />
     );
-    await screen.findByRole('button', { name: 'New post' });
+    await screen.findByRole('button', { name: 'Add New Post' });
     fireEvent.click(screen.getByRole('button', { name: 'Edit CMS existing' }));
     await screen.findByLabelText('Title');
     const publishButton = screen.getByRole('button', { name: 'Publish post…' });

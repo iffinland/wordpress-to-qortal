@@ -80,6 +80,33 @@ describe('owner-side taxonomy management', () => {
     expect(decode(published.data64).categories[0].name).toBe('Announcements');
   });
 
+  it('adds a new term with the editor id scheme and rejects a duplicate name or slug', async () => {
+    const calls = install();
+    const result: any = await publishTaxonomyChange({
+      identity: ownerIdentity, name: 'QortalDemo', siteId: 'site-fixture', kind: 'categories', action: 'create',
+      newName: 'Õpetus ja nõu', baseRevision: 4, storage: localStorage
+    });
+    expect(result.ok).toBe(true);
+    expect(result.term).toEqual({ id: 'cms-category-opetus-ja-nou', name: 'Õpetus ja nõu', slug: 'opetus-ja-nou' });
+    expect(result.index.revision).toBe(5);
+    expect(result.index.categories.map((term: any) => term.id)).toEqual(['cms-category-news', 'cms-category-opetus-ja-nou']);
+    expect(result.index.entries).toEqual(indexDoc().entries);
+    const published = calls.find((call) => call.action === 'PUBLISH_QDN_RESOURCE');
+    expect(decode(published.data64).categories).toHaveLength(2);
+
+    install();
+    const duplicate: any = await publishTaxonomyChange({
+      identity: ownerIdentity, name: 'QortalDemo', siteId: 'site-fixture', kind: 'categories', action: 'create',
+      newName: 'news', baseRevision: 4, storage: localStorage
+    });
+    expect(duplicate.ok).toBe(false);
+    const imported: any = await publishTaxonomyChange({
+      identity: ownerIdentity, name: 'QortalDemo', siteId: 'site-fixture', kind: 'tags', action: 'create',
+      newName: 'Videos', catalogTerms: [{ id: '7', name: 'Videos', slug: 'videos' }], baseRevision: 4, storage: localStorage
+    });
+    expect(imported.ok).toBe(false);
+  });
+
   it('deletes a term and strips it from every CMS-authored entry', async () => {
     const calls = install();
     const result: any = await publishTaxonomyChange({

@@ -93,7 +93,7 @@ it.each(["APP", "WEBSITE"])(
     expect(screen.queryByText("The catalog could not be loaded")).toBeNull();
     window.history.replaceState(null, "", "/#/admin");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
-    await screen.findByRole("heading", { name: /^Admin$/ });
+    await screen.findByRole("heading", { name: /^Dashboard$/ });
     expect(
       screen.getByRole("heading", { name: "Content connection" }),
     ).toBeTruthy();

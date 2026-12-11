@@ -277,6 +277,56 @@ export function App() {
     && publicCatalogNotices.length > 0);
   const resolvedTheme = resolveThemeMode(themeMode, prefersDark);
 
+  const updateDialog = (
+    <UpdateDialog
+      state={updates.state}
+      open={updates.open}
+      onClose={updates.closePanel}
+      onCheck={() => updates.check(true)}
+      customized={configSource === 'runtime'}
+      hasPublishedSettings={Boolean(publishedSettings)}
+    />
+  );
+
+  if (adminRequested) {
+    // Administration is a full-screen workspace without the public header and footer.
+    return (
+      <>
+      <Suspense fallback={<div className="page" aria-busy="true"><StateNotice state="loading" title="Loading administration..." /></div>}>
+        <AdminPage
+          dataset={dataset}
+          loading={loading}
+          identity={identity}
+          identityLoading={identityLoading}
+          identityNotice={identityNotice}
+          section={route.section}
+          initialEditorId={route.id}
+          onRefresh={refresh}
+          settingsConfig={effectiveConfig}
+          qdnName={hostedName}
+          siteId={dataset ? dataset.site.id : effectiveConfig.site.id}
+          remoteSettings={publishedSettings}
+          onSettingsPreview={(draft) => setPreviewSettings(draft)}
+          onSettingsPublished={(settings) => setPublishedSettings(settings)}
+          sections={sections}
+          galleries={galleries}
+          galleriesLoading={galleriesLoading}
+          loadContent={loadContent}
+          onConnectOwner={connectOwner}
+          onRetryIdentity={retryIdentity}
+          toolbarExtra={<button type="button" className="wpa-bar__item" onClick={updates.openPanel}>{updates.state.showBadge ? 'Update available' : 'Check for updates'}</button>}
+          notices={<>
+            {showGlobalNotice ? <StateNotice state={dataset.state === 'partial' ? 'partial' : 'stale'} notices={dataset.notices} compact /> : null}
+            {configNotice ? <StateNotice state="partial" compact message={configNotice} /> : null}
+            <ContentConnectionPanel config={effectiveConfig} discovery={contentDiscovery} identity={identity} onRefresh={refresh} />
+          </>}
+        />
+      </Suspense>
+      {updateDialog}
+      </>
+    );
+  }
+
   return (
     <>
     <Layout
@@ -299,37 +349,7 @@ export function App() {
       ) : null}
       onCheckUpdates={updates.openPanel}
     >
-      {adminRequested ? (
-        <>
-          {showGlobalNotice ? <StateNotice state={dataset.state === 'partial' ? 'partial' : 'stale'} notices={dataset.notices} compact /> : null}
-          {configNotice ? <StateNotice state="partial" compact message={configNotice} /> : null}
-          <Suspense fallback={<div className="page" aria-busy="true"><StateNotice state="loading" title="Loading administration..." /></div>}>
-          <ContentConnectionPanel config={effectiveConfig} discovery={contentDiscovery} identity={identity} onRefresh={refresh} />
-          <AdminPage
-          dataset={dataset}
-          loading={loading}
-          identity={identity}
-          identityLoading={identityLoading}
-          identityNotice={identityNotice}
-          section={route.section}
-          initialEditorId={route.id}
-          onRefresh={refresh}
-          settingsConfig={effectiveConfig}
-          qdnName={hostedName}
-          siteId={dataset ? dataset.site.id : effectiveConfig.site.id}
-          remoteSettings={publishedSettings}
-          onSettingsPreview={(draft) => setPreviewSettings(draft)}
-          onSettingsPublished={(settings) => setPublishedSettings(settings)}
-          sections={sections}
-          galleries={galleries}
-          galleriesLoading={galleriesLoading}
-          loadContent={loadContent}
-          onConnectOwner={connectOwner}
-          onRetryIdentity={retryIdentity}
-          />
-          </Suspense>
-        </>
-      ) : loading && !dataset ? (
+      {loading && !dataset ? (
         <div className="page" aria-busy="true"><StateNotice state="loading" title="Loading the QDN catalog..." message="Reading the manifest and indexes from QDN." /></div>
       ) : (
         <>
@@ -346,14 +366,7 @@ export function App() {
         </>
       )}
     </Layout>
-    <UpdateDialog
-      state={updates.state}
-      open={updates.open}
-      onClose={updates.closePanel}
-      onCheck={() => updates.check(true)}
-      customized={configSource === 'runtime'}
-      hasPublishedSettings={Boolean(publishedSettings)}
-    />
+    {updateDialog}
     </>
   );
 }

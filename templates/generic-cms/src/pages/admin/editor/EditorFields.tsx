@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { finalizeSlug } from '../../../lib/slug.js';
 import type { CmsTerm } from '../../../types';
 
@@ -141,6 +142,81 @@ function SlugField(props: {
   );
 }
 
+const splitNames = (value: string) => String(value || '').split(',').map((entry) => entry.trim()).filter(Boolean);
+
+/** Categories box: a checklist of existing categories plus "Add New Category". */
+function CategoryChecklist(props: { value: string; terms: CmsTerm[]; onChange: (value: string) => void }) {
+  const chosen = splitNames(props.value);
+  const lower = chosen.map((name) => name.toLowerCase());
+  const known = props.terms.filter((term) => term && term.name);
+  const extra = chosen.filter((name) => !known.some((term) => term.name.toLowerCase() === name.toLowerCase()));
+  const toggle = (name: string, on: boolean) => {
+    const next = on ? [...chosen, name] : chosen.filter((entry) => entry.toLowerCase() !== name.toLowerCase());
+    props.onChange(next.join(', '));
+  };
+  const [adding, setAdding] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  return (
+    <div className="wpa-categorydiv">
+      <ul className="wpa-categorychecklist" aria-label="Categories">
+        {[...known.map((term) => term.name), ...extra].map((name) => (
+          <li key={name}>
+            <label className="check-row"><input type="checkbox" checked={lower.includes(name.toLowerCase())} onChange={(event) => toggle(name, event.target.checked)} /> {name}</label>
+          </li>
+        ))}
+        {known.length + extra.length === 0 ? <li className="wpa-muted">No categories yet.</li> : null}
+      </ul>
+      {adding ? (
+        <div className="wpa-add-term">
+          <label className="visually-hidden" htmlFor="wpa-new-category">New category name</label>
+          <input id="wpa-new-category" value={draftName} onChange={(event) => setDraftName(event.target.value)} />
+          <button type="button" className="wpa-button-secondary" disabled={!draftName.trim()} onClick={() => { toggle(draftName.trim(), true); setDraftName(''); }}>Add New Category</button>
+        </div>
+      ) : (
+        <button type="button" className="wpa-button-link" onClick={() => setAdding(true)}>+ Add New Category</button>
+      )}
+    </div>
+  );
+}
+
+/** Tags box: type and Add, remove with ×, or choose from the most used tags. */
+function TagBox(props: { value: string; terms: CmsTerm[]; onChange: (value: string) => void }) {
+  const chosen = splitNames(props.value);
+  const [input, setInput] = useState('');
+  const [showUsed, setShowUsed] = useState(false);
+  const add = (raw: string) => {
+    const names = splitNames(raw).filter((name) => !chosen.some((entry) => entry.toLowerCase() === name.toLowerCase()));
+    if (names.length) props.onChange([...chosen, ...names].join(', '));
+    setInput('');
+  };
+  const remove = (name: string) => props.onChange(chosen.filter((entry) => entry !== name).join(', '));
+  return (
+    <div className="wpa-tagsdiv">
+      <div className="wpa-add-term">
+        <label className="visually-hidden" htmlFor="wpa-new-tag">Add New Tag</label>
+        <input id="wpa-new-tag" list="wpa-tag-options" value={input} onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); add(input); } }} />
+        <datalist id="wpa-tag-options">{props.terms.map((term) => <option key={term.id} value={term.name} />)}</datalist>
+        <button type="button" className="wpa-button-secondary" onClick={() => add(input)} disabled={!input.trim()}>Add</button>
+      </div>
+      <p className="wpa-muted">Separate tags with commas</p>
+      <ul className="wpa-tagchecklist" aria-label="Tags">
+        {chosen.map((name) => (
+          <li key={name}><button type="button" className="wpa-tag-remove" aria-label={'Remove term: ' + name} onClick={() => remove(name)}>×</button> {name}</li>
+        ))}
+      </ul>
+      <button type="button" className="wpa-button-link" aria-expanded={showUsed} onClick={() => setShowUsed(!showUsed)}>Choose from the most used tags</button>
+      {showUsed ? (
+        <p className="wpa-tagcloud">
+          {props.terms.slice(0, 45).map((term) => (
+            <button key={term.id} type="button" className="wpa-button-link" onClick={() => add(term.name)}>{term.name}</button>
+          ))}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function EditorFields(props: {
   draft: any;
   autoSlugWarning: string;
@@ -160,8 +236,56 @@ export function EditorFields(props: {
   onUpdate: (key: string, value: unknown) => void;
   categories: CmsTerm[];
   tags: CmsTerm[];
+  /** One area of the edit screen; every field when omitted. */
+  part?: 'main' | 'excerpt' | 'categories' | 'tags' | 'attributes';
 }) {
   const { draft } = props;
+  if (props.part === 'main') return (
+    <div className="wpa-titlediv">
+      <label className="visually-hidden" htmlFor="wpa-title">Title</label>
+      <input id="wpa-title" className="wpa-title" value={draft.title} maxLength={200} placeholder="Add title" onChange={(event) => props.onTitle(event.target.value)} />
+      <div className="wpa-permalink">
+        <SlugField
+          draft={draft}
+          autoSlugWarning={props.autoSlugWarning}
+          slugChanged={props.slugChanged}
+          publishedSlug={props.publishedSlug}
+          advancedSlug={props.advancedSlug}
+          slugConfirmChecked={props.slugConfirmChecked}
+          onSlug={props.onSlug}
+          onRegenerate={props.onRegenerate}
+          onCheckAvailability={props.onCheckAvailability}
+          onOpenAdvanced={props.onOpenAdvanced}
+          onCancelAdvanced={props.onCancelAdvanced}
+          onConfirmChecked={props.onConfirmChecked}
+          onUnlock={props.onUnlock}
+          onCancelSlugChange={props.onCancelSlugChange}
+        />
+      </div>
+    </div>
+  );
+  if (props.part === 'excerpt') return (
+    <div>
+      <label className="visually-hidden" htmlFor="wpa-excerpt">Excerpt</label>
+      <textarea id="wpa-excerpt" className="wpa-excerpt" rows={3} value={draft.excerpt} onChange={(event) => props.onUpdate('excerpt', event.target.value)} />
+      <p className="wpa-muted">Excerpts are optional hand-crafted summaries of your content shown in lists.</p>
+    </div>
+  );
+  if (props.part === 'categories') return <CategoryChecklist value={draft.categoriesText} terms={props.categories} onChange={(value) => props.onUpdate('categoriesText', value)} />;
+  if (props.part === 'tags') return <TagBox value={draft.tagsText} terms={props.tags} onChange={(value) => props.onUpdate('tagsText', value)} />;
+  if (props.part === 'attributes') return (
+    <div className="wpa-attributes">
+      <label className="wpa-field">Author<input value={draft.author} onChange={(event) => props.onUpdate('author', event.target.value)} /></label>
+      {!draft.remoteId && !draft.sourceItemId ? (
+        <label className="wpa-field">Content type
+          <select value={draft.type} onChange={(event) => props.onUpdate('type', event.target.value)}>
+            <option value="post">Post</option>
+            <option value="page">Page</option>
+          </select>
+        </label>
+      ) : null}
+    </div>
+  );
   return (
     <div className="editor-fields">
       <label>Title<input value={draft.title} maxLength={200} onChange={(event) => props.onTitle(event.target.value)} /></label>
@@ -209,3 +333,4 @@ export function EditorFields(props: {
     </div>
   );
 }
+

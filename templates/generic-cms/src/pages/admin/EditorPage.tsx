@@ -1,3 +1,4 @@
+import type React from 'react';
 import { createAttachmentStore } from '../../lib/attachmentStore.js';
 import { preparePostAttachments } from '../../lib/attachmentPublication.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -5,8 +6,9 @@ import type { CmsContentItem, CmsDataset, Gallery, LoadedContent, SectionsDocume
 import { RichTextEditor } from './RichTextEditor';
 import { MediaPicker, type InsertedMedia } from './MediaPicker';
 import { FeaturedImagePicker, type FeaturedImageChoice } from './FeaturedImagePicker';
-import { DraftLists } from './editor/DraftLists';
-import { PublishBar } from './editor/PublishBar';
+import { PostsListTable } from './editor/PostsListTable';
+import { PublishBox, PublishNotices } from './editor/PublishBar';
+import { ScreenTitle } from './AdminShell';
 import { ConflictPanel } from './editor/ConflictPanel';
 import { EditorFields } from './editor/EditorFields';
 import { FeaturedImagePanel } from './editor/FeaturedImagePanel';
@@ -81,6 +83,8 @@ export function EditorPage(props: {
   loadContent: (item: CmsContentItem) => Promise<LoadedContent>;
   onRefresh: () => void;
   initialId?: string;
+  /** Open a new draft of this type at once (Add New screens). */
+  startNew?: 'post' | 'page';
   /** Admin section focus: only list and create this content type. */
   contentType?: 'post' | 'page';
 }) {
@@ -345,6 +349,16 @@ export function EditorPage(props: {
       setState('failed');
     }
   };
+
+  // Add New screens open an empty draft once the CMS index is known.
+  const startedNewRef = useRef(false);
+  useEffect(() => {
+    if (startedNewRef.current || loading || !props.startNew) return;
+    startedNewRef.current = true;
+    startNew(props.startNew);
+    // startNew is a stable operation for this render; the ref prevents loops.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, props.startNew]);
 
   // Deep link support: #/admin/editor/<id> opens a published CMS item once.
   useEffect(() => {
@@ -1097,23 +1111,46 @@ export function EditorPage(props: {
         : 'CMS-authored post · new'
     : '';
 
+  const isPage = props.contentType === 'page' || (draft && draft.type === 'page');
+  const plural = props.contentType === 'page' ? 'Pages' : 'Posts';
+  const screenTitle = !draft ? plural : (draft.remoteId || draft.sourceItemId ? (isPage ? 'Edit Page' : 'Edit Post') : (isPage ? 'Add New Page' : 'Add New Post'));
+  const box = (id: string, title: string, children: React.ReactNode) => (
+    <section className="wpa-postbox" aria-labelledby={'wpa-box-' + id}>
+      <h2 id={'wpa-box-' + id} className="wpa-postbox__title">{title}</h2>
+      <div className="wpa-postbox__inside">{children}</div>
+    </section>
+  );
+  const fieldProps = draft ? {
+    draft,
+    autoSlugWarning,
+    slugChanged,
+    publishedSlug,
+    advancedSlug,
+    slugConfirmChecked,
+    onTitle: updateTitle,
+    onSlug: updateSlug,
+    onRegenerate: regenerateSlug,
+    onCheckAvailability: () => {
+      const suggestion = slugAvailable(props.dataset, draft.slug, { exceptIds: [draft.remoteId, draft.sourceItemId].filter(Boolean) });
+      setMessage(suggestion.ok ? 'This slug is available.' : suggestion.message);
+    },
+    onOpenAdvanced: () => setAdvancedSlug(true),
+    onCancelAdvanced: () => { setAdvancedSlug(false); setSlugConfirmChecked(false); },
+    onConfirmChecked: setSlugConfirmChecked,
+    onUnlock: unlockSlug,
+    onCancelSlugChange: cancelSlugChange,
+    onUpdate: update,
+    categories: props.dataset ? props.dataset.categories : [],
+    tags: props.dataset ? props.dataset.tags : []
+  } : null;
+
   return (
-    <section className="admin-section" aria-labelledby="editor-title">
-      <h2 id="editor-title">{props.contentType === 'page' ? 'Pages' : props.contentType === 'post' ? 'Posts' : 'Posts and pages'}</h2>
-      <p className="muted">
-        CMS-authored content lives in a versioned supplement (<code>qms-cms-native-index</code>). WordPress-imported
-        posts are edited through a separate versioned overlay (<code>qms-cms-edit-overlay</code>); imported resources
-        are never overwritten or deleted. Both use <code>qms-qdn-content@1</code>.
-      </p>
-      <div className="admin-toolbar">
-        {props.contentType !== 'page' ? <button type="button" className="button" onClick={() => startNew('post')}>New post</button> : null}
-        {props.contentType !== 'post' ? <button type="button" className={'button' + (props.contentType ? '' : ' button--ghost')} onClick={() => startNew('page')}>New page</button> : null}
-        <span className="muted">CMS revision: {revision} · Edit overlay revision: {overlayRevision}</span>
-        <span className="muted cms-build-version" role="status">Template v{templateVersion}</span>
-      </div>
-      <p className="muted cms-build-note">
-        Template v{templateVersion}. If this version is older than the release you deployed, the site is still serving a stale Q-App or WEBSITE bundle; republish the verified CMS ZIP before relying on slug or featured-image behaviour.
-      </p>
+    <section className="admin-section wpa-editor" aria-labelledby="editor-title">
+      <ScreenTitle
+        id="editor-title"
+        title={screenTitle}
+        action={!draft || draft.remoteId || draft.sourceItemId ? { label: props.contentType === 'page' ? 'Add New Page' : 'Add New Post', onClick: () => startNew(props.contentType === 'page' ? 'page' : 'post') } : undefined}
+      />
 
       {legacyCount > 0 ? (
         <div className="state-notice" role="status">
@@ -1134,11 +1171,13 @@ export function EditorPage(props: {
 
       {!draft ? (
         <>
-          <DraftLists
+          <PostsListTable
+            contentType={props.contentType === 'page' ? 'page' : 'post'}
+            dataset={props.dataset}
+            ownerName={props.name}
             drafts={props.contentType ? drafts.filter((item) => (item.type || 'post') === props.contentType) : drafts}
             nativePosts={props.contentType ? nativePosts.filter((item) => item.type === props.contentType) : nativePosts}
             importedItems={props.contentType ? importedItems.filter((item) => item.type === props.contentType) : importedItems}
-            anomalies={anomalies}
             onEditDraft={editDraft}
             onDeleteDraft={(id) => {
               const next = removeDraft(drafts, id);
@@ -1149,95 +1188,101 @@ export function EditorPage(props: {
             onEditImported={editImported}
             onDeletePublished={requestDelete}
           />
+          {anomalies.length > 0 ? (
+            <div className="state-notice" role="status">
+              <p><strong>Slug health.</strong> Detection only: published resources are never renamed automatically.</p>
+              <ul>
+                {anomalies.map((finding: any) => (
+                  <li key={finding.kind + finding.id}>{finding.title || '(untitled)'} — {finding.published ? 'published' : 'draft'} · /{finding.slug} → expected /{finding.expected || '(none)'}. {finding.safeAction}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <p className="wpa-muted wpa-list-footer">
+            Local drafts are saved only in this browser. CMS-authored content lives in <code>qms-cms-native-index</code>; edits of imported
+            posts are published as a separate overlay (<code>qms-cms-edit-overlay</code>), and imported resources are never overwritten.
+            {' '}CMS revision: {revision} · Edit overlay revision: {overlayRevision} · <span className="cms-build-version" role="status">Template v{templateVersion}</span>
+          </p>
         </>
       ) : (
         <>
-          <PublishBar
-            state={state}
-            message={message}
-            dirty={dirty}
-            sourceKindLabel={sourceKindLabel}
-            dialogOpen={confirming}
-            onLeave={requestLeave}
-            onSaveDraft={saveLocalDraft}
-            onPreview={() => setPreview(true)}
-            onPublish={requestPublish}
-          />
+          <PublishNotices state={state} message={message} dirty={dirty} dialogOpen={confirming} />
 
           {importedConflict && importedConflict.open && !draft.conflictResolved ? (
             <ConflictPanel draft={draft} conflict={importedConflict} onResolve={resolveConflict} />
           ) : null}
 
-          <EditorFields
-            draft={draft}
-            autoSlugWarning={autoSlugWarning}
-            slugChanged={slugChanged}
-            publishedSlug={publishedSlug}
-            advancedSlug={advancedSlug}
-            slugConfirmChecked={slugConfirmChecked}
-            onTitle={updateTitle}
-            onSlug={updateSlug}
-            onRegenerate={regenerateSlug}
-            onCheckAvailability={() => {
-              const suggestion = slugAvailable(props.dataset, draft.slug, { exceptIds: [draft.remoteId, draft.sourceItemId].filter(Boolean) });
-              setMessage(suggestion.ok ? 'This slug is available.' : suggestion.message);
-            }}
-            onOpenAdvanced={() => setAdvancedSlug(true)}
-            onCancelAdvanced={() => { setAdvancedSlug(false); setSlugConfirmChecked(false); }}
-            onConfirmChecked={setSlugConfirmChecked}
-            onUnlock={unlockSlug}
-            onCancelSlugChange={cancelSlugChange}
-            onUpdate={update}
-            categories={props.dataset ? props.dataset.categories : []}
-            tags={props.dataset ? props.dataset.tags : []}
-          />
-
-          {draft.type !== 'page' ? (
-            <SectionsPicker
-              pages={sectionPages}
-              slugs={assignment.slugs}
-              hideFromHome={assignment.hideFromHome}
-              onChange={(next) => { setAssignment(next); setDirty(true); }}
-            />
-          ) : null}
-
-          <FeaturedImagePanel
-            draft={draft}
-            featuredChoice={featuredChoice}
-            automaticChoice={automaticChoice}
-            featuredFile={featuredFile}
-            onChoose={() => setShowFeaturedPicker(true)}
-            onUseAutomatic={useAutomaticFeatured}
-            onRemove={publishWithoutFeatured}
-          />
-
-          <CrossPublishPanel
-            videos={qtubeVideos.map((item: any) => ({ filename: item.filename, size: Number(item.size) || 0 }))}
-            selections={crossSelections}
-            quitterText={quitterText}
-            quitterLimit={QUITTER_TEXT_LIMIT}
-            subwireCoverKind={subwireCoverKind}
-            onToggle={toggleCrossPublish}
-            onQuitterText={(value) => {
-              setQuitterText(value);
-              setQuitterTouched(true);
-              setCrossPlan(null);
-              setCrossResults(null);
-              setPlanFee('');
-            }}
-            onRegenerateQuitter={() => setQuitterTouched(false)}
-          />
-
-          {draft.remoteId && draft.sourceKind !== 'wordpress-overlay' ? <p className="muted">Editing a published CMS post. Its QDN identity is stable; a title edit does not change the slug.</p> : null}
-          {draft.sourceKind === 'wordpress-overlay' ? (
-            <p className="muted">
-              Editing WordPress source #{draft.sourceId == null ? '(unknown)' : draft.sourceId}
-              {draft.sourceOldUrl ? ' · original URL ' + draft.sourceOldUrl : ''}. Imported content ref:{' '}
-              <code>{draft.sourceRef ? draft.sourceRef.identifier : '(none)'}</code>.
-            </p>
-          ) : null}
-
-          <RichTextEditor key={(scope?.key || '') + ':' + draft.id} value={draft.html} onChange={(html) => persist({ ...draft, html })} onInsertMedia={() => setShowMedia(true)} qdnName={props.name} attachmentStore={attachmentStore} publicNode={isPublicGatewayUrl(getTrustedNodeUrl())} />
+          <div className="wpa-poststuff">
+            <div className="wpa-post-body">
+              <EditorFields {...fieldProps!} part="main" />
+              {draft.remoteId && draft.sourceKind !== 'wordpress-overlay' ? <p className="muted">Editing a published CMS post. Its QDN identity is stable; a title edit does not change the slug.</p> : null}
+              {draft.sourceKind === 'wordpress-overlay' ? (
+                <p className="muted">
+                  Editing WordPress source #{draft.sourceId == null ? '(unknown)' : draft.sourceId}
+                  {draft.sourceOldUrl ? ' · original URL ' + draft.sourceOldUrl : ''}. Imported content ref:{' '}
+                  <code>{draft.sourceRef ? draft.sourceRef.identifier : '(none)'}</code>.
+                </p>
+              ) : null}
+              <div className="wpa-editor-area">
+                <RichTextEditor key={(scope?.key || '') + ':' + draft.id} value={draft.html} onChange={(html) => persist({ ...draft, html })} onInsertMedia={() => setShowMedia(true)} qdnName={props.name} attachmentStore={attachmentStore} publicNode={isPublicGatewayUrl(getTrustedNodeUrl())} />
+              </div>
+              {box('excerpt', 'Excerpt', <EditorFields {...fieldProps!} part="excerpt" />)}
+              {box('crosspublish', 'Share to other Qortal apps', (
+                <CrossPublishPanel
+                  videos={qtubeVideos.map((item: any) => ({ filename: item.filename, size: Number(item.size) || 0 }))}
+                  selections={crossSelections}
+                  quitterText={quitterText}
+                  quitterLimit={QUITTER_TEXT_LIMIT}
+                  subwireCoverKind={subwireCoverKind}
+                  onToggle={toggleCrossPublish}
+                  onQuitterText={(value) => {
+                    setQuitterText(value);
+                    setQuitterTouched(true);
+                    setCrossPlan(null);
+                    setCrossResults(null);
+                    setPlanFee('');
+                  }}
+                  onRegenerateQuitter={() => setQuitterTouched(false)}
+                />
+              ))}
+            </div>
+            <div className="wpa-post-sidebar">
+              {box('publish', 'Publish', (
+                <PublishBox
+                  state={state}
+                  sourceKindLabel={sourceKindLabel}
+                  published={Boolean(draft.remoteId || draft.sourceItemId)}
+                  isPage={Boolean(isPage)}
+                  onLeave={requestLeave}
+                  onSaveDraft={saveLocalDraft}
+                  onPreview={() => setPreview(true)}
+                  onPublish={requestPublish}
+                />
+              ))}
+              {draft.type !== 'page' ? box('categories', 'Categories', <EditorFields {...fieldProps!} part="categories" />) : null}
+              {draft.type !== 'page' ? box('tags', 'Tags', <EditorFields {...fieldProps!} part="tags" />) : null}
+              {draft.type !== 'page' ? box('sections', 'Sections', (
+                <SectionsPicker
+                  pages={sectionPages}
+                  slugs={assignment.slugs}
+                  hideFromHome={assignment.hideFromHome}
+                  onChange={(next) => { setAssignment(next); setDirty(true); }}
+                />
+              )) : null}
+              {box('featured', 'Featured image', (
+                <FeaturedImagePanel
+                  draft={draft}
+                  featuredChoice={featuredChoice}
+                  automaticChoice={automaticChoice}
+                  featuredFile={featuredFile}
+                  onChoose={() => setShowFeaturedPicker(true)}
+                  onUseAutomatic={useAutomaticFeatured}
+                  onRemove={publishWithoutFeatured}
+                />
+              ))}
+              {box('attributes', isPage ? 'Page Attributes' : 'Post Attributes', <EditorFields {...fieldProps!} part="attributes" />)}
+            </div>
+          </div>
         </>
       )}
 

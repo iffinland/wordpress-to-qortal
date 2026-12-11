@@ -403,10 +403,10 @@ export async function publishTaxonomyChange(options) {
   if (kind !== 'categories' && kind !== 'tags') {
     return { ok: false, state: 'invalid', message: 'Unknown taxonomy kind.' };
   }
-  if (action !== 'rename' && action !== 'delete') {
+  if (action !== 'rename' && action !== 'delete' && action !== 'create') {
     return { ok: false, state: 'invalid', message: 'Unknown taxonomy action.' };
   }
-  if (usedByImported) {
+  if (usedByImported && action !== 'create') {
     return {
       ok: false,
       state: 'unsupported',
@@ -426,11 +426,41 @@ export async function publishTaxonomyChange(options) {
   const listKey = kind === 'categories' ? 'categories' : 'tags';
   const idsKey = kind === 'categories' ? 'category_ids' : 'tag_ids';
   const terms = Array.isArray(index[listKey]) ? index[listKey] : [];
+  const now = Number(timestamp) || Date.now();
+  if (action === 'create') {
+    // A new CMS term uses the same id scheme as a term typed in the editor,
+    // so posts that later name it bind to this term.
+    const clean = String(newName || '').trim();
+    if (!clean) return { ok: false, state: 'invalid', message: 'A name is required.' };
+    if (clean.length > 80) return { ok: false, state: 'invalid', message: 'A term name must be 80 characters or fewer.' };
+    const slug = slugify(String(options.slug || '').trim() || clean);
+    if (!slug) return { ok: false, state: 'invalid', message: 'The name must contain letters or digits.' };
+    const existing = [...terms, ...(Array.isArray(options.catalogTerms) ? options.catalogTerms : [])];
+    if (existing.some((term) => String(term.name).toLowerCase() === clean.toLowerCase() || String(term.slug) === slug)) {
+      return { ok: false, state: 'invalid', message: 'A ' + (kind === 'categories' ? 'category' : 'tag') + ' with this name or slug already exists.' };
+    }
+    const term = { id: (kind === 'categories' ? 'cms-category-' : 'cms-tag-') + slug, name: clean, slug };
+    const created = {
+      ...index,
+      revision: (Number(index.revision) || 0) + 1,
+      updated_at: new Date(now).toISOString(),
+      [listKey]: [...terms, term]
+    };
+    const published = await publishJsonResource({
+      identity,
+      name,
+      identifier: NATIVE_INDEX_IDENTIFIER,
+      document: created,
+      title: 'CMS content index revision ' + created.revision,
+      description: 'Owner-managed ' + kind + ' for ' + name + '.',
+      storage
+    });
+    return { ...published, index: created, term, removedId: null };
+  }
   const target = terms.find((term) => String(term.id) === String(termId));
   if (!target) {
     return { ok: false, state: 'invalid', message: 'This term is no longer present in the published CMS index. Reload.' };
   }
-  const now = Number(timestamp) || Date.now();
   let nextTerms;
   let nextEntries = Array.isArray(index.entries) ? index.entries : [];
   if (action === 'rename') {
