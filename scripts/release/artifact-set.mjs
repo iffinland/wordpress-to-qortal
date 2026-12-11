@@ -11,13 +11,43 @@ import { stripPinnedRegistryIdentity } from './identity-scrub.mjs';
  */
 export const REQUIRED_ARTIFACT_KINDS = ['deb', 'publisher', 'cms'];
 
+/**
+ * Optional Windows Desktop artifacts. They are part of a release only when
+ * qms-release.json lists 'win-x64' in desktopPlatforms; then they are as
+ * mandatory as the three base artifacts. Both are unsigned.
+ */
+export const WINDOWS_ARTIFACT_KINDS = ['win-setup', 'win-zip'];
+export const DESKTOP_PLATFORMS = ['linux-x64', 'win-x64'];
+
 export const ARTIFACT_LABELS = {
   deb: 'Qortal Migration Studio (Linux .deb)',
+  'win-setup': 'Qortal Migration Studio (Windows setup .exe, unsigned)',
+  'win-zip': 'Qortal Migration Studio (Windows portable ZIP, unsigned)',
   publisher: 'Migration Publisher (Q-App ZIP)',
   cms: 'Generic CMS (Q-App ZIP)'
 };
 
-export const ARTIFACT_COMPONENTS = Object.freeze({ deb: 'desktop', publisher: 'publisher', cms: 'cms' });
+export const ARTIFACT_COMPONENTS = Object.freeze({ deb: 'desktop', 'win-setup': 'desktop', 'win-zip': 'desktop', publisher: 'publisher', cms: 'cms' });
+
+/** Desktop platforms a release ships. Linux is always included. */
+export function desktopPlatforms(release) {
+  const listed = Array.isArray(release?.desktopPlatforms) ? release.desktopPlatforms : ['linux-x64'];
+  return DESKTOP_PLATFORMS.filter((platform) => platform === 'linux-x64' || listed.includes(platform));
+}
+
+/** Every artifact kind this release must ship, in download order. */
+export function releaseArtifactKinds(release) {
+  const kinds = ['deb'];
+  if (desktopPlatforms(release).includes('win-x64')) kinds.push(...WINDOWS_ARTIFACT_KINDS);
+  return [...kinds, 'publisher', 'cms'];
+}
+
+export function windowsArtifactNames(version) {
+  return {
+    'win-setup': 'qortal-migration-studio-' + version + '-setup-x64.exe',
+    'win-zip': 'qortal-migration-studio-' + version + '-win-x64.zip'
+  };
+}
 
 export const QAPP_LIMIT_BYTES = 20 * 1024 * 1024;
 
@@ -32,7 +62,10 @@ export function releaseArtifactPaths(repoRoot, release) {
   const desktopVersion = componentVersion(release, 'deb');
   const publisherVersion = componentVersion(release, 'publisher');
   const cmsVersion = componentVersion(release, 'cms');
+  const windows = windowsArtifactNames(desktopVersion);
   return {
+    'win-setup': path.join(repoRoot, 'desktop/release', windows['win-setup']),
+    'win-zip': path.join(repoRoot, 'desktop/release', windows['win-zip']),
     deb: path.join(
       repoRoot,
       'desktop/release',

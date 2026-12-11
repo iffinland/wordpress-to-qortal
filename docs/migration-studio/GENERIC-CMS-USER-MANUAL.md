@@ -12,7 +12,7 @@ After scrolling well past the first screen, a compact **Back to top** button app
 
 The theme control (inside the menu on phones) changes light, dark, or system appearance. There is no owner/read-only badge. When ownership can be checked, a non-owner can use **Connect owner account** to ask Hub for identity/ownership verification, or **Retry verification** when the lookup must be repeated. A public site does not prove ownership.
 
-Use public cards/titles to open posts and pages. Category, tag, and archive links filter listings. On search, type terms in the search box; quote a phrase to search that phrase. Use pagination where offered, post previous/next links when available, and the gallery's image previous/next controls. **Check for updates** only checks for a verified newer CMS release; it does not download or install anything.
+Use public cards/titles to open posts and pages. Category, tag, and archive links filter listings. On search, type terms in the search box; quote a phrase to search that phrase. Use pagination where offered, post previous/next links when available, and the gallery slider's **Previous image** / **Next image** buttons, thumbnails and full-screen button. **Check for updates** only checks for a verified newer CMS release; it does not download or install anything.
 
 ## 2. Enter owner administration
 
@@ -137,7 +137,9 @@ Engagement belongs to the hosted deployment, site id and stable post id. Editing
 
 ### Install the independent CMS update
 
-[Download CMS 0.9.0-beta.7](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.7/qortal-migration-generic-cms-v0.9.0-beta.7.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.7/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.7 embeds CMS 0.9.0-beta.6 for new sites; the same ZIP is also in bundle v0.8.0-beta.6. No QDN registry transaction is included in this GitHub delivery.
+[Download CMS 0.9.0-beta.8](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.7/qortal-migration-generic-cms-v0.9.0-beta.8.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.7/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.8 embeds this CMS version for new sites; the ZIP is in bundle v0.8.0-beta.7. No QDN registry transaction is included in this GitHub delivery.
+
+CMS 0.9.0-beta.8: a gallery opens as a slider — a large image with **Previous image** and **Next image** buttons, a counter and the caption, and a thumbnail strip below (click a thumbnail to show that image). Keyboard arrows and swipe also change the image. The button on the image opens it full screen; **Close full screen** or Escape closes it. The gallery list shows each gallery with a preview image, its name and the number of images.
 
 CMS 0.9.0-beta.7: when a Qortal name has several imported catalogs (for example after a second import), the site shows the newest readable one instead of an error. The owner sees a notice naming the catalog date; to show another catalog, choose it in Admin → Content connection. A name with no connected catalog now says so plainly.
 

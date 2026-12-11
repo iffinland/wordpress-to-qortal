@@ -263,3 +263,95 @@ test('the pinned public update-registry identity is allowed but an owner identit
   assert.match(blocked.errors.join('; '), /hardcoded developer identity/);
   await rm(root, { recursive: true, force: true });
 });
+
+async function addWindowsArtifacts(fake, { evidence = {} } = {}) {
+  const release = { ...fake.release, desktopPlatforms: ['linux-x64', 'win-x64'] };
+  await writeFile(path.join(fake.root, 'qms-release.json'), JSON.stringify(release, null, 2));
+  const setupName = 'qortal-migration-studio-' + VERSION + '-setup-x64.exe';
+  const zipName = 'qortal-migration-studio-' + VERSION + '-win-x64.zip';
+  const setup = path.join(fake.root, 'desktop/release', setupName);
+  await writeFile(setup, 'MZ');
+  await truncate(setup, 31 * 1024 * 1024);
+  const portable = path.join(fake.root, 'desktop/release', zipName);
+  await writeFile(portable, Buffer.from(zipSync({
+    'qortal-migration-studio.exe': [new Uint8Array(31 * 1024 * 1024), { level: 0, mtime: MTIME }],
+    'resources/app.asar': [new TextEncoder().encode('asar'), { level: 0, mtime: MTIME }]
+  })));
+  const record = async (file, name) => {
+    const body = await readFile(file);
+    return { name, bytes: body.length, sha256: sha256(body) };
+  };
+  await writeFile(path.join(fake.root, 'desktop/release/windows-evidence.json'), JSON.stringify({
+    schema: 'qms-windows-artifact@1',
+    version: VERSION,
+    sourceCommit: 'test-commit',
+    dirty: false,
+    artifacts: { 'win-setup': await record(setup, setupName), 'win-zip': await record(portable, zipName) },
+    smoke: 'pass',
+    desktopTests: { tests: 130, failures: 0 },
+    engineDesktopTests: { tests: 329, failures: 0 },
+    ...evidence
+  }, null, 2));
+  return { release, setup, portable, setupName, zipName };
+}
+
+test('a release with Windows Desktop artifacts ships five checksummed artifacts', async () => {
+  const fake = await makeFakeRelease();
+  const windows = await addWindowsArtifacts(fake);
+  await withSourceEnv(async () => {
+    const result = await runThreeArtifactGate({ repoRoot: fake.root, tag: 'v0.6.1-alpha.1' });
+    assert.equal(result.ok, true, result.failures.join('; '));
+    assert.deepEqual(result.manifest.artifacts.map((entry) => entry.kind), ['deb', 'win-setup', 'win-zip', 'publisher', 'cms']);
+    assert.deepEqual(result.manifest.desktopPlatforms, ['linux-x64', 'win-x64']);
+    const zip = result.manifest.artifacts.find((entry) => entry.kind === 'win-zip');
+    assert.equal(zip.platform, 'win-x64');
+    assert.equal(zip.component, 'desktop');
+    assert.match(zip.label, /unsigned/);
+    const sums = await readFile(path.join(fake.root, 'release/SHA256SUMS'), 'utf8');
+    for (const name of [windows.setupName, windows.zipName]) {
+      assert.ok(sums.split('\n').some((line) => line.endsWith('  ' + name)), 'missing ' + name);
+    }
+  });
+  await rm(fake.root, { recursive: true, force: true });
+});
+
+test('Windows artifacts without passing Windows evidence block the release', async () => {
+  for (const [evidence, pattern] of [
+    [{ smoke: 'fail' }, /smoke test did not pass/],
+    [{ engineDesktopTests: { tests: 329, failures: 2 } }, /Desktop-path engine tests on Windows did not pass/],
+    [{ version: '0.6.0' }, /evidence version/],
+    [{ artifacts: {} }, /does not record/]
+  ]) {
+    const fake = await makeFakeRelease();
+    await addWindowsArtifacts(fake, { evidence });
+    await withSourceEnv(async () => {
+      const result = await runThreeArtifactGate({ repoRoot: fake.root, write: false });
+      assert.equal(result.ok, false);
+      assert.match(result.failures.join('; '), pattern);
+    });
+    await rm(fake.root, { recursive: true, force: true });
+  }
+  const fake = await makeFakeRelease();
+  const windows = await addWindowsArtifacts(fake);
+  await writeFile(windows.setup, 'MZ changed');
+  await truncate(windows.setup, 31 * 1024 * 1024);
+  await rm(windows.portable);
+  await withSourceEnv(async () => {
+    const result = await runThreeArtifactGate({ repoRoot: fake.root, write: false });
+    assert.equal(result.ok, false);
+    const failures = result.failures.join('; ');
+    assert.match(failures, /different bytes of qortal-migration-studio-0\.6\.1-setup-x64\.exe/);
+    assert.match(failures, /win-zip: Required artifact is missing/);
+  });
+  await rm(fake.root, { recursive: true, force: true });
+});
+
+test('Windows evidence reads JUnit and TAP totals and counts errors and cancellations as failures', async () => {
+  const { junitTotals, tapTotals } = await import('../../scripts/release/windows-evidence.mjs');
+  assert.deepEqual(junitTotals('<?xml version="1.0"?>\n<testsuites name="vitest tests" tests="130" failures="0" errors="0" time="9.1">'), { tests: 130, failures: 0 });
+  assert.deepEqual(junitTotals('<testsuites tests="130" failures="1" errors="2">'), { tests: 130, failures: 3 });
+  assert.equal(junitTotals(''), null);
+  assert.deepEqual(tapTotals('TAP version 13\n# tests 329\n# pass 329\n# fail 0\n# cancelled 0\n'), { tests: 329, failures: 0 });
+  assert.deepEqual(tapTotals('# tests 329\n# pass 320\n# fail 4\n# cancelled 5\n'), { tests: 329, failures: 9 });
+  assert.equal(tapTotals('# tests 5\n'), null);
+});

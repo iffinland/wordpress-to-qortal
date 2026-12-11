@@ -16,12 +16,22 @@ export function expectedArtifactNames(release) {
   };
 }
 
+export function windowsArtifactNames(release) {
+  if (!Array.isArray(release.desktopPlatforms) || !release.desktopPlatforms.includes('win-x64')) return null;
+  const version = release.components.desktop.version;
+  return {
+    setup: 'qortal-migration-studio-' + version + '-setup-x64.exe',
+    zip: 'qortal-migration-studio-' + version + '-win-x64.zip'
+  };
+}
+
 export function evaluateActiveDocs({
   release,
   changelog = '',
   readme = '',
   quickstart = '',
   install = '',
+  installWindows = '',
   manifest = null,
   componentManifests = {},
   strictManifest = false
@@ -45,6 +55,25 @@ export function evaluateActiveDocs({
       if (!downloadSection.includes('/download/' + componentTag + '/' + name)) {
         errors.push('README.md ' + kind + ' download does not point at ' + componentTag + '/' + name + '.');
       }
+    }
+  }
+
+  const windows = windowsArtifactNames(release);
+  if (windows) {
+    for (const name of Object.values(windows)) {
+      if (!downloadSection.includes('/download/' + desktopTag + '/' + name)) {
+        errors.push('README.md Windows download does not point at ' + desktopTag + '/' + name + '.');
+      }
+    }
+    if (!/not code-signed|unsigned/i.test(downloadSection)) {
+      errors.push('README.md Download section does not say the Windows files are not code-signed.');
+    }
+    const windowsActive = installWindows.split('\n').slice(0, 60).join('\n');
+    for (const value of [windows.setup, windows.zip, desktopTag]) {
+      if (!windowsActive.includes(value)) errors.push('INSTALL-WINDOWS.md instructions do not name ' + value + '.');
+    }
+    if (!/not code-signed|unsigned/i.test(windowsActive)) {
+      errors.push('INSTALL-WINDOWS.md does not say the Windows files are not code-signed.');
     }
   }
 
@@ -109,6 +138,11 @@ export function evaluateActiveDocs({
       if (entry.name !== name) errors.push('release manifest ' + kind + ' name does not match ' + name + '.');
       if (entry.componentVersion !== component.version) {
         errors.push('release manifest ' + kind + ' componentVersion does not match ' + component.version + '.');
+      }
+    }
+    if (windows) {
+      for (const [kind, name] of [['win-setup', windows.setup], ['win-zip', windows.zip]]) {
+        if (byKind[kind]?.name !== name) errors.push('release manifest ' + kind + ' name does not match ' + name + '.');
       }
     }
   }

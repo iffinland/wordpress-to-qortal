@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { REPO_ROOT, artifactName, gitInfo, readJson, sha256File, writeJson } from './lib.mjs';
-import { componentVersion } from './artifact-set.mjs';
+import { componentVersion, releaseArtifactKinds, releaseArtifactPaths } from './artifact-set.mjs';
 
 const release = await readJson(path.join(REPO_ROOT, 'qms-release.json'));
 const config = await readJson(path.join(REPO_ROOT, 'desktop/release.config.json'));
@@ -20,13 +20,13 @@ const git = gitInfo(REPO_ROOT);
 const artifactSha = await sha256File(artifact);
 const artifactInfo = await readJson(path.join(REPO_ROOT, 'desktop/release/artifact.json')).catch(() => null);
 const releaseManifest = await readJson(path.join(REPO_ROOT, 'release/release-manifest.json')).catch(() => null);
-if (!releaseManifest || releaseManifest.schema !== 'qms-release-artifacts@1' || releaseManifest.artifacts?.length !== 3) {
-  console.error('three-artifact release manifest is missing or incomplete; run the release gate first.');
+if (!releaseManifest || releaseManifest.schema !== 'qms-release-artifacts@1' || releaseManifest.artifacts?.length !== releaseArtifactKinds(release).length) {
+  console.error('release artifact manifest is missing or incomplete; run the release gate first.');
   process.exit(1);
 }
 const manifestArtifacts = [];
 for (const entry of releaseManifest.artifacts) {
-  const absolute = entry.kind === 'deb' ? artifact : path.join(REPO_ROOT, 'release', entry.name);
+  const absolute = entry.kind === 'deb' ? artifact : releaseArtifactPaths(REPO_ROOT, release)[entry.kind];
   const actualSha = await sha256File(absolute);
   if (actualSha !== entry.sha256) {
     console.error('artifact changed after the release gate: ' + entry.name);

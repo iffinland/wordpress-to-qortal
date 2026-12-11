@@ -13,13 +13,16 @@ Git or other tools. It is the same application as the Linux package.
 
 ## 1. Download
 
-From the release page, download two files:
+The current version is Desktop **0.8.0-beta.8** in the GitHub bundle release
+[**v0.8.0-beta.7**](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.7).
+It is unsigned. Download two files:
 
-- `qortal-migration-studio-<version>-setup-x64.exe`: the installer.
-- `SHA256SUMS`: the list of checksums.
+- [`qortal-migration-studio-0.8.0-beta.8-setup-x64.exe`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.7/qortal-migration-studio-0.8.0-beta.8-setup-x64.exe): the installer.
+- [`SHA256SUMS`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.7/SHA256SUMS): the list of checksums.
 
-A portable ZIP, `qortal-migration-studio-<version>-win-x64.zip`, is also
-available. It runs without installing: extract it and start
+A portable ZIP,
+[`qortal-migration-studio-0.8.0-beta.8-win-x64.zip`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.7/qortal-migration-studio-0.8.0-beta.8-win-x64.zip),
+is also available. It runs without installing: extract it and start
 `qortal-migration-studio.exe`.
 
 ## 2. Check the download
@@ -27,7 +30,7 @@ available. It runs without installing: extract it and start
 Open **PowerShell** in your Downloads folder and run:
 
 ~~~powershell
-Get-FileHash .\qortal-migration-studio-<version>-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\qortal-migration-studio-0.8.0-beta.8-setup-x64.exe -Algorithm SHA256
 ~~~
 
 Compare the result with the line for the same file in `SHA256SUMS`. The two
@@ -66,6 +69,11 @@ your user account (DPAPI). They are never stored as plain text.
 
 Install the new setup file over the old version. Your projects, settings and
 project files are kept.
+
+The app's **Updates** button (**Update available** when there is one) names the new portable
+ZIP and its SHA-256. If you use the installed version, download the new setup
+file from the same release page instead. With the portable ZIP, extract the new
+version to a new folder and delete the old folder; your data is not in it.
 
 ## Uninstall
 

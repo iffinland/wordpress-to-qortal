@@ -1,22 +1,26 @@
 {
   "schema": "qms-release@2",
   "product": "Qortal Migration Studio",
-  "version": "0.8.0-beta.6",
+  "version": "0.8.0-beta.7",
   "channel": "beta",
-  "releaseTag": "v0.8.0-beta.6",
+  "releaseTag": "v0.8.0-beta.7",
   "signing": "unsigned",
   "architecture": "amd64",
+  "desktopPlatforms": [
+    "linux-x64",
+    "win-x64"
+  ],
   "debianPackage": "qortal-migration-studio",
-  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.6.md",
+  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.7.md",
   "changelog": {
-    "summary": "Bundle v0.8.0-beta.6: Desktop 0.8.0-beta.7 (embeds Generic CMS 0.9.0-beta.6), Migration Publisher 0.8.0-beta.3 (one-approval publishing) and Generic CMS 0.9.0-beta.6 (WordPress-style administration and coauthors) in one release."
+    "summary": "Bundle v0.8.0-beta.7: Desktop 0.8.0-beta.8 for Linux and, for the first time, Windows (unsigned setup and portable ZIP) with a visible project files folder; Generic CMS 0.9.0-beta.8 with a gallery slider; Migration Publisher 0.8.0-beta.3 unchanged."
   },
   "components": {
     "desktop": {
-      "version": "0.8.0-beta.7",
+      "version": "0.8.0-beta.8",
       "channel": "beta",
       "source": "desktop/package.json",
-      "changelog": "Embeds Generic CMS 0.9.0-beta.6, so new sites get the WordPress-style administration and coauthors. No other Desktop change."
+      "changelog": "Windows x64 version (unsigned setup and portable ZIP); publication packages are saved in a visible project files folder (default Documents/Qortal Migration Studio); embeds Generic CMS 0.9.0-beta.8."
     },
     "publisher": {
       "version": "0.8.0-beta.3",
@@ -25,10 +29,10 @@
       "changelog": "One Hub approval publishes the whole site in dependency order; one search-based QDN check before upload; confirmation runs in the background without pauses; simplified summary screen with the total fee."
     },
     "cms": {
-      "version": "0.9.0-beta.7",
+      "version": "0.9.0-beta.8",
       "channel": "beta",
       "source": "templates/generic-cms/package.json",
-      "changelog": "A name with several imported catalogs shows the newest readable one instead of an error; the owner sees which catalog is shown and can choose another in Admin -> Content connection."
+      "changelog": "Gallery slider for visitors: large image, previous and next buttons, full screen and a thumbnail strip; the gallery list shows a preview image and the gallery name."
     }
   },
   "versionMarkers": [
@@ -37,20 +41,6 @@
     "viewer/package.json",
     "templates/generic-cms/package.json",
     "lib/engine/index.js",
-    "docs/migration-studio/RELEASE-0.8.0-BETA.6.md"
-  ],
-  "componentReleases": {
-    "cms": {
-      "version": "0.9.0-beta.7",
-      "tag": "cms-v0.9.0-beta.7",
-      "notes": "docs/migration-studio/RELEASE-CMS-0.9.0-BETA.7.md",
-      "title": "Generic CMS 0.9.0-beta.7 — newest catalog shown when a name has several",
-      "runtimeAcceptance": {
-        "status": "passed",
-        "date": "2026-12-11",
-        "candidate": "RC.1",
-        "sha256": "34fc15279dab3b700fd676d33b6b080864ff9b704f2a4c6d62881c3536c01a31"
-      }
-    }
-  }
+    "docs/migration-studio/RELEASE-0.8.0-BETA.7.md"
+  ]
 }

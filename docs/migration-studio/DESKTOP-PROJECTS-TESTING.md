@@ -1,9 +1,23 @@
-# QMS Desktop 0.8.0-beta.7 — guided project management
+# QMS Desktop 0.8.0-beta.8 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.7_amd64.deb` from the bundle
-prerelease [v0.8.0-beta.6](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.6). It is an unsigned public
-beta built from clean committed source. Generic CMS 0.9.0-beta.6 and
+Download `qortal-migration-studio_0.8.0-beta.8_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.8-setup-x64.exe` (Windows) from the bundle
+prerelease [v0.8.0-beta.7](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.7). It is an unsigned public
+beta built from clean committed source; the Windows files are not code-signed
+(see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)). Generic CMS 0.9.0-beta.8 and
 Migration Publisher 0.8.0-beta.3 are in the same release.
+
+## New in beta.8
+
+- **Windows version.** The same app for Windows 10 and 11 (64-bit), as a
+  per-user setup or a portable ZIP.
+- **Project files folder.** On first start the app asks once where to save your
+  project files; keep `Documents/Qortal Migration Studio` (**Use this folder**)
+  or choose another one. The publication package for Migration Publisher is
+  saved there, one folder per website. **Show publication package** opens the
+  folder with the file selected. **Settings & help** shows the folder with
+  **Open folder** and **Change folder…**.
+- Embeds Generic CMS 0.9.0-beta.8 with the gallery slider.
 
 ## New in beta.7
 
@@ -93,7 +107,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.7_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.8_amd64.deb
 qortal-migration-studio
 ```
 

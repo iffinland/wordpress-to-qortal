@@ -1,8 +1,25 @@
 # Changelog
 
-## Unreleased — Desktop
+## 0.8.0-beta.7 — 2026-12-11
 
+Bundle **v0.8.0-beta.7** is the first release with a Windows version of the Desktop app. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.7.md).
+
+### Desktop 0.8.0-beta.8
+
+- Windows x64: an unsigned per-user setup (`qortal-migration-studio-0.8.0-beta.8-setup-x64.exe`, no administrator rights) and a portable ZIP (`qortal-migration-studio-0.8.0-beta.8-win-x64.zip`). The files are not code-signed; SmartScreen warns on first start. Remembered WordPress credentials are encrypted with Windows DPAPI (Electron safeStorage); internal data is in `%LOCALAPPDATA%\qortal-migration-studio`; the update check uses the `win-x64` registry record. See [INSTALL-WINDOWS.md](docs/migration-studio/INSTALL-WINDOWS.md).
 - Project files folder: the publication package for Migration Publisher and support files are saved in a visible folder, by default `Documents/Qortal Migration Studio`, one folder per website. The app asks once on first start (**Use this folder** or **Choose another folder…**); **Settings & help** shows the folder with **Open folder** and **Change folder…**. **Show publication package** opens the folder with the file selected. Internal project data stays in the hidden workspace; packages made earlier stay where they were. If the chosen folder cannot be written, the package is saved in the workspace as before.
+- Embeds Generic CMS 0.9.0-beta.8.
+- The release workflow builds the Windows files on a Windows runner and stops the release unless the Desktop tests, the engine tests used by the desktop app and a packaged smoke test pass there.
+
+### Generic CMS 0.9.0-beta.8
+
+- Gallery slider for visitors: a large image with Previous and Next buttons, a counter, the caption and a thumbnail strip; keyboard arrows and swipe change the image; a button opens the image full screen.
+- The gallery list opened from the navigation shows a preview image, the gallery name and the number of images.
+- Released without a separate owner runtime test, at the owner's request; automated tests and the build passed.
+
+### Migration Publisher 0.8.0-beta.3
+
+- Unchanged; the runtime-accepted bytes from `publisher-v0.8.0-beta.3` are reused.
 
 ## Generic CMS 0.9.0-beta.7 — 2026-12-11
 

@@ -77,7 +77,7 @@ describe('desktop security posture', () => {
     // safeStorage ciphertext (behaviour covered in windows.spec.ts).
     const writes = credentials.match(/writeFile\([^;]*;/g) ?? [];
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toContain('this.safeStorage!.encryptString(plainText)');
+    expect(writes[0]).toContain('await this.safeStorage!.encryptStringAsync(plainText)');
     expect(credentials).toContain("this.backend === 'windows-dpapi'");
   });
 });
