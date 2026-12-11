@@ -1,6 +1,6 @@
 # Quick Start
 
-**Generic CMS 0.9.0-beta.6:** WordPress-style administration and coauthors, in a separate [CMS-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.6). See the [CMS release notes](docs/migration-studio/RELEASE-CMS-0.9.0-BETA.6.md).
+**Generic CMS 0.9.0-beta.7:** a name with several imported catalogs now shows the newest one instead of an error, in a separate [CMS-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.7). See the [CMS release notes](docs/migration-studio/RELEASE-CMS-0.9.0-BETA.7.md).
 
 **Migration Publisher 0.8.0-beta.3:** one Hub approval publishes the whole site, in a separate [Publisher-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/publisher-v0.8.0-beta.3). See the [Publisher release notes](docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.3.md).
 
@@ -236,4 +236,4 @@ Open the project and choose **Recovery** (header or project card).
 
 ## Update the CMS without updating Desktop
 
-Download [Generic CMS 0.9.0-beta.6](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/qortal-migration-generic-cms-v0.9.0-beta.6.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.7 embeds CMS 0.9.0-beta.6 for new sites; update sites made with an older Desktop with this ZIP.
+Download [Generic CMS 0.9.0-beta.7](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.7/qortal-migration-generic-cms-v0.9.0-beta.7.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.7/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.7 embeds CMS 0.9.0-beta.6 for new sites; update those sites and sites made with an older Desktop with this ZIP.

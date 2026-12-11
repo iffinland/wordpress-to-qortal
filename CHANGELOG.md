@@ -1,5 +1,11 @@
 # Changelog
 
+## Generic CMS 0.9.0-beta.7 — 2026-12-11
+
+- A Qortal name with several imported catalogs shows the newest readable catalog instead of the error "No CMS catalog manifest could be read". The owner sees which catalog is shown and can choose another in Admin → Content connection.
+- A name with no connected catalog shows a plain message instead of an empty list of tried manifests.
+- Owner runtime test passed. Desktop DEB and Publisher are unchanged; Desktop 0.8.0-beta.7 still embeds CMS 0.9.0-beta.6.
+
 ## 0.8.0-beta.6 — 2026-12-11
 
 Bundle **v0.8.0-beta.6** puts the current three components in one release, so the QDN update registry can announce them together.

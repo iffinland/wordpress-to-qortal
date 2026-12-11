@@ -142,4 +142,4 @@ clean-install handshake gate.
 
 ## Independent CMS updates
 
-Desktop 0.8.0-beta.7 embeds Generic CMS **0.9.0-beta.6** for new sites. A Generic CMS update can also be released on its own; it does not require a different DEB. Updating an existing CMS site uses the separate Q-App update flow and preserves the site's runtime configuration (`qms-cms-config.json`).
+Desktop 0.8.0-beta.7 embeds Generic CMS **0.9.0-beta.6** for new sites. The current Generic CMS, **0.9.0-beta.7**, is such a separate release (`cms-v0.9.0-beta.7`). A Generic CMS update can be released on its own; it does not require a different DEB. Updating an existing CMS site uses the separate Q-App update flow and preserves the site's runtime configuration (`qms-cms-config.json`).
