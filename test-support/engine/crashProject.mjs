@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs';
+import { killSelf } from '../crash.mjs';
 import { createEngine } from '../../lib/engine/index.js';
 
 const [dataRoot, name = 'Crash Project'] = process.argv.slice(2);
@@ -11,7 +12,7 @@ const engine = createEngine({
         return;
       }
       appendFileSync(journalPath, payload.slice(0, Math.floor(payload.length / 2)));
-      process.kill(process.pid, 'SIGKILL');
+      killSelf();
     }
   }
 });

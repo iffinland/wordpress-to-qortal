@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { wasKilledAtCheckpoint } from '../../test-support/crash.mjs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -62,7 +63,7 @@ export async function crashDuring(env, { mode, options = {}, kind = null, step =
       timeout: 120000
     });
   } catch (error) {
-    killed = error.signal === 'SIGKILL' || error.code === null || error.signal === 'SIGKILL';
+    killed = wasKilledAtCheckpoint(error);
     if (!killed) throw error;
   }
   assert.equal(killed, true, 'the crash worker should have been killed at a checkpoint');

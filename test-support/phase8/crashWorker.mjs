@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { killSelf } from '../crash.mjs';
 import { createEngine } from '../../lib/engine/index.js';
 
 /**
@@ -22,7 +23,7 @@ let kicked = false;
 function die() {
   if (kicked) return;
   kicked = true;
-  process.kill(process.pid, 'SIGKILL');
+  killSelf();
 }
 
 function match(payload) {
