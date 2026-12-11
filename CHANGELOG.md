@@ -1,10 +1,19 @@
 # Changelog
 
-## Unreleased — Desktop
+## 0.8.0-beta.8 — 2026-12-11
+
+Bundle **v0.8.0-beta.8** fixes three problems found in owner runtime tests. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.8.md).
+
+### Desktop 0.8.0-beta.9
 
 - Windows: the app no longer shows "UNTRUSTED_SENDER — IPC request rejected from an untrusted renderer" and works in both the installed and the portable version. The check that only the app's own window may talk to the app read the Windows file address (`file:///C:/…`) as a Linux path, so it rejected every request. The packaged smoke test now makes one real request from the window, so this cannot pass unnoticed again.
 - A picture or file that the website will not serve no longer stops preparation. This covers a refused file (HTTP 401/403/451, for example paywalled or hotlink-protected media), a file that is not found (404/410), an address that returns a web page instead of a file, and a file over **Maximum file size**. Such a file stays a link to the original website, and the rest of the content is packaged. The ready package lists these files and the reason for each. A refused file is not retried. Temporary errors (server errors, rate limits, network failures) still pause with **Continue saved work**.
 - Publication packages stay within what Migration Publisher opens (512 MB). When the pictures and files of a content group would be larger, the package takes as many items as fit, and the rest follow in the next package after the first is verified. If one item alone is larger, preparation stops and asks you to lower **Maximum file size** or exclude that item.
+- Embeds Generic CMS 0.9.0-beta.8.
+
+### Generic CMS 0.9.0-beta.8 and Migration Publisher 0.8.0-beta.3
+
+- Unchanged; the published bytes are reused.
 
 ## 0.8.0-beta.7 — 2026-12-11
 

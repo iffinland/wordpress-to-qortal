@@ -1,11 +1,24 @@
-# QMS Desktop 0.8.0-beta.8 — guided project management
+# QMS Desktop 0.8.0-beta.9 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.8_amd64.deb` (Linux) or
-`qortal-migration-studio-0.8.0-beta.8-setup-x64.exe` (Windows) from the bundle
-prerelease [v0.8.0-beta.7](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.7). It is an unsigned public
+Download `qortal-migration-studio_0.8.0-beta.9_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.9-setup-x64.exe` (Windows) from the bundle
+prerelease [v0.8.0-beta.8](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.8). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
 (see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)). Generic CMS 0.9.0-beta.8 and
 Migration Publisher 0.8.0-beta.3 are in the same release.
+
+## New in beta.9
+
+- **Windows fix.** The installed and the portable Windows app no longer stop
+  with "UNTRUSTED_SENDER — IPC request rejected from an untrusted renderer".
+- **Files a website will not serve stay links.** A picture or file that the
+  website refuses (for example media in paid articles), that is not found, that
+  is a web page instead of a file, or that is over **Maximum file size** no
+  longer stops preparation. It stays a link to the original website; the ready
+  package lists these files and the reason for each.
+- **Packages fit Migration Publisher.** A publication package is never larger
+  than 512 MB. If the pictures and files of one content group are larger, the
+  package takes as many items as fit and the rest follow in the next package.
 
 ## New in beta.8
 
@@ -107,7 +120,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.8_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.9_amd64.deb
 qortal-migration-studio
 ```
 
