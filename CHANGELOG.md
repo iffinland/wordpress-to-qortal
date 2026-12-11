@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0-beta.6 — 2026-12-11
+
+Bundle **v0.8.0-beta.6** puts the current three components in one release, so the QDN update registry can announce them together.
+
+- Desktop **0.8.0-beta.7**: embeds Generic CMS 0.9.0-beta.6 for new sites. No other Desktop or engine change.
+- Migration Publisher **0.8.0-beta.3**: unchanged; the runtime-accepted bytes from `publisher-v0.8.0-beta.3` are reused.
+- Generic CMS **0.9.0-beta.6**: unchanged; the runtime-accepted bytes from `cms-v0.9.0-beta.6` are reused.
+
 ## Migration Publisher 0.8.0-beta.3 — 2026-12-11
 
 - One Hub approval publishes the whole site in dependency order (up to 200 items per approval; larger sites in groups that follow each other without waiting). Earlier versions sent one dependency layer per approval and waited for chain confirmation between layers.
