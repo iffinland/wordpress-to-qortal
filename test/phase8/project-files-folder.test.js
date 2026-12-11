@@ -20,20 +20,24 @@ test('project folder names are readable and valid on Linux and Windows', () => {
 test('exports use the visible project folder only when one is configured', () => {
   const dataRoot = path.join(os.tmpdir(), 'data');
   assert.equal(userExportDirectory({ dataRoot }), path.join(dataRoot, 'exports'));
-  assert.equal(userExportDirectory({ dataRoot, filesRoot: '/home/u/Documents/QMS', project: { id: 'prj_abcd', name: 'Site' } }), path.join('/home/u/Documents/QMS', 'Site'));
+  const filesRoot = path.resolve(os.tmpdir(), 'Documents', 'QMS');
+  assert.equal(userExportDirectory({ dataRoot, filesRoot, project: { id: 'prj_abcd', name: 'Site' } }), path.join(filesRoot, 'Site'));
   assert.equal(defaultFilesRoot({}), null);
   assert.equal(defaultFilesRoot({ QMS_FILES_ROOT: 'relative/path' }), null);
-  assert.equal(defaultFilesRoot({ QMS_FILES_ROOT: '/home/u/Documents/QMS' }), '/home/u/Documents/QMS');
+  assert.equal(defaultFilesRoot({ QMS_FILES_ROOT: filesRoot }), filesRoot);
 });
 
 test('a saved package is reused only from the legacy or the current project files folder', () => {
-  const paths = { dataRoot: '/data', filesRoot: '/home/u/Documents/QMS' };
-  assert.equal(isExportLocation(paths, '/data/exports/h-publisher.zip'), true);
-  assert.equal(isExportLocation(paths, '/home/u/Documents/QMS/Site/h-publisher.zip'), true);
-  assert.equal(isExportLocation(paths, '/home/u/Documents/Other/h-publisher.zip'), false);
-  assert.equal(isExportLocation(paths, '/data/projects/x.zip'), false);
+  const base = path.resolve(os.tmpdir());
+  const data = path.join(base, 'data');
+  const files = path.join(base, 'Documents', 'QMS');
+  const paths = { dataRoot: data, filesRoot: files };
+  assert.equal(isExportLocation(paths, path.join(data, 'exports', 'h-publisher.zip')), true);
+  assert.equal(isExportLocation(paths, path.join(files, 'Site', 'h-publisher.zip')), true);
+  assert.equal(isExportLocation(paths, path.join(base, 'Documents', 'Other', 'h-publisher.zip')), false);
+  assert.equal(isExportLocation(paths, path.join(data, 'projects', 'x.zip')), false);
   assert.equal(isExportLocation(paths, 'relative.zip'), false);
-  assert.equal(isExportLocation({ dataRoot: '/data', filesRoot: null }, '/home/u/Documents/QMS/Site/h.zip'), false);
+  assert.equal(isExportLocation({ dataRoot: data, filesRoot: null }, path.join(files, 'Site', 'h.zip')), false);
 });
 
 test('the publication package and support file go to the project files folder, with a fallback', async (t) => {
@@ -52,13 +56,13 @@ test('the publication package and support file go to the project files folder, w
 
   const support = await env.handle.supportBundle({ dataRoot: env.dataRoot });
   assert.equal(path.dirname(support.path), folder);
-  assert.equal(support.relativePath, path.relative(filesRoot, support.path));
+  assert.equal(support.relativePath, path.relative(filesRoot, support.path).split(path.sep).join('/'));
 
   // A files folder that cannot be used (here a file in its place) must not
   // block publication: the package goes to the legacy export folder.
   const blocked = path.join(filesRoot, 'blocked');
   await writeFile(blocked, 'not a folder');
-  await chmod(blocked, 0o400);
+  await chmod(blocked, 0o400).catch(() => {});
   env.handle.paths.filesRoot = blocked;
   const fallback = await env.handle.publication.exportBundle(handoff.handoffId);
   assert.equal(path.dirname(fallback.absolutePath), legacyExportDirectory(env.dataRoot));

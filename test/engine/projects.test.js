@@ -165,9 +165,16 @@ test('project settings can be updated without touching other projects', async (t
 });
 
 test('default data root follows XDG conventions', () => {
-  assert.equal(defaultDataRoot({ XDG_DATA_HOME: '/tmp/xdg-data' }),
+  assert.equal(defaultDataRoot({ XDG_DATA_HOME: '/tmp/xdg-data' }, 'linux'),
     path.join('/tmp/xdg-data', 'qortal-migration-studio'));
-  assert.equal(defaultDataRoot({ QMS_DATA_ROOT: '/tmp/override' }), path.resolve('/tmp/override'));
-  assert.equal(defaultDataRoot({ XDG_DATA_HOME: 'relative/path' }),
+  assert.equal(defaultDataRoot({ QMS_DATA_ROOT: '/tmp/override' }, 'linux'), path.resolve('/tmp/override'));
+  assert.equal(defaultDataRoot({ XDG_DATA_HOME: 'relative/path' }, 'linux'),
     path.join(os.homedir(), '.local', 'share', 'qortal-migration-studio'));
+});
+
+test('default data root on Windows is in Local AppData', () => {
+  assert.equal(defaultDataRoot({ LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' }, 'win32'),
+    'C:\\Users\\u\\AppData\\Local\\qortal-migration-studio');
+  assert.equal(defaultDataRoot({ LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local', XDG_DATA_HOME: '/tmp/xdg' }, 'win32'),
+    'C:\\Users\\u\\AppData\\Local\\qortal-migration-studio');
 });

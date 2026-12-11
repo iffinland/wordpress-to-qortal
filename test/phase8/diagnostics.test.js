@@ -36,7 +36,7 @@ test('AC8.6 the support bundle contains no secrets, cookies, keys, addresses or 
   assert.ok(exported.bytes > 0);
   assert.ok(exported.path.startsWith(path.join(env.dataRoot, 'exports')));
   const info = await stat(exported.path);
-  assert.equal(info.mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(info.mode & 0o777, 0o600); // no POSIX modes on Windows
   const raw = await readFile(exported.path, 'utf8');
   for (const canary of canaries) {
     assert.equal(raw.includes(canary), false, 'bundle must not contain ' + canary);

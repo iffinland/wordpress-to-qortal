@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs';
+import { killSelf } from '../crash.mjs';
 import { JournalStore } from '../../lib/engine/storage/journal.js';
 
 const [root, mode = 'torn'] = process.argv.slice(2);
@@ -12,7 +13,7 @@ const store = await JournalStore.open({
     }
     // Simulate a process killed between writing transaction bytes and fsync.
     appendFileSync(journalPath, mode === 'torn' ? payload.slice(0, Math.floor(payload.length / 2)) : payload);
-    process.kill(process.pid, 'SIGKILL');
+    killSelf();
   }
 });
 

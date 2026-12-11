@@ -7,6 +7,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { JournalStore } from '../../lib/engine/storage/journal.js';
 import { createEngine } from '../../lib/engine/index.js';
 import { tempDir } from '../../test-support/engine/env.js';
+import { wasKilledAtCheckpoint } from '../../test-support/crash.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -16,7 +17,7 @@ test('a process killed mid-journal-write leaves recoverable committed state', as
 
   await assert.rejects(
     execFileAsync(process.execPath, [helper, root, 'torn']),
-    (error) => error.signal === 'SIGKILL' || error.code === null
+    wasKilledAtCheckpoint
   );
 
   const store = await JournalStore.open({
@@ -46,7 +47,7 @@ test('a killed project process leaves a stale lock and recoverable event state',
 
   await assert.rejects(
     execFileAsync(process.execPath, [helper, dataRoot, 'Killed Project'], { timeout: 20_000 }),
-    (error) => error.signal === 'SIGKILL' || error.code === null
+    wasKilledAtCheckpoint
   );
 
   const engine = createEngine({ dataRoot });

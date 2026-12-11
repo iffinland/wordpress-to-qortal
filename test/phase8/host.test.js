@@ -82,7 +82,7 @@ test('the host exposes the Phase 8 recovery, cleanup, history and support RPC su
   assert.equal(bundle.schema, 'qms-support-bundle@1');
   assert.ok(bundle.bytes > 0);
   const bundleInfo = await stat(bundle.path);
-  assert.equal(bundleInfo.mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(bundleInfo.mode & 0o777, 0o600); // no POSIX modes on Windows
 
   await assert.rejects(
     () => connection.request('recovery.resume', { projectId: project.id }),
