@@ -72,8 +72,13 @@ test('legacy cr-qdn-manifest maps to the same dataset without changing cr-* iden
   assert.equal(post.id, 'wp-900');
   assert.equal(post.slug, 'golden-post');
   assert.equal(post.status, 'published');
-  assert.deepEqual(post.categoryIds, ['1']);
-  assert.deepEqual(post.tagIds, ['10']);
+  // Legacy posts name terms by WordPress source_id; they bind to the term ids
+  // so category and tag pages list them.
+  assert.deepEqual(post.categoryIds, [dataset.categories[0].id]);
+  assert.deepEqual(post.tagIds, [dataset.tags[0].id]);
+  assert.equal(dataset.categories[0].slug, 'news');
+  assert.equal(dataset.tags[0].slug, 'analysis');
+  assert.deepEqual(postsForTerm(dataset.posts, dataset.categories[0].id).map((item) => item.id), ['wp-900']);
   assert.equal(post.legacy.sourceId, 900);
   assert.equal(post.legacy.oldUrl, 'https://corbett.example/golden-post/');
   assert.equal(post.contentRef.identifier, 'cr-post-900');
