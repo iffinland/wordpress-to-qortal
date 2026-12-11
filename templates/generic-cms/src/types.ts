@@ -51,6 +51,7 @@ export interface CmsTemplateConfig {
     legacyManifestIdentifier: string;
     staleAfterDays: number;
     pageSize: number;
+    excludedSources?: Array<{ legacyId?: string; sourceUrl?: string; reason?: string }>;
   };
   navigation: CmsNavigationItem[];
   theme: CmsTheme;
@@ -103,6 +104,8 @@ export interface CmsContentItem {
   featuredImageSource?: 'explicit' | 'body' | 'wordpress' | 'published' | null;
   contentHash: string | null;
   native?: boolean;
+  collaborationPublisher?: string;
+  collaborationVersion?: string;
   /** True when the imported item is shown through a CMS edit overlay. */
   edited?: boolean;
   sourceKind?: 'cms-authored' | 'wordpress-imported' | 'wordpress-overlay';
@@ -150,6 +153,8 @@ export interface CmsDataset {
   loadedAt: string;
   fromCache?: boolean;
   cachedAt?: string | null;
+  /** True while further catalog stages (coauthors, direct QDN scan) are still loading. */
+  loadingMore?: boolean;
   message?: string;
   notices: CatalogNotice[];
   availability: {
@@ -188,7 +193,10 @@ export interface LoadedContent {
 }
 
 export interface ViewerIdentity {
-  role: 'owner' | 'reader';
+  role: 'owner' | 'coauthor' | 'reader';
+  canEdit?: boolean;
+  teamVerified?: boolean;
+  siteName?: string;
   owner: boolean;
   address: string;
   name: string;
@@ -223,7 +231,7 @@ export type ArchiveRoute = {
   page: number;
 };
 
-export type AdminSection = 'overview' | 'settings' | 'editor' | 'pages' | 'galleries' | 'taxonomy';
+export type AdminSection = 'authors' | 'imports' | 'overview' | 'settings' | 'editor' | 'post-new' | 'pages' | 'page-new' | 'galleries' | 'taxonomy' | 'categories' | 'tags' | 'media' | 'menus';
 
 export type AppRoute =
   | { kind: 'home' }
@@ -279,3 +287,4 @@ export interface SectionsDocument {
   sections: Array<{ slug: string; post_ids: string[] }>;
   home_hidden_ids: string[];
 }
+

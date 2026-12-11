@@ -139,6 +139,7 @@ export function createDraft(overrides = {}, now = Date.now()) {
     slugAliases: Array.isArray(overrides.slugAliases) ? [...overrides.slugAliases] : [],
     // Editing model: CMS-authored content or a WordPress-imported overlay.
     sourceKind: overrides.sourceKind === 'wordpress-overlay' ? 'wordpress-overlay' : 'cms-native',
+    sharedVersion: overrides.sharedVersion,
     sourceItemId: overrides.sourceItemId || null,
     sourceSlug: overrides.sourceSlug || '',
     sourceRef: overrides.sourceRef || null,
@@ -181,4 +182,5 @@ export function parseTerms(value) {
     .filter((entry, index, list) => list.findIndex((other) => other.toLowerCase() === entry.toLowerCase()) === index)
     .slice(0, 20);
 }
+
 

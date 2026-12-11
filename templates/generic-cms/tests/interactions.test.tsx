@@ -106,8 +106,8 @@ describe('owner-only administration interaction', () => {
     render(
       <GalleryAdmin identity={ownerIdentity} name="developer iffi" siteId="site" dataset={dataset} galleries={[]} onRefresh={() => undefined} />
     );
-    await waitFor(() => expect(screen.getByRole('button', { name: 'New gallery' })).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: 'New gallery' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add New Gallery' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Gallery' }));
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const files = Array.from({ length: 11 }, (_, index) => new File(['x'], 'image-' + index + '.png', { type: 'image/png' }));
     Object.defineProperty(input, 'files', { value: files, configurable: true });

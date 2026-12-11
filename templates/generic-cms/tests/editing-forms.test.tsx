@@ -30,8 +30,8 @@ describe('gallery editing', () => {
   it('keeps the published gallery slug when the title changes', async () => {
     stubNetwork();
     render(<GalleryAdmin identity={ownerIdentity} name="developer iffi" siteId="site" dataset={null} galleries={[gallery]} onRefresh={() => undefined} />);
-    await screen.findByRole('button', { name: 'New gallery' });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit / add batch' }));
+    await screen.findByRole('button', { name: 'Add New Gallery' });
+    fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
     const title = screen.getByLabelText('Gallery title') as HTMLInputElement;
     const slug = screen.getByLabelText('Slug') as HTMLInputElement;
     expect(slug.value).toBe('trip');
@@ -42,8 +42,8 @@ describe('gallery editing', () => {
   it('generates a full slug for a new gallery and avoids duplicates', async () => {
     stubNetwork();
     render(<GalleryAdmin identity={ownerIdentity} name="developer iffi" siteId="site" dataset={null} galleries={[gallery]} onRefresh={() => undefined} />);
-    await screen.findByRole('button', { name: 'New gallery' });
-    fireEvent.click(screen.getByRole('button', { name: 'New gallery' }));
+    await screen.findByRole('button', { name: 'Add New Gallery' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Gallery' }));
     const title = screen.getByLabelText('Gallery title') as HTMLInputElement;
     const slug = screen.getByLabelText('Slug') as HTMLInputElement;
     const typed = 'Trip';
@@ -58,8 +58,8 @@ describe('gallery editing', () => {
   it('edits captions, alt text, order and gallery membership without duplicating the gallery', async () => {
     stubNetwork();
     render(<GalleryAdmin identity={ownerIdentity} name="developer iffi" siteId="site" dataset={null} galleries={[gallery]} onRefresh={() => undefined} />);
-    await screen.findByRole('button', { name: 'New gallery' });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit / add batch' }));
+    await screen.findByRole('button', { name: 'Add New Gallery' });
+    fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
 
     const captions = screen.getAllByLabelText('Caption') as HTMLInputElement[];
     fireEvent.change(captions[0], { target: { value: 'First updated' } });

@@ -231,6 +231,7 @@ export function mergeOverlayCatalog(dataset, overlay) {
     const target = original.type === 'page' ? pages : posts;
     const index = target.findIndex((item) => String(item.id) === String(original.id));
     if (index < 0) continue;
+    if (entry.state === 'deleted') { target.splice(index,1); continue; }
     const edited = {
       ...target[index],
       title: String(entry.title || target[index].title),
@@ -238,7 +239,7 @@ export function mergeOverlayCatalog(dataset, overlay) {
       categoryIds: Array.isArray(entry.category_ids) ? entry.category_ids.map(String) : target[index].categoryIds,
       tagIds: Array.isArray(entry.tag_ids) ? entry.tag_ids.map(String) : target[index].tagIds,
       contentRef: entry.content || target[index].contentRef,
-      sourceContentRef: target[index].contentRef || null,
+      sourceContentRef: target[index].sourceContentRef || target[index].contentRef || null,
       contentHash: entry.content_hash || target[index].contentHash,
       featuredImageRef: entry.featured_image !== undefined ? normalizeFeaturedImage(entry.featured_image) : target[index].featuredImageRef,
       featuredImageUrl: entry.featured_image_url !== undefined ? entry.featured_image_url : target[index].featuredImageUrl,
@@ -302,3 +303,4 @@ export function overlayTakenSlugs(overlay) {
   }
   return set;
 }
+

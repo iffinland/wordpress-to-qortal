@@ -55,7 +55,7 @@ async function openNativeEditor(config?: any) {
       onRefresh={() => undefined}
     />
   );
-  await screen.findByRole('button', { name: 'New post' });
+  await screen.findByRole('button', { name: 'Add New Post' });
   fireEvent.click(screen.getByRole('button', { name: 'Edit CMS existing' }));
   await screen.findByLabelText('Title');
 }
@@ -221,7 +221,7 @@ describe('file attachments through the real editor and confirmation dialog', () 
     await openNativeEditor();
     fireEvent.click(screen.getByRole('button',{name:'← All posts'}));
     if(source==='new') {
-      fireEvent.click(screen.getByRole('button',{name:'New post'}));
+      fireEvent.click(screen.getByRole('button',{name:'Add New Post'}));
       fireEvent.change(screen.getByLabelText('Title'),{target:{value:'Video post'}});
     } else {
       fireEvent.click(screen.getByRole('button',{name:'Edit Hello Qortal'}));

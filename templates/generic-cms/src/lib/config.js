@@ -1,3 +1,4 @@
+import { validateExcludedSources } from './excludedSources.js';
 import { buildThemePalette } from './theme.js';
 import { TEMPLATE_IDS } from './template.js';
 
@@ -81,6 +82,7 @@ export function validateCmsConfig(config) {
     if (!Number.isFinite(Number(config.content.pageSize)) || Number(config.content.pageSize) < 1) {
       errors.push('content.pageSize must be a positive number.');
     }
+    errors.push(...validateExcludedSources(config.content.excludedSources));
     if (!Number.isFinite(Number(config.content.staleAfterDays)) || Number(config.content.staleAfterDays) < 1) {
       errors.push('content.staleAfterDays must be a positive number.');
     }
@@ -108,3 +110,4 @@ export function themeStyle(config, resolvedMode = 'dark') {
     '--qms-max-width': theme.maxWidth || '1120px'
   };
 }
+

@@ -78,7 +78,7 @@ async function renderEditor(target: CmsDataset = datasetWith(), config?: any) {
       config={config}
     />
   );
-  await screen.findByRole('button', { name: 'New post' });
+  await screen.findByRole('button', { name: 'Add New Post' });
 }
 
 function typeTitle(input: HTMLInputElement, value: string) {
@@ -91,7 +91,7 @@ describe('slug generation in the rendered editor', () => {
   it('generates the full slug while typing character by character', async () => {
     stubNetwork();
     await renderEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
     const title = screen.getByLabelText('Title') as HTMLInputElement;
     const slug = screen.getByLabelText('Slug') as HTMLInputElement;
 
@@ -103,7 +103,7 @@ describe('slug generation in the rendered editor', () => {
   it('handles a pasted title and Estonian letters consistently', async () => {
     stubNetwork();
     await renderEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
     const title = screen.getByLabelText('Title') as HTMLInputElement;
     const slug = screen.getByLabelText('Slug') as HTMLInputElement;
     fireEvent.change(title, { target: { value: 'Põhja-Tallinn õäöüšž' } });
@@ -115,7 +115,7 @@ describe('slug generation in the rendered editor', () => {
   it('stops auto-updating after a manual slug edit and supports Regenerate', async () => {
     stubNetwork();
     await renderEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
     const title = screen.getByLabelText('Title') as HTMLInputElement;
     const slug = screen.getByLabelText('Slug') as HTMLInputElement;
 
@@ -131,7 +131,7 @@ describe('slug generation in the rendered editor', () => {
   it('adds a deterministic suffix for duplicate titles across imported content', async () => {
     stubNetwork();
     await renderEditor(datasetWith({ duplicate: 'teine-test-post' }));
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Teine test post' } });
     expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('teine-test-post-2');
   });
@@ -178,7 +178,7 @@ describe('editing imported WordPress content', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit Hello Qortal' }));
     const title = await screen.findByLabelText('Title') as HTMLInputElement;
     expect(title.value).toBe('Hello Qortal');
-    expect(screen.getByText(/WordPress-imported post · local edit overlay/)).toBeTruthy();
+    expect(screen.getByText(/Shared\/imported content · edit overlay/)).toBeTruthy();
     expect(screen.getByText(/Editing WordPress source #42/)).toBeTruthy();
     expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('hello-qortal');
   });
@@ -268,7 +268,7 @@ describe('featured images in the rendered editor', () => {
     stubNetwork();
     await renderEditor();
     expect(screen.getByText('Template vtest')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
     expect(screen.getByText(/Featured image is optional/)).toBeTruthy();
     expect(screen.getByText(/first suitable image in your post will be used automatically/)).toBeTruthy();
     expect(screen.getByText(/published without a featured image/)).toBeTruthy();
@@ -277,7 +277,7 @@ describe('featured images in the rendered editor', () => {
   it('selects an existing QDN image, previews it and keeps it across a draft reload', async () => {
     stubNetwork();
     await renderEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Featured post' } });
     fireEvent.click(screen.getByRole('button', { name: 'Choose featured image' }));
     const picker = screen.getByRole('dialog', { name: 'Featured image' });
@@ -410,7 +410,7 @@ describe('author defaults and taxonomy suggestions in the rendered editor', () =
       ...cmsConfig,
       site: { ...cmsConfig.site, publicAuthor: 'Configured Author' }
     });
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
     const author = screen.getByLabelText('Author') as HTMLInputElement;
     expect(author.value).toBe('Configured Author');
     fireEvent.change(author, { target: { value: 'Manual Override' } });
@@ -424,19 +424,24 @@ describe('author defaults and taxonomy suggestions in the rendered editor', () =
     await waitFor(() => expect((screen.getByLabelText('Author') as HTMLInputElement).value).toBe('Fixture Editor'));
   });
 
-  it('exposes existing categories and tags as suggestions', async () => {
+  it('offers existing categories as a checklist and tags with add and remove', async () => {
     stubNetwork();
     await renderEditor();
-    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
-    const categories = screen.getByLabelText('Categories (comma separated)') as HTMLInputElement;
-    expect(categories.getAttribute('list')).toBe('categories-options');
-    expect(document.querySelectorAll('#categories-options option').length).toBe(dataset.categories.length);
-    expect(document.querySelectorAll('#tags-options option').length).toBe(dataset.tags.length);
-    const suggestion = document.querySelector('.taxonomy-suggestions .chip-button') as HTMLButtonElement | null;
-    if (suggestion) {
-      fireEvent.click(suggestion);
-      expect(categories.value.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Add New Post' }));
+    const checklist = screen.getByRole('list', { name: 'Categories' });
+    const boxes = within(checklist).getAllByRole('checkbox') as HTMLInputElement[];
+    expect(boxes.length).toBe(dataset.categories.length);
+    if (boxes.length) {
+      fireEvent.click(boxes[0]);
+      expect(boxes[0].checked).toBe(true);
     }
+    expect(document.querySelectorAll('#wpa-tag-options option').length).toBe(dataset.tags.length);
+    fireEvent.change(screen.getByLabelText('Add New Tag'), { target: { value: 'alpha, beta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const tags = screen.getByRole('list', { name: 'Tags' });
+    expect(within(tags).getAllByRole('listitem').length).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove term: alpha' }));
+    expect(within(tags).getAllByRole('listitem').length).toBe(1);
   });
 });
 

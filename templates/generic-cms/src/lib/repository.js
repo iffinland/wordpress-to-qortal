@@ -1,3 +1,5 @@
+import { createSourceDenylist } from './excludedSources.js';
+import { withCollaboration } from './collaborativeRepository.js';
 import { standaloneSiteId } from './contentDiscovery.js';
 import {
   CatalogError,
@@ -16,6 +18,8 @@ import { mergeOverlayCatalog, readOverlay, OVERLAY_IDENTIFIER } from './overlay.
 import { resolveBySlug } from './slug.js';
 
 const MANIFEST_TIMEOUT_MS = 7000;
+// Galleries and sections are optional: they may not hold the page for long.
+const OPTIONAL_TIMEOUT_MS = 6000;
 const CACHE_SCHEMA = 'qms-cms-dataset-cache@2';
 
 function normalizedName(value) {
@@ -90,7 +94,7 @@ async function fetchJson(url) {
   return await response.json();
 }
 
-export function createCmsRepository(config, options = {}) {
+export function createBaseCmsRepository(config, options = {}) {
   const query = options.query
     || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams());
   const requestedSource = String(options.source || query.get('source') || config.content.source || 'qdn');
@@ -98,7 +102,7 @@ export function createCmsRepository(config, options = {}) {
   const source = requestedSource === 'fixture' && !devMode ? 'qdn' : requestedSource;
   // Visitor query parameters must never select a different QDN identity for
   // catalog reads; only the hosting context or published config may.
-  const hosted = discoverHostedQdnResource({
+  const hosted = options.trustedPublisher ? {name:options.trustedPublisher,service:'DOCUMENT',identifier:'default'} : discoverHostedQdnResource({
     name: config.deployment?.name || config.site.ownerName || '',
     service: config.deployment?.service || 'APP',
     identifier: config.deployment?.identifier || 'default'
@@ -239,20 +243,27 @@ export function createCmsRepository(config, options = {}) {
     const cached = cacheBindings
       .map((binding) => readCache(cacheKey(binding), binding))
       .find(Boolean) || null;
-    // Read the CMS supplement before the imported manifest. A valid native
-    // index is sufficient for the homepage even when no QMS import exists.
-    const nativeAttempt = source === 'fixture' ? null : await readNativeSupplement();
+    // The CMS supplement, the imported manifest and the owner overlay are read
+    // at once: on a cold node each read waits on peers, so a chain of them is
+    // what a visitor waits for. A valid native index is sufficient for the
+    // homepage even when no QMS import exists.
+    const nativePromise = source === 'fixture' || options.importOnly ? null : readNativeSupplement();
+    const manifestPromise = source === 'fixture'
+      ? fetchJson(fixtureManifestUrl).then((raw) => ({ raw, identifier: 'fixture' }))
+      : loadQdnManifest();
+    manifestPromise.catch(() => {});
+    const overlayPromise = source === 'fixture' || options.importOnly ? null : fetchQdnResource(
+      { service: 'DOCUMENT', name: manifestName, identifier: OVERLAY_IDENTIFIER },
+      MANIFEST_TIMEOUT_MS
+    );
+    overlayPromise?.catch(() => {});
+    // The native index is awaited only where it is merged, so the imported
+    // indexes are read without waiting for it.
+    let nativeAttempt = null;
     try {
-      let raw;
-      let identifier;
-      if (source === 'fixture') {
-        raw = await fetchJson(fixtureManifestUrl);
-        identifier = 'fixture';
-      } else {
-        const loaded = await loadQdnManifest();
-        raw = loaded.raw;
-        identifier = loaded.identifier;
-      }
+      const loaded = await manifestPromise;
+      const raw = loaded.raw;
+      const identifier = loaded.identifier;
       manifestIdentifier = identifier;
       normalizedManifest = normalizeManifest(raw, { siteDefaults, expectedName: source === 'fixture' ? '' : manifestName });
       if (source !== 'fixture' && String(normalizedManifest.site?.id || '') !== String(config.site.id || '')) {
@@ -264,8 +275,10 @@ export function createCmsRepository(config, options = {}) {
         siteDefaults,
         now: Date.now(),
         staleAfterMs,
+        denylist: createSourceDenylist(config.content.excludedSources),
         cache: cached ? { ...cached.dataset, cachedAt: cached.cachedAt } : null
       });
+      nativeAttempt = nativePromise ? await nativePromise : null;
       if (source !== 'fixture' && dataset.state === 'error'
         && nativeAttempt && nativeAttempt.ok && nativeAttempt.index.entries.length > 0) {
         // The imported dataset is unusable, but the CMS supplement is valid.
@@ -283,11 +296,8 @@ export function createCmsRepository(config, options = {}) {
         // Owner edits of imported content are a separate versioned overlay.
         // Imported resources are never modified; a sync rebuild cannot erase
         // these edits because they live in CMS-owned resources.
-        try {
-          const overlayRaw = await fetchQdnResource(
-            { service: 'DOCUMENT', name: manifestName, identifier: OVERLAY_IDENTIFIER },
-            MANIFEST_TIMEOUT_MS
-          );
+        if (overlayPromise) try {
+          const overlayRaw = await overlayPromise;
           const overlayRead = readOverlay(overlayRaw);
           if (overlayRead.ok) dataset = mergeOverlayCatalog(dataset, overlayRead.overlay);
           else {
@@ -313,6 +323,8 @@ export function createCmsRepository(config, options = {}) {
       }
       return dataset;
     } catch (error) {
+      // readNativeSupplement never rejects; it reports its own state.
+      if (!nativeAttempt && nativePromise) nativeAttempt = await nativePromise;
       if (nativeAttempt && nativeAttempt.ok && Array.isArray(nativeAttempt.index.entries) && nativeAttempt.index.entries.length > 0) {
         if (cached) {
           const notices = [
@@ -439,7 +451,7 @@ export function createCmsRepository(config, options = {}) {
           }
         }
 
-        if (source !== 'fixture') {
+        if (source !== 'fixture' && !options.importOnly) {
           try {
             const payload = await fetchQdnResource(
               { service: 'DOCUMENT', name: manifestName, identifier: SEARCH_INDEX_IDENTIFIER },
@@ -486,7 +498,7 @@ export function createCmsRepository(config, options = {}) {
       try {
         const raw = await fetchQdnResource(
           { service: 'DOCUMENT', name: manifestName, identifier: GALLERY_CATALOG_IDENTIFIER },
-          MANIFEST_TIMEOUT_MS
+          OPTIONAL_TIMEOUT_MS
         );
         return readGalleryCatalog(raw);
       } catch {
@@ -499,7 +511,7 @@ export function createCmsRepository(config, options = {}) {
       try {
         const raw = await fetchQdnResource(
           { service: 'DOCUMENT', name: manifestName, identifier: SECTIONS_IDENTIFIER },
-          MANIFEST_TIMEOUT_MS
+          OPTIONAL_TIMEOUT_MS
         );
         return readSections(raw, config.site.id);
       } catch {
@@ -522,4 +534,10 @@ export function createCmsRepository(config, options = {}) {
       return { ...content, html };
     }
   };
+}
+
+
+export function createCmsRepository(config, options = {}) {
+  const base=createBaseCmsRepository(config,options);
+  return withCollaboration(base,config,options,createBaseCmsRepository);
 }

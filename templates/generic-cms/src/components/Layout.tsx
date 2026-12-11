@@ -1,3 +1,4 @@
+import { canEditContent } from '../lib/ownership.js';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AppRoute, CmsTemplateConfig, ViewerIdentity } from '../types';
@@ -56,7 +57,8 @@ export function Layout(props: {
   onConnectOwner?: () => void;
   onRetryIdentity?: () => void;
 }) {
-  const owner = Boolean(props.viewer && props.viewer.owner && props.viewer.nameRecordStatus === 'verified');
+  // The verified owner and approved coauthors reach Admin.
+  const owner = canEditContent(props.viewer);
   const navigation = withCoreLinks(publicNavigation(props.config, owner, Boolean(props.hasGalleries)));
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatFallback, setChatFallback] = useState<{ link: string; message: string } | null>(null);

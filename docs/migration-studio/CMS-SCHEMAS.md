@@ -129,6 +129,79 @@ Entries use the same shape as QMS index entries. Content resources use
 indexes. Imported content wins a slug collision; the editor blocks such a slug
 before publication.
 
+### Owner catalog overrides and the media library
+
+The owner's native index may also carry two optional fields. Older readers
+ignore them.
+
+```json
+{
+  "overrides": {
+    "categories": {
+      "category:12": { "name": "New name", "slug": "new-name" },
+      "category:13": { "deleted": true, "name": "Old term", "slug": "old-term" }
+    },
+    "tags": {},
+    "media": {
+      "IMAGE/<name>/<identifier>": { "title": "Title", "alt": "Alternative text" },
+      "IMAGE/<name>/<other>": { "deleted": true }
+    }
+  },
+  "media": [
+    {
+      "service": "IMAGE",
+      "name": "<name>",
+      "identifier": "qms-cms-img-...",
+      "title": "Uploaded file",
+      "mime_type": "image/png",
+      "uploaded_at": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+- `overrides.categories` and `overrides.tags` rename, re-slug or hide a term
+  by its id, including imported terms. A hidden term disappears from the
+  site and from every item's term list. Its name is kept so the admin can
+  list it under Hidden and restore it.
+- `overrides.media` sets the title and alternative text of a media file, or
+  removes it from the media library and the site catalog.
+- `media` lists the files uploaded through the Media Library, so they stay in
+  the library after a reload.
+- The imported QDN resources are never rewritten. Only the site owner's index
+  applies overrides; a coauthor's index adds content only.
+
+## qms-cms-coauthors@1 and qms-cms-imports@1
+
+Resources:
+
+- `DOCUMENT / <site name> / qms-cms-coauthors`, published by the site owner.
+- `DOCUMENT / <coauthor> / qms-<site hash>-qms-cms-imports`, published by each
+  coauthor. It lists the Publisher catalogs that coauthor connects to the
+  site. `<site hash>` is the first 20 hex characters of the SHA-256 of the
+  lowercased site name.
+
+```json
+{
+  "schema": "qms-cms-coauthors@1",
+  "version": 1,
+  "canonical_site_name": "<site name>",
+  "owner_address": "Q...",
+  "revision": 2,
+  "authors": [{ "name": "Writer", "address": "Q..." }]
+}
+```
+
+- The owner manages the coauthor list on the Users screen. Each name is
+  pinned to its address when the list is published.
+- A coauthor publishes editorial documents under their own name: the native
+  index, the edit overlay, galleries, sections and settings. Each uses the
+  same `qms-<site hash>-<identifier>` form, so one name can work on several
+  sites.
+- The site merges the content of every active coauthor. Removing a coauthor
+  removes their content from the merged catalog at the next refresh. Their
+  QDN resources stay under their own name.
+
 ## qms-cms-gallery@1
 
 Resource: `DOCUMENT / <name> / qms-cms-galleries`

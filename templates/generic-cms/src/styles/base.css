@@ -1082,3 +1082,11 @@ input {
   }
 }
 
+
+.catalog-loading-more {
+  margin: 0 auto;
+  max-width: 72rem;
+  padding: 0.35rem 1rem;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}

@@ -1,7 +1,10 @@
+import { loadCollaborativeSettings, readCatalogSnapshot, readSettingsCache, writeSettingsCache } from './lib/collaborativeRepository.js';
 import { ContentConnectionPanel } from './components/ContentConnectionPanel';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
 import { StateNotice } from './components/StateNotice';
+import { UpdateDialog } from './components/UpdateDialog';
+import { useCmsUpdate } from './lib/useCmsUpdate';
 // Admin code (TipTap editor, publishing UI) is a separate chunk so public
 // visitors never download it.
 const AdminPage = lazy(() => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })));
@@ -9,18 +12,17 @@ import { GalleryPage } from './pages/GalleryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { baseCmsConfig, loadRuntimeCmsConfig, templateVersion } from './config/cmsConfig';
 import { getSiteTemplate } from './templates/registry';
-import { UpdateDialog } from './components/UpdateDialog';
-import { useCmsUpdate } from './lib/useCmsUpdate';
 import { useHashRoute } from './hooks/useHashRoute';
 import { previousAndNext } from './lib/archive.js';
 import { createCmsRepository } from './lib/repository.js';
 import { routeKey } from './lib/routes.js';
 import { tokenizeQuery } from './lib/search.js';
 import { resolveBySlug } from './lib/slug.js';
-import { connectOwnerAccount, discoverHostedQdnName, revalidateViewerIdentity, resolveViewerIdentity } from './lib/qortal.js';
+import { clearCatalogReadCache, connectOwnerAccount, discoverHostedQdnName, revalidateViewerIdentity, resolveViewerIdentity } from './lib/qortal.js';
 import { applyThemeToDocument, readStoredTheme, resolveThemeMode, writeStoredTheme } from './lib/theme.js';
 import { loadPublishedSettings, applyPublishedSettings } from './lib/authoring.js';
 import { removeTemplatePlaceholders } from './lib/settings.js';
+import { ownerCatalogNotices } from './lib/catalogNotices.js';
 import type { AppRoute, CmsContentItem, CmsDataset, Gallery, LoadedContent, SectionsDocument, ViewerIdentity } from './types';
 
 function titleForRoute(route: AppRoute): string {
@@ -44,14 +46,17 @@ export function App() {
   const [configNotice, setConfigNotice] = useState('');
   const [contentDiscovery, setContentDiscovery] = useState<any>(null);
   const [connectionReload, setConnectionReload] = useState(0);
-  const [publishedSettings, setPublishedSettings] = useState<unknown>(null);
+  const [configReady, setConfigReady] = useState(false);
+  const initialName = useMemo(() => discoverHostedQdnName(baseCmsConfig.admin.qdnName || ''), []);
+  const [publishedSettings, setPublishedSettings] = useState<unknown>(() => readSettingsCache(initialName));
   const [previewSettings, setPreviewSettings] = useState<unknown>(null);
   const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>(() => readStoredTheme(typeof localStorage === 'undefined' ? null : localStorage) as any);
   const [prefersDark, setPrefersDark] = useState(true);
   const [identity, setIdentity] = useState<ViewerIdentity | null>(null);
   const [identityLoading, setIdentityLoading] = useState(true);
   const [identityNotice, setIdentityNotice] = useState('');
-  const [dataset, setDataset] = useState<CmsDataset | null>(null);
+  // The last complete catalog of this site is shown at once while QDN is read again.
+  const [dataset, setDataset] = useState<CmsDataset | null>(() => readCatalogSnapshot(initialName) as CmsDataset | null);
   const [loading, setLoading] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
   const [galleries, setGalleries] = useState<Gallery[]>([]);
@@ -62,17 +67,20 @@ export function App() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [detailRetry, setDetailRetry] = useState(0);
-
   const updates = useCmsUpdate(templateVersion);
+
   const hostedName = useMemo(() => discoverHostedQdnName(cmsConfig.admin.qdnName || ''), [cmsConfig.admin.qdnName]);
+  // Content identity only: published settings change how the site looks, not
+  // which catalog is read, so they never restart the catalog load.
+  const contentConfig = useMemo(() => hostedName
+    ? { ...cmsConfig, site: removeTemplatePlaceholders(cmsConfig.site, hostedName) }
+    : cmsConfig, [cmsConfig, hostedName]);
   const effectiveConfig = useMemo(() => {
-    const base = hostedName
-      ? { ...cmsConfig, site: removeTemplatePlaceholders(cmsConfig.site, hostedName) }
-      : cmsConfig;
-    const withPublished = applyPublishedSettings(base, publishedSettings, hostedName);
+    const withPublished = applyPublishedSettings(contentConfig, publishedSettings, hostedName);
     return applyPublishedSettings(withPublished, previewSettings, hostedName);
-  }, [cmsConfig, publishedSettings, previewSettings, hostedName]);
-  const repository = useMemo(() => createCmsRepository(effectiveConfig), [effectiveConfig]);
+  }, [contentConfig, publishedSettings, previewSettings, hostedName]);
+  const repository = useMemo(() => createCmsRepository(contentConfig), [contentConfig]);
+  const detailKey = useRef('');
   const template = useMemo(
     () => getSiteTemplate(effectiveConfig.appearance && effectiveConfig.appearance.template),
     [effectiveConfig.appearance && effectiveConfig.appearance.template]
@@ -80,19 +88,38 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
-    loadRuntimeCmsConfig().then(async (loaded) => {
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    setConfigReady(false);
+    loadRuntimeCmsConfig().then((loaded) => {
       if (cancelled) return;
+      const name = discoverHostedQdnName(loaded.config.admin.qdnName || '');
+      // The catalog starts as soon as its content identity is known; settings
+      // are read alongside it and only restyle the page when they arrive.
       setCmsConfig(loaded.config);
       setConfigSource(loaded.source);
-      setConfigNotice(loaded.notice);
+      setConfigNotice(loaded.notice || '');
       setContentDiscovery(loaded.discovery || null);
-      const name = discoverHostedQdnName(loaded.config.admin.qdnName || '');
-      const settings = await loadPublishedSettings(name);
-      if (cancelled) return;
-      if (settings.ok && settings.settings) setPublishedSettings(settings.settings);
-      else if (!settings.ok) setConfigNotice((current) => current || 'Published settings could not be read: ' + settings.errors.join(' '));
+      setConfigReady(true);
+      const readSettings = (attempt: number) => {
+        loadCollaborativeSettings(name).then((settings: any) => {
+          if (cancelled) return;
+          if (settings.ok) {
+            setPublishedSettings(settings.settings);
+            writeSettingsCache(name, settings.document);
+            return;
+          }
+          // A slow coauthor document is tried once more a little later.
+          if (attempt === 0) { retry = setTimeout(() => readSettings(1), 8000); return; }
+          if (!loaded.notice) setConfigNotice('Published settings could not be read: ' + settings.errors.join(' '));
+        }).catch((error: Error) => {
+          if (cancelled) return;
+          if (attempt === 0) retry = setTimeout(() => readSettings(1), 8000);
+          else if (!loaded.notice) setConfigNotice('Published settings could not be read: ' + error.message);
+        });
+      };
+      readSettings(0);
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; if (retry) clearTimeout(retry); };
   }, [connectionReload]);
 
   useEffect(() => {
@@ -110,9 +137,12 @@ export function App() {
   }, [themeMode, prefersDark]);
 
   useEffect(() => {
+    if (!configReady) return;
     let cancelled = false;
     setLoading(true);
-    repository.loadDataset(reloadToken > 0).then((next) => {
+    // Each stage of the catalog is shown as soon as it is known.
+    const onUpdate = (next: CmsDataset) => { if (!cancelled) { setDataset(next); setLoading(false); } };
+    repository.loadDataset(reloadToken > 0, { onUpdate }).then((next: CmsDataset) => {
       if (!cancelled) { setDataset(next); setLoading(false); }
     }).catch((error: Error) => {
       if (!cancelled) {
@@ -128,21 +158,23 @@ export function App() {
       }
     });
     return () => { cancelled = true; };
-  }, [reloadToken, repository]);
+  }, [reloadToken, repository, configReady]);
 
   useEffect(() => {
+    if (!configReady) return;
     let cancelled = false;
     setGalleriesLoading(true);
-    repository.loadGalleries().then((result) => {
+    repository.loadGalleries().then((result: any) => {
       if (!cancelled) {
         setGalleries(result.ok ? result.catalog.galleries : []);
         setGalleriesLoading(false);
       }
     }).catch(() => { if (!cancelled) { setGalleries([]); setGalleriesLoading(false); } });
     return () => { cancelled = true; };
-  }, [repository, reloadToken]);
+  }, [repository, reloadToken, configReady]);
 
   useEffect(() => {
+    if (!configReady) return;
     let cancelled = false;
     Promise.resolve(typeof repository.loadSections === 'function' ? repository.loadSections() : { ok: true, doc: null, errors: [] as string[] }).then((result: { ok: boolean; doc: SectionsDocument | null; errors: string[] }) => {
       if (cancelled) return;
@@ -150,7 +182,7 @@ export function App() {
       setSections(result.ok ? (result.doc as SectionsDocument | null) : null);
     }).catch(() => { if (!cancelled) setSections(null); });
     return () => { cancelled = true; };
-  }, [repository, reloadToken]);
+  }, [repository, reloadToken, configReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,35 +197,47 @@ export function App() {
   }, [hostedName]);
 
   useEffect(() => {
-    if (!dataset || (route.kind !== 'post' && route.kind !== 'page')) {
+    if (!configReady || !dataset || (route.kind !== 'post' && route.kind !== 'page')) {
       setDetailItem(null); setDetailContent(null); setDetailLoading(false); setDetailError('');
       return;
     }
     let cancelled = false;
     const kind = route.kind;
     const slug = route.slug;
-    setDetailLoading(true); setDetailError(''); setDetailContent(null); setDetailItem(null);
+    const routeId = kind + ':' + slug + ':' + detailRetry;
+    setDetailError('');
+    // A later catalog stage does not blank an article that is already shown.
+    if (!detailKey.current.startsWith(routeId + '|')) { setDetailLoading(true); setDetailContent(null); setDetailItem(null); detailKey.current = ''; }
     (async () => {
       try {
         const item = kind === 'post' ? await repository.findPost(slug) : await repository.findPage(slug);
         if (cancelled) return;
         setDetailItem(item);
-        if (!item) { setDetailLoading(false); return; }
+        if (!item) { detailKey.current = ''; setDetailContent(null); setDetailLoading(false); return; }
+        const key = routeId + '|' + [item.id, item.contentRef?.name, item.contentRef?.identifier, item.collaborationVersion, item.updatedAt].join('|');
+        if (key === detailKey.current) { setDetailLoading(false); return; }
         const content = await repository.loadContent(item);
-        if (!cancelled) { setDetailContent(content); setDetailLoading(false); }
+        if (!cancelled) { detailKey.current = key; setDetailContent(content); setDetailLoading(false); }
       } catch (error) {
-        if (!cancelled) { setDetailError(error instanceof Error ? error.message : String(error)); setDetailLoading(false); }
+        if (!cancelled) { detailKey.current = ''; setDetailError(error instanceof Error ? error.message : String(error)); setDetailLoading(false); }
       }
     })();
     return () => { cancelled = true; };
-  }, [dataset, route.kind, route.kind === 'post' || route.kind === 'page' ? route.slug : '', detailRetry, repository]);
+  }, [dataset, route.kind, route.kind === 'post' || route.kind === 'page' ? route.slug : '', detailRetry, repository, configReady]);
 
   useEffect(() => {
     const label = titleForRoute(route);
     document.title = label ? label + ' | ' + effectiveConfig.site.title : effectiveConfig.site.title;
   }, [routeKey(route), effectiveConfig.site.title]);
 
-  const site = dataset ? dataset.site : {
+  // Published settings restyle a catalog value only where the catalog itself
+  // fell back to the build default.
+  const site = dataset ? {
+    ...dataset.site,
+    ...Object.fromEntries((['title', 'tagline', 'description', 'publicAuthor'] as const)
+      .filter((field) => (dataset.site as any)[field] === (contentConfig.site as any)[field] || ((dataset.site as any)[field] || '') === '')
+      .map((field) => [field, (effectiveConfig.site as any)[field] ?? (dataset.site as any)[field]]))
+  } : {
     id: effectiveConfig.site.id, title: effectiveConfig.site.title, tagline: effectiveConfig.site.tagline,
     description: effectiveConfig.site.description, ownerName: effectiveConfig.site.ownerName, publicAuthor: effectiveConfig.site.publicAuthor
   };
@@ -236,6 +280,7 @@ export function App() {
   };
 
   const refresh = () => {
+    clearCatalogReadCache();
     setConnectionReload((value) => value + 1);
     setReloadToken((value) => value + 1);
   };
@@ -265,8 +310,10 @@ export function App() {
     return <NotFoundPage />;
   }
 
-  const showGlobalNotice = dataset && (dataset.state === 'partial' || dataset.state === 'stale');
   const adminRequested = route.kind === 'admin';
+  // Catalog diagnostics are shown to the verified owner in Admin only. Public
+  // visitors never see stale-catalog or skipped-slug notices.
+  const ownerNotices = ownerCatalogNotices({ adminRequested, identity, dataset });
   // A native-only site legitimately has no WordPress import. That diagnostic is
   // kept in the dataset for Admin, but it must not occupy public pages.
   const publicCatalogNotices = dataset
@@ -276,6 +323,56 @@ export function App() {
     && (dataset.state === 'partial' || dataset.state === 'stale')
     && publicCatalogNotices.length > 0);
   const resolvedTheme = resolveThemeMode(themeMode, prefersDark);
+
+  const updateDialog = (
+    <UpdateDialog
+      state={updates.state}
+      open={updates.open}
+      onClose={updates.closePanel}
+      onCheck={() => updates.check(true)}
+      customized={configSource === 'runtime'}
+      hasPublishedSettings={Boolean(publishedSettings)}
+    />
+  );
+
+  if (adminRequested) {
+    // Administration is a full-screen workspace without the public header and footer.
+    return (
+      <>
+      <Suspense fallback={<div className="page" aria-busy="true"><StateNotice state="loading" title="Loading administration..." /></div>}>
+        <AdminPage
+          dataset={dataset}
+          loading={loading}
+          identity={identity}
+          identityLoading={identityLoading}
+          identityNotice={identityNotice}
+          section={route.section}
+          initialEditorId={route.id}
+          onRefresh={refresh}
+          settingsConfig={effectiveConfig}
+          qdnName={hostedName}
+          siteId={dataset ? dataset.site.id : effectiveConfig.site.id}
+          remoteSettings={publishedSettings}
+          onSettingsPreview={(draft) => setPreviewSettings(draft)}
+          onSettingsPublished={(settings) => setPublishedSettings(settings)}
+          sections={sections}
+          galleries={galleries}
+          galleriesLoading={galleriesLoading}
+          loadContent={loadContent}
+          onConnectOwner={connectOwner}
+          onRetryIdentity={retryIdentity}
+          toolbarExtra={<button type="button" className="wpa-bar__item" onClick={updates.openPanel}>{updates.state.showBadge ? 'Update available' : 'Check for updates'}</button>}
+          notices={<>
+            {ownerNotices ? <StateNotice state={ownerNotices.state} notices={ownerNotices.notices} compact /> : null}
+            {configNotice ? <StateNotice state="partial" compact message={configNotice} /> : null}
+            <ContentConnectionPanel config={effectiveConfig} discovery={contentDiscovery} identity={identity} onRefresh={refresh} />
+          </>}
+        />
+      </Suspense>
+      {updateDialog}
+      </>
+    );
+  }
 
   return (
     <>
@@ -299,40 +396,13 @@ export function App() {
       ) : null}
       onCheckUpdates={updates.openPanel}
     >
-      {adminRequested ? (
-        <>
-          {showGlobalNotice ? <StateNotice state={dataset.state === 'partial' ? 'partial' : 'stale'} notices={dataset.notices} compact /> : null}
-          {configNotice ? <StateNotice state="partial" compact message={configNotice} /> : null}
-          <Suspense fallback={<div className="page" aria-busy="true"><StateNotice state="loading" title="Loading administration..." /></div>}>
-          <ContentConnectionPanel config={effectiveConfig} discovery={contentDiscovery} identity={identity} onRefresh={refresh} />
-          <AdminPage
-          dataset={dataset}
-          loading={loading}
-          identity={identity}
-          identityLoading={identityLoading}
-          identityNotice={identityNotice}
-          section={route.section}
-          initialEditorId={route.id}
-          onRefresh={refresh}
-          settingsConfig={effectiveConfig}
-          qdnName={hostedName}
-          siteId={dataset ? dataset.site.id : effectiveConfig.site.id}
-          remoteSettings={publishedSettings}
-          onSettingsPreview={(draft) => setPreviewSettings(draft)}
-          onSettingsPublished={(settings) => setPublishedSettings(settings)}
-          sections={sections}
-          galleries={galleries}
-          galleriesLoading={galleriesLoading}
-          loadContent={loadContent}
-          onConnectOwner={connectOwner}
-          onRetryIdentity={retryIdentity}
-          />
-          </Suspense>
-        </>
-      ) : loading && !dataset ? (
+      {loading && !dataset ? (
         <div className="page" aria-busy="true"><StateNotice state="loading" title="Loading the QDN catalog..." message="Reading the manifest and indexes from QDN." /></div>
       ) : (
         <>
+          {dataset && dataset.loadingMore ? (
+            <p className="catalog-loading-more" role="status" aria-live="polite">{dataset.fromCache ? 'Showing the last loaded catalog while QDN is checked for updates...' : 'Loading more content from QDN...'}</p>
+          ) : null}
           {dataset && dataset.state === 'error' ? (
             <div className="page">
               <h1 className="visually-hidden">The catalog could not be loaded</h1>
@@ -346,15 +416,9 @@ export function App() {
         </>
       )}
     </Layout>
-    <UpdateDialog
-      state={updates.state}
-      open={updates.open}
-      onClose={updates.closePanel}
-      onCheck={() => updates.check(true)}
-      customized={configSource === 'runtime'}
-      hasPublishedSettings={Boolean(publishedSettings)}
-    />
+    {updateDialog}
     </>
   );
 }
+
 

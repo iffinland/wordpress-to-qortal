@@ -44,6 +44,8 @@ export function SettingsPanel(props: {
   remoteSettings: unknown;
   onPreview: (draft: unknown | null) => void;
   onPublished: (settings: unknown) => void;
+  /** general: identity, appearance and colors; menus: navigation only; all when omitted. */
+  view?: 'general' | 'menus';
 }) {
   const remote = useMemo(() => readSettingsDocument(props.remoteSettings), [props.remoteSettings]);
   const remoteRevision = remote.ok && remote.settings ? Number(remote.settings.revision) || 0 : 0;
@@ -145,7 +147,7 @@ export function SettingsPanel(props: {
 
   return (
     <section className="admin-section" aria-labelledby="settings-title">
-      <h2 id="settings-title">Site settings</h2>
+      <h2 id="settings-title">{props.view === 'menus' ? 'Menus' : props.view === 'general' ? 'General Settings' : 'Site settings'}</h2>
       <p className="muted">
         Published as a versioned QDN document: <code>DOCUMENT / {props.qdnName} / {SITE_SETTINGS_IDENTIFIER}</code>.
         Drafts stay local; nothing changes on QDN until you confirm publication.
@@ -156,22 +158,22 @@ export function SettingsPanel(props: {
       {!confirming && state === 'failed' ? <StateNotice state="error" title="Settings were not published" message={message} /> : null}
       {!confirming && state === 'verified' ? <StateNotice state="partial" title="Settings published" message={message} /> : null}
 
-      <fieldset className="admin-fieldset">
+      {props.view !== 'menus' ? <fieldset className="admin-fieldset">
         <legend>Identity</legend>
         <label>Site title<input value={draft.site.title} maxLength={120} onChange={(event) => updateSite('title', event.target.value)} /></label>
         <label>Tagline<input value={draft.site.tagline} maxLength={200} onChange={(event) => updateSite('tagline', event.target.value)} /></label>
         <label>Description<textarea rows={3} value={draft.site.description} onChange={(event) => updateSite('description', event.target.value)} /></label>
         <label>Footer text (separate from the Qortal attribution)<textarea rows={2} value={draft.site.footerText} maxLength={500} onChange={(event) => updateSite('footerText', event.target.value)} /></label>
         <label>Public author name<input value={draft.site.publicAuthor} onChange={(event) => updateSite('publicAuthor', event.target.value)} /></label>
-      </fieldset>
+      </fieldset> : null}
 
-      <fieldset className="admin-fieldset">
+      {props.view !== 'general' ? <fieldset className="admin-fieldset">
         <legend>Navigation</legend>
         <NavigationEditor items={draft.navigation} pages={props.pages || []} onChange={(navigation) => { setDirty(true); setDraft((current: any) => ({ ...current, navigation })); }} />
         <p className="muted">The Admin link is never shown to visitors; it appears only after owner verification.</p>
-      </fieldset>
+      </fieldset> : null}
 
-      <fieldset className="admin-fieldset">
+      {props.view !== 'menus' ? <><fieldset className="admin-fieldset">
         <legend>Template</legend>
         <p className="muted">Templates change presentation only. Posts, pages, media, links and publishing stay exactly the same when you switch.</p>
         <div className="template-choice-grid">
@@ -208,7 +210,7 @@ export function SettingsPanel(props: {
           ))}
         </div>
         <p className="muted">Light mode uses an accessible light palette derived from these colors; the accent is preserved.</p>
-      </fieldset>
+      </fieldset></> : null}
 
       {dirty ? <p className="preview-banner" role="status">Unsaved settings changes. A local draft is not a published update.</p> : null}
       {message && !confirming ? <p className="admin-message" role="status" aria-live="polite">{message}</p> : null}
@@ -216,7 +218,7 @@ export function SettingsPanel(props: {
         <button type="button" className="button button--ghost" onClick={() => persistDraft(draft)}>Save local draft</button>
         <button type="button" className="button button--ghost" onClick={revertToPublished}>Revert to published</button>
         <button type="button" className="button button--ghost" onClick={togglePreview} aria-pressed={previewing}>{previewing ? 'Stop preview' : 'Preview draft'}</button>
-        <button type="button" className="button" onClick={requestPublish} disabled={state === 'publishing'}>Publish settings…</button>
+        <button type="button" className="button" onClick={requestPublish} disabled={state === 'publishing'}>{props.view === 'menus' ? 'Publish menus…' : 'Publish settings…'}</button>
       </div>
       {previewing ? <p className="preview-banner" role="status">Preview only — visitors do not see these settings.</p> : null}
 
