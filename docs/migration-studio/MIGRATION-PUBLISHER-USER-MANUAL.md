@@ -1,51 +1,59 @@
 # Migration Publisher user manual
 
-## Publisher 0.8.0-beta.2
+## Publisher 0.8.0-beta.3
 
-This guide describes Publisher **0.8.0-beta.2**, runtime-accepted from RC.1 on 2026-11-23 and distributed as the independent `publisher-v0.8.0-beta.2` ZIP release. Desktop 0.8.0-beta.2 and the Generic CMS package are unchanged by this Publisher release.
+This guide describes Publisher **0.8.0-beta.3**, runtime-accepted by the owner on 2026-12-11 and distributed as the independent `publisher-v0.8.0-beta.3` ZIP release. The Desktop DEB and the Generic CMS package are unchanged by this Publisher release.
+
+In short: load the ZIP, check the summary, press **Publish N items** and approve once in Hub. Confirmation then runs on its own.
 
 Migration Publisher publishes a QMS handoff in Qortal Hub. Hub handles wallet signing and network fee approval; the Publisher never asks for your seed, private key or wallet password.
 
 ## 1. Connect and load your package
 
-Open the Q-App in Qortal Hub. The active account is detected automatically. Hub may ask you to grant account access. **Retry connection** is available if access fails. No manual target-name entry is needed: the loaded package supplies the exact registered name and the account card checks its ownership. If you switch accounts, review the account shown and approve the selection again.
+Open the Q-App in Qortal Hub. The active account is detected automatically. Hub may ask you to grant account access. **Retry connection** is available if access fails. No manual target-name entry is needed: the loaded package supplies the exact registered name and the account card checks its ownership. If you switch accounts, review the account shown and press Publish again.
 
 Choose **Choose ZIP**, or drop the Publisher package exported by Qortal Migration Studio onto the package area. **Use an exported folder instead** opens an alternative folder picker. Select the complete folder containing `handoff.json`.
 
 ZIP and folder imports are limited to 512 MB and 12,000 archive entries. Import processing runs in a worker. The package directory is inspected before decompressed buffers are allocated, then payload hashes and dependencies are validated, including any nested CMS site archive. Do not edit an invalid package to force it through; export a new package from QMS.
 
-## 2. Review the items
+## 2. Review the items (optional)
 
-The resource list scrolls inside its own panel. Each row shows a title or file name, content type, readable size and status. **Details** reveals the QDN identity, file path, hash, dependencies, transaction and full status explanation.
+Every item is selected when the package loads. You do not need to open the item list to publish. **Review individual items** opens it. The resource list scrolls inside its own panel. Each row shows a title or file name, content type, readable size and status. **Details** reveals the QDN identity, file path, hash, dependencies, transaction and full status explanation.
 
 Search titles and files or filter by type and status. Filtering does not change the selection. The list renders up to 50 items per page; use its arrow controls for additional pages. **Select all** applies to the entire package, including items hidden by filters. **Clear** removes the whole selection.
 
-Selecting an item also selects its dependencies. Removing a required item removes its dependent items through the whole chain. Changing the package, selection or replacement permission clears publishing approval.
+Selecting an item also selects its dependencies. Removing a required item removes its dependent items through the whole chain.
 
 ## 3. Check existing content
 
-**Check QDN content**, or **Recheck pending** when previous uploads remain unresolved, only reads QDN. It never publishes or charges a fee.
+**Check again** only reads QDN. It never publishes or charges a fee. Use it after an earlier upload that is not confirmed yet.
 
 - **Ready:** the package is validated; this item can be considered for publication.
 - **Verified:** exact bytes were read back and matched the package hash. A stored result is checked again before a new publish operation.
 - **Sent to Hub:** an upload/signing request has started. Keep the page open.
-- **Awaiting confirmation:** the result is not yet verifiable. Use **Recheck pending**, which does not re-upload.
+- **Awaiting confirmation:** sent, but the network has not confirmed it yet. This is normal for a few minutes. **Check again** does not re-upload.
 - **Needs attention:** expand Details for the cause and next action.
 - **Declined:** the Hub request was declined.
 
 A node reporting missing or downloading data is not proof that a resource is new. The Publisher waits for an exact check rather than treating that condition as permission to overwrite it.
 
-Enable **Replace existing content** only when you intend to replace different content already published at the package's exact resource identities. Equal file size alone is never a verified match.
+When items already exist on QDN with different content, the publish card says how many and offers **Replace and publish**. **Replace existing content** under **Advanced options** does the same. Equal file size alone is never a verified match.
 
 ## 4. Publish and follow progress
 
-The publication card shows selected size, expected approval groups and a fee estimate. **Refresh fee estimate** reads the network fee when available. Hub shows the authoritative fee before approving a group.
+The publish card shows the site name, the number of items to publish, their size, the fee and the number of approvals Hub will ask for. The fee is the node's network fee per item times the number of items. If the node cannot be reached, the package estimate is shown instead. Hub shows the authoritative fee before you sign.
 
-Tick **I approve this selection**, then choose **Approve & publish**. The first click checks existing content and proceeds to new uploads in the same operation when all preconditions pass. The final message states how many items were sent to Hub, how many already matched and how many remain. Generating a receipt alone is not reported as a successful upload.
+Press **Publish N items**. The Publisher then:
 
-Publication uses `PUBLISH_MULTIPLE_QDN_RESOURCES` with up to 20 resources in each group. Independent ready resources are grouped together. A dependent resource waits until its prerequisites are verified, so an entire package cannot always share one approval window. The displayed number can decrease when preflight finds matching content already on QDN. Some Hub versions offer session permission to reduce repeated prompts; granting or declining that permission stays under your control.
+1. Checks QDN with one search for the site's name. Items that are not listed are new. Only items that already exist are read and compared, four at a time.
+2. Sends every item that needs publishing to Hub in **one request**, in dependency order: media, content, indexes, the site manifest, and the site last. A site of up to 200 items needs one approval. A larger site is split into groups of 200; Hub asks once per group, and the groups follow each other without waiting.
+3. Shows **Published** as soon as Hub has accepted the items, then confirms each item on QDN in the background (**Confirming on QDN · 37 of 51**). It reads each item back and compares it with the package hash. Confirmation never uploads anything again.
 
-During work, package, selection and approval controls are locked. Progress identifies checking, uploading or waiting for confirmation. Verification waits longer for larger batches. Pending or uncertain results pause continuation; the Publisher does not resend them on repeated publish attempts. Use the read-only recheck. Reloading is not a way to force another upload.
+Items do not wait for each other: QDN references use fixed service, name and identifier values, so a page can point to an image before the image is confirmed. A visitor in the first minute may see some items load a moment later.
+
+If Hub reports a failed item, it is marked **Needs attention** and is not resent automatically. If you decline in Hub, nothing is uploaded. If confirmation takes longer than 15 minutes, the Publisher says so; use **Check again** later. Items already sent are never uploaded twice, and repeated clicks or a reload do not resend them.
+
+When everything is confirmed, the button shows **Everything is published**.
 
 ## 5. Save the receipt and finish in QMS
 
@@ -57,4 +65,4 @@ If local recovery storage is unavailable, keep the page open and save the receip
 
 ## Validation and runtime acceptance
 
-The owner reported Runtime test passed for RC.1 on 2026-11-23 and authorized publication of the same ZIP. Automated checks cover publication behavior and the built app/import worker with a simulated Qortal bridge. For deployment checks, confirm the account card, first publish click, grouped approvals, pending rechecks and receipt import in your Hub.
+The owner tested 0.8.0-beta.3 in Qortal Hub on 2026-12-11: a 51-item package was published with one approval and confirmed in full. Automated checks cover publication behavior and the built app/import worker with a simulated Qortal bridge. For deployment checks, confirm the account card, the single approval, background confirmation, **Check again** and receipt import in your Hub.

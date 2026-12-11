@@ -1,5 +1,13 @@
 # Changelog
 
+## Migration Publisher 0.8.0-beta.3 — 2026-12-11
+
+- One Hub approval publishes the whole site in dependency order (up to 200 items per approval; larger sites in groups that follow each other without waiting). Earlier versions sent one dependency layer per approval and waited for chain confirmation between layers.
+- One QDN search replaces the per-item status check before upload; only existing items are read and compared, four at a time.
+- Confirmation runs in the background, in parallel and without pauses, and never uploads again.
+- Simplified publish card: site name, items, size, fee and the number of approvals; one Publish button; a clear Replace and publish prompt for changed items.
+- Owner runtime test passed in Qortal Hub (51 items, one approval). Desktop DEB and CMS are unchanged.
+
 ## Generic CMS 0.9.0-beta.6 — 2026-12-11
 
 - WordPress-style administration as its own full-screen workspace: toolbar, collapsible side menu, Dashboard, Posts and Pages list tables, the classic edit screen, Categories, Tags, Media Library, Galleries, Appearance → Menus, Users and Settings.
