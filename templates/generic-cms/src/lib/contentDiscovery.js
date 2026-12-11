@@ -213,6 +213,12 @@ export async function readContentConnection(hosting, read = fetchQdnResource) {
   return candidate;
 }
 
+/** The candidate with the latest generation time; ties keep listing order (newest first). */
+export function newestCatalog(candidates) {
+  const time = (candidate) => Date.parse(candidate?.generatedAt || "") || 0;
+  return candidates.reduce((best, candidate) => (time(candidate) > time(best) ? candidate : best), candidates[0]);
+}
+
 export async function discoverSiteContent(
   hosting,
   { read = fetchQdnResource, search = listPublisherDocuments, warm = false } = {},
@@ -306,14 +312,7 @@ export async function discoverSiteContent(
         message:
           "A newer imported catalog was found. The site keeps its current catalog until the owner chooses another one in Admin -> Content connection.",
       };
-    if (unreadable)
-      return {
-        status: "unavailable",
-        candidates,
-        message:
-          "Some imported catalogs could not be verified yet. Refresh the connection when QDN finishes loading; no other site was selected automatically.",
-      };
-    if (candidates.length === 1)
+    if (candidates.length === 1 && !unreadable)
       return {
         status: "connected",
         selected: candidates[0],
@@ -321,12 +320,36 @@ export async function discoverSiteContent(
         source: "discovery",
         message: "",
       };
-    if (candidates.length > 1)
+    // Several catalogs of this same owner, or one readable among unreadable
+    // ones: show the newest readable catalog instead of an empty site. Every
+    // candidate is published by the hosting name, so no foreign content is
+    // chosen. The owner can pin another one in Admin -> Content connection.
+    if (candidates.length > 0) {
+      const selected = newestCatalog(candidates);
+      const ownerNotice =
+        (candidates.length > 1
+          ? candidates.length + " imported catalogs were found under this name. "
+          : "") +
+        "The site shows the newest readable catalog" +
+        (selected.generatedAt ? " (generated " + selected.generatedAt.slice(0, 10) + ")" : "") +
+        "." +
+        (unreadable ? " Some catalogs could not be read yet." : "") +
+        " To show another one, choose it in Admin → Content connection.";
       return {
-        status: "ambiguous",
+        status: "connected",
+        selected,
+        candidates,
+        source: "discovery-newest",
+        message: ownerNotice,
+        ownerNotice,
+      };
+    }
+    if (unreadable)
+      return {
+        status: "unavailable",
         candidates,
         message:
-          "More than one imported site was found. The owner can choose the correct content catalog in Admin → Content connection.",
+          "Imported catalogs were found but none could be read yet. Refresh when QDN finishes loading.",
       };
     return {
       status: "empty",

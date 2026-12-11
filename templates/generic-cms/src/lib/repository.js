@@ -170,6 +170,12 @@ export function createBaseCmsRepository(config, options = {}) {
         failures.push(identifier + ': ' + (error && error.message ? error.message : String(error)));
       }
     }
+    if (identifiers.length === 0) {
+      throw new CatalogError(
+        'manifest-unselected',
+        'No imported content catalog is connected to ' + (manifestName || 'this site') + ' yet. If content was published under this name, the site owner can connect it in Admin → Content connection.'
+      );
+    }
     throw new CatalogError(
       'manifest-unavailable',
       'No CMS catalog manifest could be read for ' + (manifestName || 'this site') + '. Tried ' + failures.join('; ')

@@ -165,6 +165,19 @@ describe('CMS catalog loading without a QMS import manifest', () => {
     expect(dataset.message).toContain('CMS native index is invalid');
   });
 
+  it('says that no catalog is connected instead of listing an empty set of tried manifests', async () => {
+    vi.stubGlobal('fetch', qdnFetch({}));
+    const config = configFor();
+    config.content.manifestIdentifier = '';
+    config.content.legacyManifestIdentifier = '';
+    const dataset = await createCmsRepository(config, { source: 'qdn' }).loadDataset();
+
+    expect(dataset.state).toBe('error');
+    expect(dataset.message).toContain('No imported content catalog is connected to QortalDemo yet');
+    expect(dataset.message).toContain('Admin → Content connection');
+    expect(dataset.message).not.toContain('Tried');
+  });
+
   it('accepts the legacy site placeholder written by older CMS versions', async () => {
     vi.stubGlobal('fetch', qdnFetch({ native: nativeIndex({ site_id: 'site' }) }));
     const repository = createCmsRepository(configFor(), { source: 'qdn' });
