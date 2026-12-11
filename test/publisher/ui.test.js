@@ -156,6 +156,12 @@ async function setup(t, { session, wrongAccount = false } = {}) {
           owner: "Q" + (wrongAccount ? "B" : "A").repeat(33),
         },
       ];
+    if (p.action === "SEARCH_QDN_RESOURCES")
+      return [...uploaded].map((identifier) => ({
+        name: "AuditSite",
+        service: "DOCUMENT",
+        identifier,
+      }));
     if (p.action === "GET_QDN_RESOURCE_STATUS")
       return { status: uploaded.has(p.identifier) ? "READY" : "NOT_PUBLISHED" };
     if (p.action === "FETCH_QDN_RESOURCE") {
@@ -225,6 +231,7 @@ async function setup(t, { session, wrongAccount = false } = {}) {
     [...d.querySelectorAll("button")].find(
       (b) => b.textContent.trim() === text,
     );
+  const publishButton = () => d.querySelector(".mp-publish-button");
   async function load(f = fixture()) {
     const input = d.querySelector("input[accept]");
     Object.defineProperty(input, "files", {
@@ -248,6 +255,7 @@ async function setup(t, { session, wrongAccount = false } = {}) {
     uploaded,
     load,
     find,
+    publishButton,
     pauseUploads: () => {
       let release;
       uploadGate = new Promise((resolve) => {
@@ -279,20 +287,40 @@ test("production bundle detects account automatically and imports through the em
   );
   assert.deepEqual(h.errors, []);
 });
-test("first approved click uploads, verifies and saves an accurate receipt", async (t) => {
+test("one click publishes the whole package in one Hub request, confirms it and saves an accurate receipt", async (t) => {
   const h = await setup(t);
   await h.load();
-  h.d.querySelectorAll(".mp-consent input")[1].click();
-  await delay(20);
-  h.find("Approve & publish").click();
+  assert.match(h.d.querySelector(".mp-totals").textContent, /about 0\.03 QORT/);
+  assert.equal(h.publishButton().textContent.trim(), "Publish 3 items");
+  h.publishButton().click();
   await until(() => h.d.querySelector(".mp-result"));
+  const publishes = h.calls.filter(
+    (c) => c.action === "PUBLISH_MULTIPLE_QDN_RESOURCES",
+  );
+  assert.equal(publishes.length, 1);
+  assert.deepEqual(
+    [...publishes[0].resources].map((r) => r.identifier),
+    ["item0", "item1", "item2"],
+  );
   assert.equal(
-    h.calls.filter((c) => c.action === "PUBLISH_MULTIPLE_QDN_RESOURCES").length,
+    h.calls.filter((c) => c.action === "SEARCH_QDN_RESOURCES").length,
+    1,
+  );
+  assert.equal(
+    h.calls.filter(
+      (c) => c.action === "GET_QDN_RESOURCE_STATUS" && !c.build,
+    ).length,
     3,
+    "status is read only while confirming, never per item before upload",
   );
   assert.match(
     h.d.querySelector(".mp-alert.info").textContent,
-    /3 items sent to Hub/,
+    /All 3 published items are confirmed/,
+  );
+  assert.equal(h.publishButton().disabled, true);
+  assert.equal(
+    h.publishButton().textContent.trim(),
+    "Everything is published",
   );
   assert.match(
     h.d.querySelector(".mp-result").textContent,
@@ -307,12 +335,9 @@ test("first approved click uploads, verifies and saves an accurate receipt", asy
   assert.ok(receipt.results.every((r) => r.submittedAt && r.confirmedAt));
   assert.deepEqual(h.errors, []);
 });
-test("dependency selection is transitive; consent resets and active jobs lock the selection", async (t) => {
+test("dependency selection is transitive and active jobs lock the selection", async (t) => {
   const h = await setup(t);
   await h.load();
-  const check = h.d.querySelectorAll(".mp-consent input")[1];
-  check.click();
-  await delay(20);
   h.d.querySelector(".mp-resource-main input").click();
   await delay(20);
   assert.equal(
@@ -321,14 +346,12 @@ test("dependency selection is transitive; consent resets and active jobs lock th
     ).length,
     0,
   );
-  assert.equal(check.checked, false);
+  assert.equal(h.publishButton().disabled, true);
   h.find("Select all").click();
-  await delay(20);
-  check.click();
   await delay(20);
   const release = h.pauseUploads();
   t.after(release);
-  h.find("Approve & publish").click();
+  h.publishButton().click();
   await until(() => h.find("Working…"));
   assert.equal(h.find("Select all").disabled, true);
   assert.equal(h.find("Clear").disabled, true);
@@ -382,8 +405,8 @@ test("legacy pending state stays protected and read-only check never uploads", a
   };
   const h = await setup(t, { session });
   await h.load(f);
-  assert.equal(h.find("Approve & publish").disabled, true);
-  h.find("Recheck pending").click();
+  assert.equal(h.publishButton().disabled, true);
+  h.find("Check again").click();
   await until(() => h.d.querySelector(".mp-result"));
   assert.equal(
     h.calls.filter((c) => c.action === "PUBLISH_MULTIPLE_QDN_RESOURCES").length,
@@ -393,7 +416,7 @@ test("legacy pending state stays protected and read-only check never uploads", a
     h.d.querySelector(".mp-alert.info").textContent,
     /No uploads were requested/,
   );
-  assert.equal(h.find("Approve & publish").disabled, true);
+  assert.equal(h.publishButton().disabled, true);
 });
 test("a different owner is shown clearly and publishing remains disabled", async (t) => {
   const h = await setup(t, { wrongAccount: true });
@@ -402,6 +425,6 @@ test("a different owner is shown clearly and publishing remains disabled", async
     h.d.querySelector(".mp-account").textContent,
     /different address/,
   );
-  assert.equal(h.find("Approve & publish").disabled, true);
+  assert.equal(h.publishButton().disabled, true);
   assert.deepEqual(h.errors, []);
 });

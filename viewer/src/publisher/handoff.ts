@@ -6,6 +6,12 @@ export const HANDOFF_VERSION = 1;
 export const RECEIPT_SCHEMA = 'qms-publication-receipt@1';
 export const RECEIPT_VERSION = 1;
 export const MAX_BATCH_RESOURCES = 20;
+/**
+ * Items per Hub approval. QDN references use fixed service/name/identifier
+ * values, so dependants never need to wait for their dependencies to confirm.
+ * A whole site is sent in dependency order, in as few Hub dialogs as possible.
+ */
+export const MAX_APPROVAL_RESOURCES = 200;
 export const PUBLISHABLE_SERVICES = ['DOCUMENT', 'JSON', 'IMAGE', 'AUDIO', 'VIDEO', 'FILE', 'APP', 'WEBSITE'];
 export const BUNDLE_SERVICES = ['APP', 'WEBSITE'];
 export const KIND_PHASE: Record<string, number> = { media: 10, content: 20, index: 30, manifest: 40, site: 50 };
@@ -487,6 +493,14 @@ export function orderResources(resources: HandoffResource[]): HandoffResource[] 
     if (left.order !== right.order) return left.order - right.order;
     return left.id.localeCompare(right.id);
   });
+}
+
+/** Dependency-ordered approval groups; no group waits for an earlier one to confirm. */
+export function planApprovalGroups(resources: HandoffResource[], selectedIds: Set<string>, maxGroup = MAX_APPROVAL_RESOURCES): HandoffResource[][] {
+  const ordered = planBatches(resources, selectedIds, Number.MAX_SAFE_INTEGER).flat();
+  const groups: HandoffResource[][] = [];
+  for (let index = 0; index < ordered.length; index += maxGroup) groups.push(ordered.slice(index, index + maxGroup));
+  return groups;
 }
 
 export function planBatches(resources: HandoffResource[], selectedIds: Set<string>, maxBatch = MAX_BATCH_RESOURCES): HandoffResource[][] {
