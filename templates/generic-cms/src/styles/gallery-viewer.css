@@ -1,0 +1,342 @@
+/* Visitor galleries (#/gallery): gallery list with small previews, and the
+ * gallery slider with previous/next, thumbnails and full screen. Works in
+ * every site template; colours come from the theme variables. */
+
+/* Gallery list ---------------------------------------------------- */
+.qms-gallery-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.qms-gallery-list__item {
+  margin: 0;
+}
+
+.qms-gallery-list__link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--qms-border);
+  border-radius: var(--qms-radius);
+  background: var(--qms-surface);
+  color: var(--qms-text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.qms-gallery-list__link:hover,
+.qms-gallery-list__link:focus-visible {
+  border-color: var(--qms-accent);
+  transform: translateY(-2px);
+}
+
+.qms-gallery-list__thumb {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: calc(var(--qms-radius) - 4px);
+  background: var(--qms-surface-alt);
+}
+
+.qms-gallery-list__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qms-gallery-list__empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 2rem;
+  color: var(--qms-muted);
+}
+
+.qms-gallery-list__title {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.qms-gallery-list__count {
+  font-size: 0.875rem;
+}
+
+/* Gallery slider -------------------------------------------------- */
+.qms-gallery-back {
+  margin: 0 0 0.5rem;
+}
+
+.qms-gallery-viewer {
+  margin-top: 1rem;
+}
+
+.qms-gallery-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: min(70vh, 640px);
+  min-height: 240px;
+  border-radius: var(--qms-radius);
+  background: #0b0f14;
+  overflow: hidden;
+}
+
+.qms-gallery-stage__figure {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qms-gallery-stage__figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+/* Previous / next: on the left and right edge, vertically centred. */
+.qms-gallery-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.qms-gallery-nav:hover,
+.qms-gallery-nav:focus-visible {
+  background: rgba(0, 0, 0, 0.8);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.qms-gallery-nav--prev {
+  left: 0.75rem;
+}
+
+.qms-gallery-nav--next {
+  right: 0.75rem;
+}
+
+.qms-gallery-fullscreen {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.qms-gallery-fullscreen:hover,
+.qms-gallery-fullscreen:focus-visible {
+  background: rgba(0, 0, 0, 0.8);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.qms-gallery-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  color: var(--qms-muted);
+}
+
+.qms-gallery-meta__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.qms-gallery-meta__caption {
+  color: var(--qms-text);
+}
+
+/* Thumbnail strip ------------------------------------------------- */
+.qms-gallery-thumbs {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0 0.5rem;
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.qms-gallery-thumbs li {
+  flex: 0 0 auto;
+  margin: 0;
+  scroll-snap-align: center;
+}
+
+.qms-gallery-thumb {
+  display: block;
+  width: 88px;
+  height: 66px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--qms-surface-alt);
+  overflow: hidden;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.qms-gallery-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qms-gallery-thumb:hover,
+.qms-gallery-thumb:focus-visible {
+  opacity: 1;
+}
+
+.qms-gallery-thumb[aria-current="true"] {
+  border-color: var(--qms-accent);
+  opacity: 1;
+}
+
+/* Full screen ----------------------------------------------------- */
+body.lightbox-open {
+  overflow: hidden;
+}
+
+.qms-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: rgba(0, 0, 0, 0.95);
+  color: #fff;
+}
+
+.qms-lightbox__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+}
+
+.qms-lightbox__count {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.qms-lightbox__close {
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.qms-lightbox__close:hover,
+.qms-lightbox__close:focus-visible {
+  background: rgba(255, 255, 255, 0.15);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.qms-lightbox__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4rem 1rem;
+}
+
+.qms-lightbox__figure {
+  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.qms-lightbox__figure img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 7rem);
+  object-fit: contain;
+}
+
+.qms-lightbox__figure figcaption {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+@media (max-width: 640px) {
+  .qms-gallery-stage {
+    height: 56vh;
+  }
+
+  .qms-gallery-nav {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 1.6rem;
+  }
+
+  .qms-gallery-thumb {
+    width: 64px;
+    height: 48px;
+  }
+
+  .qms-lightbox__stage {
+    padding: 0 0.5rem 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qms-gallery-list__link {
+    transition: none;
+  }
+
+  .qms-gallery-list__link:hover,
+  .qms-gallery-list__link:focus-visible {
+    transform: none;
+  }
+}

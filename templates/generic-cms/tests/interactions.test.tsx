@@ -44,14 +44,61 @@ describe('gallery viewer interaction', () => {
     fireEvent.click(opener);
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(screen.getByText('1 / 2')).toBeTruthy();
+    expect(within(dialog).getByText('1 / 2')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(screen.getByText('2 / 2')).toBeTruthy();
+    expect(within(dialog).getByText('2 / 2')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
-    expect(screen.getByText('1 / 2')).toBeTruthy();
+    expect(within(dialog).getByText('1 / 2')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe('gallery slider', () => {
+  it('shows the large image with previous/next buttons and a thumbnail strip', () => {
+    const { container } = render(<GalleryPage galleries={[gallery]} slug="trip" />);
+    const stage = container.querySelector('.qms-gallery-stage') as HTMLElement;
+    expect(stage.querySelector('img')?.getAttribute('alt')).toBe('First');
+    expect(within(stage).getByRole('button', { name: 'Previous image' })).toBeTruthy();
+    expect(within(stage).getByRole('button', { name: 'Next image' })).toBeTruthy();
+    const thumbs = screen.getByRole('list', { name: 'Gallery images' });
+    expect(within(thumbs).getAllByRole('button')).toHaveLength(2);
+    expect(within(thumbs).getByRole('button', { name: 'Show image 1: First' }).getAttribute('aria-current')).toBe('true');
+
+    fireEvent.click(within(stage).getByRole('button', { name: 'Next image' }));
+    expect(stage.querySelector('img')?.getAttribute('alt')).toBe('Second');
+    expect(screen.getByText('2 / 2')).toBeTruthy();
+    expect(within(thumbs).getByRole('button', { name: 'Show image 2: Second' }).getAttribute('aria-current')).toBe('true');
+
+    fireEvent.click(within(thumbs).getByRole('button', { name: 'Show image 1: First' }));
+    expect(stage.querySelector('img')?.getAttribute('alt')).toBe('First');
+    fireEvent.click(within(stage).getByRole('button', { name: 'Previous image' }));
+    expect(stage.querySelector('img')?.getAttribute('alt')).toBe('Second');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the full-screen image in step with the slider', () => {
+    const { container } = render(<GalleryPage galleries={[gallery]} slug="trip" />);
+    fireEvent.click(screen.getByRole('button', { name: /First, open full screen/ }));
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close full screen' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((container.querySelector('.qms-gallery-stage img') as HTMLImageElement).getAttribute('alt')).toBe('Second');
+    expect(document.body.classList.contains('lightbox-open')).toBe(false);
+  });
+
+  it('lists galleries as small previews with their names', () => {
+    const empty: Gallery = { ...gallery, id: 'g2', slug: 'empty', title: 'Empty', images: [] };
+    const { container } = render(<GalleryPage galleries={[gallery, empty]} />);
+    const links = container.querySelectorAll('a.qms-gallery-list__link');
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute('href')).toBe('#/gallery/trip');
+    expect(links[0].querySelector('.qms-gallery-list__thumb img')).toBeTruthy();
+    expect(links[0].textContent).toContain('Trip');
+    expect(links[0].textContent).toContain('2 images');
+    expect(links[1].querySelector('img')).toBeNull();
+    expect(links[1].textContent).toContain('0 images');
   });
 });
 
