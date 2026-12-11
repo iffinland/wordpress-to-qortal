@@ -462,6 +462,7 @@ export function Publishing({ projectId, initialPlanId = null, initialHandoffId =
               <div className="stack-sm">
                 <p><code>{bundle.absolutePath}</code></p>
                 <p className="small">{formatBytes(bundle.bytes)} · SHA-256 <code>{bundle.sha256}</code></p>
+                <button type="button" className="ghost" onClick={() => void api().app.revealPath(bundle.absolutePath).catch(setError)}>Show package in its folder</button>
               </div>
             )}
           </Alert>
@@ -581,6 +582,7 @@ export function Publishing({ projectId, initialPlanId = null, initialHandoffId =
           <Alert tone="good" title="Publisher package ready">
             <p><code>{bundle.absolutePath}</code></p>
             <p className="small">{formatBytes(bundle.bytes)} · SHA-256 <code>{bundle.sha256}</code> · {bundle.resources} resources</p>
+            <button type="button" className="ghost" onClick={() => void api().app.revealPath(bundle.absolutePath).catch(setError)}>Show package in its folder</button>
             <p className="small muted">Packaged from the existing handoff without regenerating or duplicating resources.</p>
           </Alert>
         )}

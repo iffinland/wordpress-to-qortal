@@ -3,7 +3,7 @@ import path from 'node:path';
 import { isSourceLoginNavigation } from './source-login.js';
 import { EngineHost, resolveHostPaths } from './host.js';
 import { CredentialStore } from './credentials.js';
-import { defaultDataRoot, loadConfig, saveConfig, validateDataRoot, desktopSettings, type DesktopConfig } from './paths.js';
+import { defaultDataRoot, effectiveFilesRoot, loadConfig, saveConfig, validateDataRoot, validateFilesRoot, desktopSettings, type DesktopConfig } from './paths.js';
 import { createMainWindow, installSessionPolicy, isTrustedNavigation } from './window.js';
 import { forwardEngineEvent, registerIpc } from './ipc.js';
 import { DesktopUpdates, validateUpdateNodeUrl } from './updates.js';
@@ -45,7 +45,7 @@ async function appInfo(): Promise<Record<string, unknown>> {
 }
 
 async function startHost(dataRoot: string): Promise<EngineHost> {
-  const paths = resolveHostPaths(app.getAppPath(), app.isPackaged, process.resourcesPath, dataRoot, app.getAppPath());
+  const paths = resolveHostPaths(app.getAppPath(), app.isPackaged, process.resourcesPath, dataRoot, app.getAppPath(), effectiveFilesRoot(currentConfig));
   const instance = new EngineHost(paths);
   await instance.start();
   await instance.request('engine.info', {}, 20_000);
@@ -94,11 +94,28 @@ async function changeDataRoot(candidate: string): Promise<Record<string, unknown
   }
   const target = await validateDataRoot(candidate);
   if (host) {
-    await host.restart(target);
+    await host.restart(target, effectiveFilesRoot(currentConfig));
   } else {
     host = await startHost(target);
   }
   currentConfig = { ...currentConfig, dataRoot: target, updatedAt: new Date().toISOString() };
+  await saveConfig(currentConfig);
+  return settingsPayload();
+}
+
+/**
+ * Accept (the suggested folder) or change the project files folder. The
+ * folder is created, checked and remembered; the engine restarts so new
+ * packages go there.
+ */
+async function changeFilesRoot(candidate: string): Promise<Record<string, unknown>> {
+  const target = await validateFilesRoot(candidate);
+  if (host && target !== effectiveFilesRoot(currentConfig)) {
+    const state = await host.request<{ allowed: boolean }>('workspace.canSwitch', {});
+    if (!state.allowed) throw new Error('Pause running operations before changing the project files folder.');
+    await host.restart(currentConfig.dataRoot, target);
+  }
+  currentConfig = { ...currentConfig, filesRoot: target, filesRootConfirmed: true, updatedAt: new Date().toISOString() };
   await saveConfig(currentConfig);
   return settingsPayload();
 }
@@ -175,8 +192,10 @@ if (!gotLock) {
       getWindow: () => mainWindow,
       getSettings: settingsPayload,
       setDataRoot: changeDataRoot,
+      setFilesRoot: changeFilesRoot,
       appInfo,
       dataRoot: () => currentConfig.dataRoot,
+      filesRoot: () => effectiveFilesRoot(currentConfig),
       updates: () => {
         if (!updates) throw new Error('Update service is not available.');
         return updates;

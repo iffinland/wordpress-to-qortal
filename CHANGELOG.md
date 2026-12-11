@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Desktop
+
+- Project files folder: the publication package for Migration Publisher and support files are saved in a visible folder, by default `Documents/Qortal Migration Studio`, one folder per website. The app asks once on first start (**Use this folder** or **Choose another folder…**); **Settings & help** shows the folder with **Open folder** and **Change folder…**. **Show publication package** opens the folder with the file selected. Internal project data stays in the hidden workspace; packages made earlier stay where they were. If the chosen folder cannot be written, the package is saved in the workspace as before.
+
 ## Generic CMS 0.9.0-beta.7 — 2026-12-11
 
 - A Qortal name with several imported catalogs shows the newest readable catalog instead of the error "No CMS catalog manifest could be read". The owner sees which catalog is shown and can choose another in Admin → Content connection.

@@ -22,7 +22,10 @@ the repository and do not run npm.
    qortal-migration-studio
    ~~~
 
-3. Follow the [guided project and continuation guide](docs/migration-studio/DESKTOP-PROJECTS-TESTING.md). Use Project tools for detailed publishing and recovery controls.
+3. From the next Desktop version, the app asks once where to save your project
+   files. Keep the suggested `Documents/Qortal Migration Studio` or choose another
+   folder; the publication package for Migration Publisher is saved there.
+4. Follow the [guided project and continuation guide](docs/migration-studio/DESKTOP-PROJECTS-TESTING.md). Use Project tools for detailed publishing and recovery controls.
 
 The release also offers a **Migration Publisher Q-App ZIP** and a **Generic CMS
 Q-App ZIP**. Downloading either ZIP does **not** deploy it. A downloaded ZIP

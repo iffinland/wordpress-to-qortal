@@ -169,6 +169,11 @@ Project data lives in `$XDG_DATA_HOME/qortal-migration-studio` (default
 `~/.local/share/qortal-migration-studio`), outside `/opt`. Upgrading or
 uninstalling the package does not delete projects, media, handoffs or history.
 
+From the next Desktop version, the files you need — the publication package for
+Migration Publisher and support files — are saved in a visible **project files
+folder**, by default `Documents/Qortal Migration Studio`, one folder per website.
+The app asks once on first start; change it later in **Settings & help**.
+
 ## First run
 
 1. Start the application and choose **New project**.

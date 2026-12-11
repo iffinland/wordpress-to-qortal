@@ -7,7 +7,7 @@ import type { DesktopUpdates } from './updates.js';
 import type { CredentialStore } from './credentials.js';
 import { sanitizeForDiagnostics } from './diagnostics.js';
 import type { NodeTestResult } from './nodes.js';
-import { realpath } from 'node:fs/promises';
+import { mkdir, realpath } from 'node:fs/promises';
 import { trustedRendererUrl } from './window.js';
 import path from 'node:path';
 
@@ -74,8 +74,10 @@ export interface IpcDependencies {
   getWindow: () => BrowserWindow | null;
   getSettings: () => Record<string, unknown>;
   setDataRoot: (candidate: string) => Promise<Record<string, unknown>>;
+  setFilesRoot: (candidate: string) => Promise<Record<string, unknown>>;
   appInfo: () => Promise<Record<string, unknown>>;
   dataRoot: () => string;
+  filesRoot: () => string;
   updates: () => DesktopUpdates;
   setUpdateNode: (url: string) => Promise<unknown>;
   reportRendererError: (entry: { source: string; message: string; stack?: string; componentStack?: string }) => Promise<unknown>;
@@ -83,6 +85,26 @@ export interface IpcDependencies {
   setNode: (url: string, selected: boolean) => Promise<{ nodes: string[]; selected: string | null; defaultNode: string }>;
   removeNode: (url: string) => Promise<{ nodes: string[]; selected: string | null; defaultNode: string }>;
   testNode: (url: string) => Promise<NodeTestResult>;
+}
+
+/**
+ * Resolve a path the renderer asks to open or reveal. Only existing paths in
+ * the workspace or in the project files folder are allowed.
+ */
+export async function allowedUserPath(candidate: string, roots: string[]): Promise<string> {
+  let resolved: string;
+  try {
+    resolved = await realpath(path.resolve(candidate));
+  } catch {
+    throw Object.assign(new Error('Only existing workspace paths may be opened.'), { code: 'PATH_NOT_ALLOWED' });
+  }
+  for (const root of roots) {
+    const real = await realpath(path.resolve(root)).catch(() => null);
+    if (!real) continue;
+    const relative = path.relative(real, resolved);
+    if (!relative.startsWith('..') && !path.isAbsolute(relative)) return resolved;
+  }
+  throw Object.assign(new Error('Only workspace paths may be opened.'), { code: 'PATH_NOT_ALLOWED' });
 }
 
 function errorPayload(error: unknown) {
@@ -114,8 +136,27 @@ export function registerIpc(deps: IpcDependencies): void {
       if (result.canceled || !result.filePaths[0]) return { cancelled: true };
       return deps.setDataRoot(result.filePaths[0]);
     },
+    [IPC.chooseFilesRoot]: async () => {
+      const result = await dialog.showOpenDialog({ title: 'Choose where to save your project files', defaultPath: deps.filesRoot(), properties: ['openDirectory', 'createDirectory'] });
+      if (result.canceled || !result.filePaths[0]) return { cancelled: true };
+      return deps.setFilesRoot(result.filePaths[0]);
+    },
+    [IPC.confirmFilesRoot]: async () => deps.setFilesRoot(deps.filesRoot()),
+    [IPC.openFilesRoot]: async () => {
+      const folder = deps.filesRoot();
+      await mkdir(folder, { recursive: true, mode: 0o700 });
+      const result = await shell.openPath(folder);
+      if (result) throw Object.assign(new Error(result), { code: 'OPEN_PATH_FAILED' });
+      return { opened: true, path: folder };
+    },
+    [IPC.revealPath]: async (params) => {
+      const resolved = await allowedUserPath(String(params.path), [deps.dataRoot(), deps.filesRoot()]);
+      shell.showItemInFolder(resolved);
+      return { revealed: true, path: resolved };
+    },
     [IPC.backup]: async (params) => {
-      const result = await dialog.showSaveDialog({ title: 'Save project backup', defaultPath: 'QMS-' + params.projectId + '.qms-backup.tar.gz', filters: [{ name: 'QMS backup', extensions: ['gz'] }] });
+      await mkdir(deps.filesRoot(), { recursive: true, mode: 0o700 }).catch(() => {});
+      const result = await dialog.showSaveDialog({ title: 'Save project backup', defaultPath: path.join(deps.filesRoot(), 'QMS-' + params.projectId + '.qms-backup.tar.gz'), filters: [{ name: 'QMS backup', extensions: ['gz'] }] });
       if (result.canceled || !result.filePath) return { cancelled: true };
       return invoke('backup.create', { projectId: params.projectId, file: result.filePath }, 60 * 60000);
     },
@@ -166,18 +207,7 @@ export function registerIpc(deps: IpcDependencies): void {
       return { ok: true };
     },
     [IPC.openPath]: async (params) => {
-      const candidate = path.resolve(String(params.path));
-      const dataRoot = await realpath(path.resolve(deps.dataRoot()));
-      let resolved: string;
-      try {
-        resolved = await realpath(candidate);
-      } catch {
-        throw Object.assign(new Error('Only existing workspace paths may be opened.'), { code: 'PATH_NOT_ALLOWED' });
-      }
-      const relative = path.relative(dataRoot, resolved);
-      if (relative.startsWith('..') || path.isAbsolute(relative)) {
-        throw Object.assign(new Error('Only workspace paths may be opened.'), { code: 'PATH_NOT_ALLOWED' });
-      }
+      const resolved = await allowedUserPath(String(params.path), [deps.dataRoot(), deps.filesRoot()]);
       const result = await shell.openPath(resolved);
       if (result) throw Object.assign(new Error(result), { code: 'OPEN_PATH_FAILED' });
       return { opened: true, path: resolved };
