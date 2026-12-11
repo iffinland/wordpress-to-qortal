@@ -25,10 +25,10 @@
       "changelog": "One Hub approval publishes the whole site in dependency order; one search-based QDN check before upload; confirmation runs in the background without pauses; simplified summary screen with the total fee."
     },
     "cms": {
-      "version": "0.9.0-beta.6",
+      "version": "0.9.0-beta.7",
       "channel": "beta",
       "source": "templates/generic-cms/package.json",
-      "changelog": "WordPress-style administration in its own full-screen workspace, with edit and delete for every post, page, term, media file and gallery, and a coauthor system: the owner approves coauthors, who publish with their own Qortal names."
+      "changelog": "A name with several imported catalogs shows the newest readable one instead of an error; the owner sees which catalog is shown and can choose another in Admin -> Content connection."
     }
   },
   "versionMarkers": [
