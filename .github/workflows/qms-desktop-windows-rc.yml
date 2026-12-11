@@ -14,7 +14,7 @@ concurrency:
 jobs:
   windows-rc:
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -42,11 +42,6 @@ jobs:
         id: desktop_tests
         continue-on-error: true
         run: npm --prefix desktop test -- --reporter=default --reporter=junit --outputFile.junit=../release/windows/desktop-tests.xml
-      - name: Engine tests on Windows (report)
-        id: engine_tests
-        continue-on-error: true
-        run: |
-          node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/windows/engine-tests.tap "test/**/*.test.js"
       - name: Build unsigned NSIS setup and portable ZIP
         run: npm --prefix desktop run dist:win
       - name: Packaged smoke test
@@ -63,6 +58,12 @@ jobs:
           sha256sum *-setup-x64.exe *-win-x64.zip > SHA256SUMS
           cat SHA256SUMS
           cp *-setup-x64.exe *-win-x64.zip SHA256SUMS ../../release/windows/
+      - name: Engine tests on Windows (report)
+        id: engine_tests
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/windows/engine-tests.tap "test/**/*.test.js"
       - name: Test summary
         if: always()
         run: |
