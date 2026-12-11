@@ -276,11 +276,11 @@ test('cancellation keeps partial state and never finalizes an unverified file', 
 
 test('a blocked plan cannot be downloaded', async (t) => {
   const env = await prepare(t, {
-    urlFactory: (mediaUrl) => [mediaPost(mediaUrl, 0, imageUrl(mediaUrl, '/media/known/alpha.jpg', 4096))]
+    urlFactory: (mediaUrl) => [mediaPost(mediaUrl, 0, imageUrl(mediaUrl, '/media/known/alpha.jpg', 4096)), mediaPost(mediaUrl, 1, imageUrl(mediaUrl, '/media/known/beta.png', 4096))]
   });
   const plan = await env.handle.planning.create({
-    batchSize: 1,
-    disk: { maxFileBytes: 1024, maxBytesPerRun: 0 }
+    batchSize: 2,
+    disk: { maxFileBytes: 4096, maxBytesPerRun: 6000, unknownSizePolicy: 'cap' }
   });
   assert.equal(plan.status, 'blocked');
   await assert.rejects(

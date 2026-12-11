@@ -52,6 +52,12 @@ export async function startMediaServer({ chunkSize = 64 * 1024, chunkDelayMs = 0
       at: Date.now()
     });
 
+    if (pathname === '/media/forbidden.pdf') {
+      // A paywalled or hotlink-protected file: the site refuses every request.
+      res.writeHead(403, { 'content-type': 'text/plain' });
+      res.end('forbidden');
+      return;
+    }
     if (pathname === '/media/missing') {
       res.writeHead(404, { 'content-type': 'text/plain' });
       res.end('missing');

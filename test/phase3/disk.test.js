@@ -119,7 +119,7 @@ test('unknown media sizes are refused by default and accepted only under a bound
   assert.notEqual(capped.disk.unknownBytes, 0);
 });
 
-test('plan-level per-file, file-count and byte caps reject oversized work early', async (t) => {
+test('plan-level file-count and byte caps reject oversized work early; files over the per-file cap stay links', async (t) => {
   const env = await startPhase3(t, {
     mediaServer: true,
     dataFactory: ({ mediaUrl }) => dataWithPosts([
@@ -130,13 +130,6 @@ test('plan-level per-file, file-count and byte caps reject oversized work early'
     , settings: { media: { allowExternalMedia: true } }
   });
   await env.handle.source.discover({ mode: 'full', perPage: 50 });
-  const perFile = await env.handle.planning.create({
-    batchSize: 3,
-    disk: { maxFileBytes: 1024, maxBytesPerRun: 0 }
-  });
-  assert.equal(perFile.status, 'blocked');
-  assert.ok(perFile.errors.some((error) => error.code === 'MEDIA_FILE_TOO_LARGE'));
-
   const fileCount = await env.handle.planning.create({
     batchSize: 3,
     disk: { maxFilesPerRun: 2, maxBytesPerRun: 0 }
@@ -150,6 +143,20 @@ test('plan-level per-file, file-count and byte caps reject oversized work early'
   });
   assert.equal(byteCap.status, 'blocked');
   assert.ok(byteCap.errors.some((error) => error.code === 'DISK_LIMIT_EXCEEDED'));
+
+  // Last: a completed plan reserves its items for later plans.
+  const perFile = await env.handle.planning.create({
+    batchSize: 3,
+    disk: { maxFileBytes: 1024, maxBytesPerRun: 0 }
+  });
+  assert.equal(perFile.status, 'completed');
+  assert.ok(perFile.plan.warnings.some((warning) => warning.code === 'MEDIA_FILE_TOO_LARGE' && warning.details.count === 3));
+  const perFileDownload = await env.handle.media.download({ planId: perFile.planId, disk: { maxFileBytes: 1024, maxBytesPerRun: 0 } });
+  assert.equal(perFileDownload.status, 'completed');
+  assert.equal(perFileDownload.counts.verified, 0);
+  assert.equal(perFileDownload.counts.unavailable, 3);
+  assert.ok(perFileDownload.unavailable.every((item) => item.code === 'MEDIA_FILE_TOO_LARGE'));
+
 });
 
 test('runtime byte and file caps pause a download with resumable receipts', async (t) => {

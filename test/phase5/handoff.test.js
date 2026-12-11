@@ -95,7 +95,7 @@ test('a stale numeric srcset row is refreshed from stored HTML without discardin
   assert.doesNotMatch(body, /\/683(?:\"|$)/);
 });
 
-test('a current missing srcset asset still blocks handoff preparation', async (t) => {
+test('a missing srcset asset stays a link to the original, but undownloaded media still blocks the handoff', async (t) => {
   const env = await startPhase3(t, {
     mediaServer: true,
     dataFactory: ({ mediaUrl }) => dataWithPosts([makePost(1, {
@@ -107,10 +107,49 @@ test('a current missing srcset asset still blocks handoff preparation', async (t
   const plan = await env.handle.planning.create({ batchSize: 1 });
   const entry = plan.plan.entries.find((candidate) => candidate.status === 'new');
   assert.ok(plan.plan.media.some((media) => media.url.endsWith('/media/missing') && media.status === 'missing'));
+  // The existing image was never downloaded: that still blocks the package.
   await assert.rejects(
     () => env.handle.publication.prepare({ planId: plan.planId, selection: [entry.sourceKey] }),
-    (error) => error.code === 'PUBLICATION_NOT_READY' && error.details.missing.some((media) => media.url.endsWith('/media/missing'))
+    (error) => error.code === 'PUBLICATION_NOT_READY'
+      && error.details.missing.some((media) => media.url.includes('/media/known/alpha.jpg') && media.reason === 'MEDIA_NOT_VERIFIED')
+      && !error.details.missing.some((media) => media.url.endsWith('/media/missing'))
   );
+  const download = await env.handle.media.download({ planId: plan.planId });
+  assert.equal(download.status, 'completed');
+  assert.equal(download.counts.verified, 1);
+  const handoff = await env.handle.publication.prepare({ planId: plan.planId, selection: [entry.sourceKey] });
+  assert.equal(handoff.status, 'handoff_ready');
+  assert.equal(handoff.resources.filter((resource) => resource.kind === 'media').length, 1);
+  const payload = handoff.resources.find((resource) => resource.kind === 'content');
+  const body = await readFile(path.join(env.handle.paths.root, handoff.handoffPath, payload.relativePath), 'utf8');
+  assert.match(body, /\/media\/missing/, 'the unavailable file keeps its original link');
+});
+
+test('a file the website refuses (HTTP 403) stays a link and does not stop preparation', async (t) => {
+  const env = await startPhase3(t, {
+    mediaServer: true,
+    dataFactory: ({ mediaUrl }) => dataWithPosts([makePost(1, {
+        content: `<p><img src="${mediaUrl}/media/known/alpha.jpg?bytes=2048"> <a href="${mediaUrl}/media/forbidden.pdf">Study (PDF)</a></p>`
+      })]),
+    settings: { disk: { unknownSizePolicy: 'cap' }, media: { allowExternalMedia: true, maxRetries: 2 } }
+  });
+  await env.handle.source.discover({ mode: 'full', perPage: 50 });
+  const plan = await env.handle.planning.create({ batchSize: 1 });
+  const entry = plan.plan.entries.find((candidate) => candidate.status === 'new');
+  assert.ok(plan.plan.media.some((media) => media.url.endsWith('/media/forbidden.pdf')), 'the PDF link is planned as media');
+  const download = await env.handle.media.download({ planId: plan.planId });
+  assert.equal(download.status, 'completed', JSON.stringify(download.counts));
+  assert.equal(download.counts.verified, 1);
+  assert.equal(download.counts.unavailable, 1);
+  assert.deepEqual(download.unavailable.map((item) => [item.url.endsWith('/media/forbidden.pdf'), item.code, item.httpStatus]), [[true, 'MEDIA_ACCESS_DENIED', 403]]);
+  const requests = env.media.requests.filter((request) => request.path === '/media/forbidden.pdf' && request.method === 'GET');
+  assert.equal(requests.length, 1, 'a refused file is not retried');
+  const handoff = await env.handle.publication.prepare({ planId: plan.planId, selection: [entry.sourceKey] });
+  assert.equal(handoff.status, 'handoff_ready');
+  assert.equal(handoff.resources.filter((resource) => resource.kind === 'media').length, 1);
+  const payload = handoff.resources.find((resource) => resource.kind === 'content');
+  const body = await readFile(path.join(env.handle.paths.root, handoff.handoffPath, payload.relativePath), 'utf8');
+  assert.match(body, /\/media\/forbidden\.pdf/, 'the refused file keeps its original link');
 });
 
 test('tampered payloads, manifest identity, traversal paths and unsupported services fail safely', async (t) => {

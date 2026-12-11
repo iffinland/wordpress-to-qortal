@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Desktop
+
+- A picture or file that the website will not serve no longer stops preparation. This covers a refused file (HTTP 401/403/451, for example paywalled or hotlink-protected media), a file that is not found (404/410), an address that returns a web page instead of a file, and a file over **Maximum file size**. Such a file stays a link to the original website, and the rest of the content is packaged. The ready package lists these files and the reason for each. A refused file is not retried. Temporary errors (server errors, rate limits, network failures) still pause with **Continue saved work**.
+- Publication packages stay within what Migration Publisher opens (512 MB). When the pictures and files of a content group would be larger, the package takes as many items as fit, and the rest follow in the next package after the first is verified. If one item alone is larger, preparation stops and asks you to lower **Maximum file size** or exclude that item.
+
 ## 0.8.0-beta.7 — 2026-12-11
 
 Bundle **v0.8.0-beta.7** is the first release with a Windows version of the Desktop app. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.7.md).

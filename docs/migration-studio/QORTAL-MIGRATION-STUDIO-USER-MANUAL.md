@@ -14,6 +14,10 @@ Choose **New site/project — new identity and catalog** for a new migration. En
 
 Use **Continue this site** only to resume that local project. Its controls open **History & diagnostics**, **Sync**, **Recovery**, and **Publishing**. **Open workspace folder** reveals the local workspace; choose a different workspace before creating a project if it lacks disk space.
 
+**Pictures and files that cannot be downloaded (next Desktop version).** Some websites refuse to give out certain files, for example media in paid articles or files protected against use on other sites. Such a file no longer stops preparation: it stays a link to the original website, and the rest is packaged. When the package is ready, open **picture(s) or file(s) stay links to the original website** to see each file and why it was not downloaded. Files larger than **Maximum file size** are treated the same way.
+
+**Package size (next Desktop version).** Migration Publisher opens packages up to 512 MB. If the pictures and files of one content group are larger, Desktop puts as many items as fit into the package; the rest come in the next package after you publish and verify the first. If a single item is larger than 512 MB, lower **Maximum file size** or exclude that item.
+
 **Project files folder (Desktop 0.8.0-beta.8).** On first start the app asks where to save your project files and suggests `Documents/Qortal Migration Studio`. Choose **Use this folder** or **Choose another folder…**. The publication package for Migration Publisher and support files are saved there, one folder per website; **Show publication package** opens that folder with the file selected. Change the folder later in **Settings & help** (**Open folder**, **Change folder…**). Packages made earlier stay where they were saved. Internal project data stays in the workspace.
 
 ## 2. Project setup wizard
