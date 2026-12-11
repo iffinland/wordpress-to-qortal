@@ -58,6 +58,12 @@ jobs:
           sha256sum *-setup-x64.exe *-win-x64.zip > SHA256SUMS
           cat SHA256SUMS
           cp *-setup-x64.exe *-win-x64.zip SHA256SUMS ../../release/windows/
+      - name: Engine tests used by the desktop app, on Windows (report)
+        id: engine_desktop_tests
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/windows/engine-desktop-tests.tap test/engine/*.test.js test/source/*.test.js test/media/*.test.js test/phase3/*.test.js test/phase4/*.test.js test/phase5/*.test.js test/phase7/*.test.js test/phase8/*.test.js test/guided/*.test.js
       - name: Engine tests on Windows (report)
         id: engine_tests
         continue-on-error: true
@@ -70,6 +76,8 @@ jobs:
           {
             echo "### Windows RC"
             echo "- Desktop tests: ${{ steps.desktop_tests.outcome }}"
+            echo "- Engine tests used by the desktop app: ${{ steps.engine_desktop_tests.outcome }}"
+            grep -E '^# (tests|pass|fail|cancelled)' release/windows/engine-desktop-tests.tap 2>/dev/null | sed 's/^/- desktop-path engine /' || true
             echo "- Engine tests: ${{ steps.engine_tests.outcome }}"
             grep -E '^# (tests|pass|fail|cancelled)' release/windows/engine-tests.tap 2>/dev/null | sed 's/^/- engine /' || true
           } >> "$GITHUB_STEP_SUMMARY"
