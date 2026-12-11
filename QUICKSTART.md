@@ -4,7 +4,7 @@
 
 **Migration Publisher 0.8.0-beta.3:** one Hub approval publishes the whole site, in a separate [Publisher-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/publisher-v0.8.0-beta.3). See the [Publisher release notes](docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.3.md).
 
-**Bundle v0.8.0-beta.5:** Desktop **0.8.0-beta.6** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.5). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
+**Bundle v0.8.0-beta.6:** Desktop **0.8.0-beta.7**, Migration Publisher **0.8.0-beta.3** and Generic CMS **0.9.0-beta.6** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.6). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.6.md).
 
 ## Beginner path — Qortal Migration Studio desktop app
 
@@ -12,13 +12,13 @@ This path needs **no Node.js, npm, Git, compiler or manual build**. Do not clone
 the repository and do not run npm.
 
 1. Download
-   [qortal-migration-studio_0.8.0-beta.6_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/qortal-migration-studio_0.8.0-beta.6_amd64.deb)
-   and [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.5/SHA256SUMS).
+   [qortal-migration-studio_0.8.0-beta.7_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.6/qortal-migration-studio_0.8.0-beta.7_amd64.deb)
+   and [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.6/SHA256SUMS).
 2. Verify and install:
 
    ~~~bash
    sha256sum -c SHA256SUMS --ignore-missing
-   sudo apt install ./qortal-migration-studio_0.8.0-beta.6_amd64.deb
+   sudo apt install ./qortal-migration-studio_0.8.0-beta.7_amd64.deb
    qortal-migration-studio
    ~~~
 
@@ -236,4 +236,4 @@ Open the project and choose **Recovery** (header or project card).
 
 ## Update the CMS without updating Desktop
 
-Download [Generic CMS 0.9.0-beta.6](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/qortal-migration-generic-cms-v0.9.0-beta.6.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.6 still embeds CMS 0.9.0-beta.5 for new sites; update such a site with this ZIP.
+Download [Generic CMS 0.9.0-beta.6](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/qortal-migration-generic-cms-v0.9.0-beta.6.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.6/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.7 embeds CMS 0.9.0-beta.6 for new sites; update sites made with an older Desktop with this ZIP.

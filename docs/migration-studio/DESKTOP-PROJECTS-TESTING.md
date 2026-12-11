@@ -1,9 +1,14 @@
-# QMS Desktop 0.8.0-beta.6 — guided project management
+# QMS Desktop 0.8.0-beta.7 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.6_amd64.deb` from the bundle
-prerelease [v0.8.0-beta.5](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.5). It is an unsigned public
-beta built from clean committed source. Generic CMS 0.9.0-beta.5 and the
-unchanged Migration Publisher 0.8.0-beta.2 are in the same release.
+Download `qortal-migration-studio_0.8.0-beta.7_amd64.deb` from the bundle
+prerelease [v0.8.0-beta.6](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.6). It is an unsigned public
+beta built from clean committed source. Generic CMS 0.9.0-beta.6 and
+Migration Publisher 0.8.0-beta.3 are in the same release.
+
+## New in beta.7
+
+Beta.7 embeds Generic CMS 0.9.0-beta.6: new sites get the WordPress-style
+administration and coauthors. The guided workflow is unchanged.
 
 ## New in beta.6
 
@@ -88,7 +93,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.6_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.7_amd64.deb
 qortal-migration-studio
 ```
 

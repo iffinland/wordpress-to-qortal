@@ -1,22 +1,22 @@
 {
   "schema": "qms-release@2",
   "product": "Qortal Migration Studio",
-  "version": "0.8.0-beta.5",
+  "version": "0.8.0-beta.6",
   "channel": "beta",
-  "releaseTag": "v0.8.0-beta.5",
+  "releaseTag": "v0.8.0-beta.6",
   "signing": "unsigned",
   "architecture": "amd64",
   "debianPackage": "qortal-migration-studio",
-  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.5.md",
+  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.6.md",
   "changelog": {
-    "summary": "Bundle v0.8.0-beta.5: Desktop 0.8.0-beta.6 (index listing fields, WordPress exclusions, guided content options, tar 8 backup hardening), Generic CMS 0.9.0-beta.5 (pdfjs-dist 6 and DOMPurify 3.5 security updates) and the unchanged Migration Publisher 0.8.0-beta.2 in one release."
+    "summary": "Bundle v0.8.0-beta.6: Desktop 0.8.0-beta.7 (embeds Generic CMS 0.9.0-beta.6), Migration Publisher 0.8.0-beta.3 (one-approval publishing) and Generic CMS 0.9.0-beta.6 (WordPress-style administration and coauthors) in one release."
   },
   "components": {
     "desktop": {
-      "version": "0.8.0-beta.6",
+      "version": "0.8.0-beta.7",
       "channel": "beta",
       "source": "desktop/package.json",
-      "changelog": "Post/page index entries carry dates, excerpt and category/tag ids; owner-chosen WordPress item exclusions; guided content-only, package size and file-limit options; project backup restore on tar 8 with hardened archive checks."
+      "changelog": "Embeds Generic CMS 0.9.0-beta.6, so new sites get the WordPress-style administration and coauthors. No other Desktop change."
     },
     "publisher": {
       "version": "0.8.0-beta.3",
@@ -37,32 +37,6 @@
     "viewer/package.json",
     "templates/generic-cms/package.json",
     "lib/engine/index.js",
-    "docs/migration-studio/RELEASE-0.8.0-BETA.5.md"
-  ],
-  "componentReleases": {
-    "cms": {
-      "version": "0.9.0-beta.6",
-      "tag": "cms-v0.9.0-beta.6",
-      "notes": "docs/migration-studio/RELEASE-CMS-0.9.0-BETA.6.md",
-      "title": "Generic CMS 0.9.0-beta.6 — WordPress-style administration and coauthors",
-      "runtimeAcceptance": {
-        "status": "passed",
-        "date": "2026-12-11",
-        "candidate": "RC.1",
-        "sha256": "2d3b1fe1137bbd82deac699484aed58aa599fb013779dcd190709eb75d4c3818"
-      }
-    },
-    "publisher": {
-      "version": "0.8.0-beta.3",
-      "tag": "publisher-v0.8.0-beta.3",
-      "notes": "docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.3.md",
-      "title": "Migration Publisher 0.8.0-beta.3 — one-approval publishing",
-      "runtimeAcceptance": {
-        "status": "passed",
-        "date": "2026-12-11",
-        "candidate": "Hub dev-mode test of 569136b; release build 7823bc6",
-        "sha256": "2f81bcfb4d7f9aa0843db567170d6658914de99652bc42c0c8fe70c4b96995d6"
-      }
-    }
-  }
+    "docs/migration-studio/RELEASE-0.8.0-BETA.6.md"
+  ]
 }
