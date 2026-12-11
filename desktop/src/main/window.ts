@@ -1,5 +1,6 @@
 import { BrowserWindow, app, session, shell } from 'electron';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const DEV_SERVER = process.env.QMS_DEV_SERVER ?? null;
 
@@ -37,9 +38,26 @@ export function installSessionPolicy(): void {
   });
 }
 
-function isInside(directory: string, candidate: string): boolean {
-  const relative = path.relative(directory, candidate);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+/**
+ * Whether a file: URL points inside the packaged renderer folder. Uses the
+ * platform's own path rules: on Windows a file URL is file:///C:/..., which is
+ * not a POSIX path, and drive letters and folder names compare case-insensitively.
+ */
+export function isRendererFile(target: string, appPath: string, platform: NodeJS.Platform = process.platform): boolean {
+  try {
+    const url = new URL(target);
+    if (url.protocol !== 'file:' || url.host !== '') return false;
+    const windows = platform === 'win32';
+    const paths = windows ? path.win32 : path.posix;
+    const candidate = paths.resolve(fileURLToPath(url, { windows }));
+    const allowed = paths.resolve(appPath, 'dist');
+    const relative = windows
+      ? paths.relative(allowed.toLowerCase(), candidate.toLowerCase())
+      : paths.relative(allowed, candidate);
+    return relative === '' || (!relative.startsWith('..') && !paths.isAbsolute(relative));
+  } catch {
+    return false;
+  }
 }
 
 /** Only the packaged renderer directory or the explicit dev server is trusted. */
@@ -51,15 +69,7 @@ export function isTrustedNavigation(target: string): boolean {
       return false;
     }
   }
-  try {
-    const url = new URL(target);
-    if (url.protocol !== 'file:') return false;
-    const allowed = path.resolve(app.getAppPath(), 'dist');
-    const candidate = path.resolve(decodeURIComponent(url.pathname));
-    return isInside(allowed, candidate);
-  } catch {
-    return false;
-  }
+  return isRendererFile(target, app.getAppPath());
 }
 
 export function createMainWindow({ show = true }: { show?: boolean } = {}): BrowserWindow {

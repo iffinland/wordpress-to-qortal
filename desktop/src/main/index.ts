@@ -241,7 +241,14 @@ if (!gotLock) {
         );
         const parsed = JSON.parse(renderer) as { shell: boolean; preload: boolean; title: string };
         if (!parsed.shell || !parsed.preload) throw new Error('renderer self-check failed: ' + renderer);
-        console.log('QMS_SMOKE_OK version=' + String(info.version) + ' title=' + parsed.title);
+        // One real IPC round trip from the renderer: proves the main process
+        // trusts the packaged renderer on this platform.
+        const ipc = await mainWindow!.webContents.executeJavaScript(
+          "window.qms.app.settings().then((value) => JSON.stringify({ ok: true, version: value && value.appVersion }), (error) => JSON.stringify({ ok: false, code: error && error.code, message: error && error.message }))"
+        );
+        const ipcResult = JSON.parse(ipc) as { ok: boolean; code?: string; message?: string };
+        if (!ipcResult.ok) throw new Error('renderer IPC check failed: ' + ipc);
+        console.log('QMS_SMOKE_OK version=' + String(info.version) + ' title=' + parsed.title + ' ipc=ok');
         clearTimeout(timeout);
         await host?.stop().catch(() => {});
         app.exit(0);
