@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  confirmPublication,
+  mapLimit,
   runPublication,
   selectWithDependencies,
   submissionResults,
@@ -10,6 +12,7 @@ import {
   unpackZip,
   buildFolderMap,
 } from "../../viewer/src/publisher/handoff.ts";
+import { surveyResources } from "../../viewer/src/publisher/verification.ts";
 import { zipSync } from "fflate";
 const resource = (id, dependsOn = []) => ({
   id,
@@ -80,28 +83,153 @@ test("missing dependencies block before any upload", async () => {
   await assert.rejects(() => runPublication(h.options), /required resource/i);
   assert.equal(h.writes.length, 0);
 });
-test("the first click uploads new content and verifies dependencies in order", async () => {
-  const h = harness();
+function confirmOptions(h, result, overrides = {}) {
+  return {
+    resources: h.options.resources,
+    ids: result.confirming,
+    states: result.states,
+    probe: h.options.probe,
+    save: () => {},
+    progress: () => {},
+    budgetMs: 0,
+    ...overrides,
+  };
+}
+test("one approval sends the whole dependency chain in order, then confirms in the background", async () => {
+  const h = harness({ resources: [chain[2], chain[0], chain[1]] });
   const result = await runPublication(h.options);
-  assert.deepEqual(h.writes, [["A"], ["B"], ["C"]]);
+  assert.deepEqual(h.writes, [["A", "B", "C"]]);
   assert.equal(result.submitted, 3);
-  assert.equal(result.verified, 3);
-  assert.equal(result.remaining, 0);
+  assert.equal(result.verified, 0);
+  assert.deepEqual(result.confirming.sort(), ["A", "B", "C"]);
+  assert.match(result.message, /Published: 3 items sent/);
   assert.ok(
     h.saved.some((s) => s.A?.writeAttempted && s.A.status === "submitted"),
   );
+  const confirmed = await confirmPublication(confirmOptions(h, result));
+  assert.equal(confirmed.confirmed, 3);
+  assert.equal(confirmed.remaining, 0);
+  assert.ok(
+    ["A", "B", "C"].every(
+      (id) => confirmed.states[id].status === "remote_verified",
+    ),
+  );
+  assert.equal(h.writes.length, 1);
 });
-test("independent items share a single approval up to the bounded batch size", async () => {
-  const items = Array.from({ length: 21 }, (_, i) => resource("item" + i));
-  const h = harness({
+test("a 51-item site is one Hub request; very large sites split at 200 without waiting", async () => {
+  const site = Array.from({ length: 51 }, (_, i) =>
+    resource("item" + i, i === 50 ? ["item49"] : []),
+  );
+  const small = harness({
+    resources: site,
+    selected: new Set(site.map((r) => r.id)),
+  });
+  await runPublication(small.options);
+  assert.deepEqual(
+    small.writes.map((r) => r.length),
+    [51],
+  );
+  const items = Array.from({ length: 401 }, (_, i) => resource("item" + i));
+  const big = harness({
     resources: items,
     selected: new Set(items.map((r) => r.id)),
   });
-  await runPublication(h.options);
+  const result = await runPublication(big.options);
   assert.deepEqual(
-    h.writes.map((r) => r.length),
-    [20, 1],
+    big.writes.map((r) => r.length),
+    [200, 200, 1],
   );
+  assert.equal(result.submitted, 401);
+});
+test("the survey skips per-item probes for new items and probes only listed ones", async () => {
+  const probed = [];
+  const h = harness({
+    survey: async (list) =>
+      new Map(
+        list.map((r) => [
+          r.id,
+          r.id === "B"
+            ? { presence: "unknown", reason: "listed" }
+            : { presence: "new", reason: "new" },
+        ]),
+      ),
+    probe: async (r) => {
+      probed.push(r.id);
+      return { presence: "matching", reason: "same bytes" };
+    },
+  });
+  const result = await runPublication(h.options);
+  assert.deepEqual(probed, ["B"]);
+  assert.equal(result.reused, 1);
+  assert.deepEqual(h.writes, [["A", "C"]]);
+});
+test("a failed survey falls back to probing every item", async () => {
+  const probed = [];
+  const h = harness({
+    survey: async () => {
+      throw Error("search unavailable");
+    },
+    probe: async (r) => {
+      probed.push(r.id);
+      return { presence: "new", reason: "new" };
+    },
+  });
+  await runPublication(h.options);
+  assert.deepEqual(probed.sort(), ["A", "B", "C"]);
+  assert.equal(h.writes.length, 1);
+});
+test("surveyResources lists one name with one search and marks only listed items as existing", async () => {
+  const calls = [];
+  const items = [
+    resource("qms-a"),
+    { ...resource("qms-b"), service: "IMAGE" },
+    resource("qms-c"),
+  ];
+  const map = await surveyResources(items, async (params) => {
+    calls.push(params);
+    return [
+      { name: "TestName", service: "IMAGE", identifier: "qms-b" },
+      { name: "TestName", service: "DOCUMENT", identifier: "qms-zzz" },
+    ];
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].identifier, "qms-");
+  assert.equal(calls[0].prefix, true);
+  assert.equal(calls[0].exactMatchNames, true);
+  assert.equal(map.get("qms-a").presence, "new");
+  assert.equal(map.get("qms-b").presence, "unknown");
+  assert.equal(map.get("qms-c").presence, "new");
+  assert.equal(
+    await surveyResources(items, async () => ({ error: "nope" })),
+    null,
+  );
+});
+test("a declined Hub request stops the run and nothing is marked as attempted", async () => {
+  const h = harness({
+    submit: async (batch) => {
+      h.writes.push(batch.map((r) => r.id));
+      throw Error("User declined request");
+    },
+  });
+  const result = await runPublication(h.options);
+  assert.equal(h.writes.length, 1);
+  assert.equal(result.submitted, 0);
+  assert.deepEqual(result.confirming, []);
+  assert.match(result.message, /declined/);
+  assert.equal(result.states.A.status, "declined");
+});
+test("mapLimit keeps order and never exceeds its limit", async () => {
+  let active = 0;
+  let peak = 0;
+  const out = await mapLimit([1, 2, 3, 4, 5, 6], 2, async (n) => {
+    active++;
+    peak = Math.max(peak, active);
+    await new Promise((r) => setTimeout(r, 2));
+    active--;
+    return n * 2;
+  });
+  assert.deepEqual(out, [2, 4, 6, 8, 10, 12]);
+  assert.ok(peak <= 2);
 });
 test("pending recovery remains protected over repeated publish clicks, including legacy blocked sessions", async () => {
   for (const prior of [
@@ -145,16 +273,21 @@ test("saved remote_verified is rechecked and never treated as fresh proof", asyn
   assert.equal(result.submitted, 0);
   assert.equal(result.states.A.status, "blocked");
 });
-test("slow confirmation pauses with an honest result and no dependent uploads", async () => {
+test("slow confirmation stays honest, never pauses the upload and never re-uploads", async () => {
   const h = harness({
     probe: async () => ({ presence: "new", reason: "Not visible yet" }),
   });
   const result = await runPublication(h.options);
-  assert.deepEqual(h.writes, [["A"]]);
-  assert.equal(result.verified, 0);
-  assert.equal(result.remaining, 3);
-  assert.match(result.message, /Paused/);
-  assert.equal(needsReconciliation(result.states.A), true);
+  assert.deepEqual(h.writes, [["A", "B", "C"]]);
+  const confirmed = await confirmPublication(confirmOptions(h, result));
+  assert.equal(confirmed.confirmed, 0);
+  assert.equal(confirmed.remaining, 3);
+  assert.equal(confirmed.states.A.status, "pending_confirmation");
+  assert.equal(needsReconciliation(confirmed.states.A), true);
+  h.options.states = confirmed.states;
+  const again = await runPublication(h.options);
+  assert.equal(h.writes.length, 1);
+  assert.match(again.message, /No uploads started/);
 });
 test("unknown QDN state and account switch fail before writing", async () => {
   const h = harness({
@@ -185,7 +318,9 @@ test("update permission is required for differing bytes", async () => {
   assert.equal(h.writes.length, 0);
   h.options.allowUpdates = true;
   const result = await runPublication(h.options);
-  assert.equal(result.verified, 3);
+  assert.deepEqual(h.writes, [["A", "B", "C"]]);
+  const confirmed = await confirmPublication(confirmOptions(h, result));
+  assert.equal(confirmed.confirmed, 3);
 });
 test("partial responses retain identity-specific errors and incomplete arrays do not imply success", () => {
   const resources = [
@@ -273,5 +408,6 @@ test("a preparing QDN item is rechecked within the first approved run instead of
   });
   const result = await runPublication(h.options);
   assert.equal(h.writes.length, 1);
-  assert.equal(result.verified, 1);
+  const confirmed = await confirmPublication(confirmOptions(h, result));
+  assert.equal(confirmed.confirmed, 1);
 });

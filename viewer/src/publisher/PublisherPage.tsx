@@ -16,8 +16,8 @@ import {
   UploadCloud,
 } from "lucide-react";
 import {
-  MAX_BATCH_RESOURCES,
-  planBatches,
+  MAX_APPROVAL_RESOURCES,
+  planApprovalGroups,
   type HandoffResource,
   type ValidatedHandoff,
 } from "./handoff";
@@ -35,6 +35,7 @@ import {
   type ReceiptDocument,
 } from "./receipt";
 import {
+  confirmPublication,
   displayName,
   formatSize,
   needsReconciliation,
@@ -43,7 +44,7 @@ import {
   type Progress,
   type ResourceState,
 } from "./workflow";
-import { probeResource } from "./verification";
+import { probeResource, surveyResources } from "./verification";
 import { APP_VERSION } from "../version";
 import { PublisherUpdate } from "./PublisherUpdate";
 import "./publisher.css";
@@ -121,7 +122,11 @@ export function PublisherPage({
   const [accountError, setAccountError] = useState("");
   const [bridgeReady, setBridgeReady] = useState(Boolean(getQortalRequest()));
   const [allowUpdates, setAllowUpdates] = useState(false);
-  const [approved, setApproved] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmProgress, setConfirmProgress] = useState<Progress | null>(
+    null,
+  );
+  const confirmSignal = useRef<{ aborted: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -155,7 +160,7 @@ export function PublisherPage({
   const selectedResources = resources.filter((r) => selected.has(r.id));
   const plannedGroups = useMemo(
     () =>
-      planBatches(
+      planApprovalGroups(
         resources,
         new Set(
           selectedResources
@@ -166,6 +171,15 @@ export function PublisherPage({
     [manifest, selected, states],
   );
   const selectedBytes = selectedResources.reduce((sum, r) => sum + r.bytes, 0);
+  const toPublish = selectedResources.filter(
+    (r) => states[r.id]?.status !== "remote_verified",
+  );
+  const unitFee = fee ?? manifest?.estimate.feePerResource ?? 0.01;
+  const changedCount = selectedResources.filter(
+    (r) =>
+      states[r.id]?.status === "blocked" &&
+      /Different content/i.test(states[r.id]?.reason || ""),
+  ).length;
   const verifiedCount = selectedResources.filter(
     (r) => states[r.id]?.status === "remote_verified",
   ).length;
@@ -204,7 +218,7 @@ export function PublisherPage({
         const active = await getActiveAccount();
         const names = await getOwnedNames(active.address);
         if (accountRef.current && active.address !== accountRef.current.address)
-          setApproved(false);
+          setNotice("");
         accountRef.current = active;
         setAccount(active);
         setOwnedNames(names);
@@ -213,7 +227,6 @@ export function PublisherPage({
         accountRef.current = null;
         setAccount(null);
         setOwnedNames([]);
-        setApproved(false);
         setAccountError((err as Error).message);
         throw err;
       } finally {
@@ -253,6 +266,15 @@ export function PublisherPage({
     setPage(0);
   }, [query, kind, statusFilter]);
   useEffect(() => {
+    if (manifest && fee === null) void quoteFee();
+  }, [manifest]);
+  useEffect(
+    () => () => {
+      if (confirmSignal.current) confirmSignal.current.aborted = true;
+    },
+    [],
+  );
+  useEffect(() => {
     listRef.current?.scrollTo?.({ top: 0 });
   }, [currentPage]);
 
@@ -285,7 +307,6 @@ export function PublisherPage({
     }
   }
   function resetConsent() {
-    setApproved(false);
     setReceipt(null);
     setNotice("");
   }
@@ -296,7 +317,12 @@ export function PublisherPage({
     setError("");
     setNotice("");
     setReceipt(null);
-    setApproved(false);
+    if (confirmSignal.current) {
+      confirmSignal.current.aborted = true;
+      confirmSignal.current = null;
+      setConfirming(false);
+      setConfirmProgress(null);
+    }
     setAllowUpdates(false);
     setFee(null);
     setValidated(null);
@@ -427,9 +453,7 @@ export function PublisherPage({
       if (!Number.isFinite(atomic) || atomic < 0) throw Error("Invalid fee");
       setFee(atomic / 1e8);
     } catch {
-      setNotice(
-        "A live fee estimate is unavailable. Hub shows the actual fee before you approve each group.",
-      );
+      // Keep the package estimate; Hub shows the exact fee before signing.
     } finally {
       setFeeBusy(false);
     }
@@ -454,15 +478,104 @@ export function PublisherPage({
         : {}),
     };
   }
-  async function run(readOnly = false) {
+  async function buildReceipt(
+    finalStates: Record<string, ResourceState>,
+    address: string,
+    startedAt: string,
+  ) {
+    if (!manifest) return null;
+    return createReceipt({
+      handoff: manifest,
+      accountAddress: address,
+      accountName: targetName,
+      appVersion: APP_VERSION,
+      createdAt: startedAt,
+      results: selectedResources.map((r) => ({
+        resourceId: r.id,
+        service: r.service,
+        name: r.name,
+        identifier: r.identifier,
+        status: finalStates[r.id]?.status || "handoff_ready",
+        reason: finalStates[r.id]?.reason,
+        txSignature: finalStates[r.id]?.txSignature,
+        submittedAt: finalStates[r.id]?.submittedAt || null,
+        confirmedAt: finalStates[r.id]?.confirmedAt || null,
+        verification: finalStates[r.id]?.verification || null,
+      })),
+    });
+  }
+  async function confirm(
+    ids: string[],
+    fromStates: Record<string, ResourceState>,
+    address: string,
+    startedAt: string,
+  ) {
+    if (!ids.length) return;
+    const signal = { aborted: false };
+    confirmSignal.current = signal;
+    setConfirming(true);
+    let latest = fromStates;
+    try {
+      const result = await confirmPublication({
+        resources,
+        ids,
+        states: fromStates,
+        probe: probeResource,
+        signal,
+        save: (next) => {
+          if (signal.aborted) return;
+          latest = next;
+          save(next, null);
+        },
+        progress: (p) => {
+          if (!signal.aborted) setConfirmProgress(p);
+        },
+      });
+      if (signal.aborted) return;
+      latest = result.states;
+      setNotice(
+        result.remaining === 0
+          ? "Done. All " + result.total + " published items are confirmed on QDN."
+          : result.confirmed +
+              " of " +
+              result.total +
+              " confirmed so far. The rest is still spreading through the network; use Check again later. Nothing will be uploaded twice.",
+      );
+    } finally {
+      if (!signal.aborted) {
+        try {
+          const generated = await buildReceipt(latest, address, startedAt);
+          if (generated) {
+            setReceipt(generated);
+            save(latest, generated);
+          }
+        } catch (err) {
+          setError(
+            "Progress was saved, but the receipt could not be generated: " +
+              (err as Error).message,
+          );
+        }
+        setConfirming(false);
+        setConfirmProgress(null);
+        confirmSignal.current = null;
+      }
+    }
+  }
+  async function run(readOnly = false, replace = allowUpdates) {
     if (
       running.current ||
       !manifest ||
       !validated ||
       !selected.size ||
-      (!readOnly && !approved)
+      (!readOnly && !matching)
     )
       return;
+    if (confirmSignal.current) {
+      confirmSignal.current.aborted = true;
+      confirmSignal.current = null;
+      setConfirming(false);
+      setConfirmProgress(null);
+    }
     running.current = true;
     setBusy(true);
     setError("");
@@ -471,20 +584,22 @@ export function PublisherPage({
     const startedAt = new Date().toISOString();
     let lastStates = { ...states };
     let actualAccount: Account | null = null;
+    let toConfirm: string[] = [];
     const expectedAddress = accountRef.current?.address;
     try {
       const result = await runPublication({
         resources,
         selected: new Set(selected),
         states,
-        allowUpdates,
+        allowUpdates: replace,
         readOnly,
         probe: probeResource,
+        survey: (list) => surveyResources(list),
         verifyAccount: async () => {
           const { active, names } = await identify();
           if (expectedAddress && active.address !== expectedAddress)
             throw Error(
-              "The active account changed. Review the account shown above and approve the selection again.",
+              "The active account changed. Check the account shown above and press Publish again.",
             );
           const owned = evaluateNameOwnership({
             targetName,
@@ -506,45 +621,27 @@ export function PublisherPage({
         progress: setProgress,
       });
       lastStates = result.states;
-      setNotice(
-        result.message +
-          " " +
-          result.submitted +
-          " items sent to Hub in this run · " +
-          result.reused +
-          " already present · " +
-          result.remaining +
-          " remaining.",
-      );
+      // A read-only check has just probed every item; only a real upload
+      // starts the background confirmation.
+      toConfirm = readOnly ? [] : result.confirming;
+      setNotice(result.message);
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      running.current = false;
+      setBusy(false);
+      setProgress(null);
+    }
+    const address = (actualAccount as Account | null)?.address;
+    if (!address) return;
+    if (toConfirm.length) {
+      void confirm(toConfirm, lastStates, address, startedAt);
+      return;
+    }
+    if (selectedResources.some((r) => lastStates[r.id]?.status !== "handoff_ready")) {
       try {
-        if (
-          actualAccount &&
-          selectedResources.some(
-            (r) => lastStates[r.id]?.status !== "handoff_ready",
-          )
-        ) {
-          const generated = await createReceipt({
-            handoff: manifest,
-            accountAddress: (actualAccount as Account).address,
-            accountName: targetName,
-            appVersion: APP_VERSION,
-            createdAt: startedAt,
-            results: selectedResources.map((r) => ({
-              resourceId: r.id,
-              service: r.service,
-              name: r.name,
-              identifier: r.identifier,
-              status: lastStates[r.id]?.status || "handoff_ready",
-              reason: lastStates[r.id]?.reason,
-              txSignature: lastStates[r.id]?.txSignature,
-              submittedAt: lastStates[r.id]?.submittedAt || null,
-              confirmedAt: lastStates[r.id]?.confirmedAt || null,
-              verification: lastStates[r.id]?.verification || null,
-            })),
-          });
+        const generated = await buildReceipt(lastStates, address, startedAt);
+        if (generated) {
           setReceipt(generated);
           save(lastStates, generated);
         }
@@ -554,10 +651,6 @@ export function PublisherPage({
             (err as Error).message,
         );
       }
-      running.current = false;
-      setBusy(false);
-      setApproved(false);
-      setProgress(null);
     }
   }
   async function saveReceipt() {
@@ -607,7 +700,7 @@ export function PublisherPage({
             <span>2</span>Review items
           </li>
           <li className={busy && manifest ? "active" : ""}>
-            <span>3</span>Publish & verify
+            <span>3</span>Publish
           </li>
         </ol>
         <section
@@ -774,18 +867,21 @@ export function PublisherPage({
             <p>{notice}</p>
           </div>
         )}
-        {progress && (
+        {(progress || confirmProgress) && (
           <section className="mp-progress" role="status" aria-live="polite">
             <LoaderCircle className="mp-spin" size={22} />
             <div>
-              <strong>{progress.phase}</strong>
-              <p>{progress.detail}</p>
-              {progress.total > 0 && (
+              <strong>{(progress || confirmProgress)!.phase}</strong>
+              <p>{(progress || confirmProgress)!.detail}</p>
+              {(progress || confirmProgress)!.total > 0 && (
                 <>
-                  <progress max={progress.total} value={progress.done} />
+                  <progress
+                    max={(progress || confirmProgress)!.total}
+                    value={(progress || confirmProgress)!.done}
+                  />
                   <span>
-                    {progress.done} / {progress.total} checked or verified for
-                    this stage
+                    {(progress || confirmProgress)!.done} /{" "}
+                    {(progress || confirmProgress)!.total}
                   </span>
                 </>
               )}
@@ -794,23 +890,23 @@ export function PublisherPage({
         )}
         {manifest && (
           <div className="mp-workspace">
-            <section
-              className="mp-card mp-resources"
+            <details
+              className="mp-card mp-resources mp-review"
               aria-labelledby="resources-title"
             >
-              <div className="mp-section-heading">
+              <summary className="mp-section-heading">
                 <div>
-                  <span className="mp-kicker">PACKAGE CONTENTS</span>
+                  <span className="mp-kicker">PACKAGE CONTENTS · OPTIONAL</span>
                   <h2 id="resources-title">
-                    Review your items{" "}
+                    Review individual items{" "}
                     <span className="mp-count">{resources.length}</span>
                   </h2>
                   <p>
-                    Select an item to include its required resources
-                    automatically.
+                    Everything is selected. Open this list only to check or
+                    leave out items; required items stay included.
                   </p>
                 </div>
-              </div>
+              </summary>
               <div className="mp-filters">
                 <label className="mp-search">
                   <Search size={17} />
@@ -1004,85 +1100,62 @@ export function PublisherPage({
                   </button>
                 </div>
               </div>
-            </section>
+            </details>
             <aside
               className="mp-card mp-publish"
               aria-labelledby="publish-title"
             >
               <span className="mp-kicker">READY WHEN YOU ARE</span>
               <h2 id="publish-title">Publish to Qortal</h2>
-              <p>Hub handles your wallet, signing and network fee approval.</p>
+              <p>
+                One approval in Hub publishes the whole site. Hub keeps your
+                keys and shows the fee before you sign.
+              </p>
               <dl className="mp-totals">
-                <dt>Selected items</dt>
-                <dd>{selected.size}</dd>
+                <dt>Site name</dt>
+                <dd>{targetName}</dd>
+                <dt>Items to publish</dt>
+                <dd>{toPublish.length}</dd>
                 <dt>Total size</dt>
                 <dd>{formatSize(selectedBytes)}</dd>
-                <dt>Approval groups</dt>
-                <dd>{plannedGroups || "None needed"}</dd>
-                <dt>Fee estimate</dt>
+                <dt>Fee</dt>
                 <dd>
-                  {fee === null
-                    ? "Shown by Hub"
-                    : (
-                        fee *
-                        selectedResources.filter(
-                          (r) => states[r.id]?.status !== "remote_verified",
-                        ).length
-                      ).toFixed(8) + " QORT"}
+                  {toPublish.length === 0
+                    ? "None"
+                    : "about " +
+                      Number((unitFee * toPublish.length).toFixed(8)) +
+                      " QORT"}
                 </dd>
+                <dt>Approvals in Hub</dt>
+                <dd>{plannedGroups || "None needed"}</dd>
               </dl>
-              <button
-                className="mp-text-button"
-                disabled={busy || feeBusy}
-                onClick={() => void quoteFee()}
-              >
-                {feeBusy ? "Getting estimate…" : "Refresh fee estimate"}
-              </button>
-              <p className="mp-caption">
-                Up to {MAX_BATCH_RESOURCES} items per group. Required items are
-                verified before the next group. Groups may decrease after QDN
-                checks. If Hub offers session permission, you can use it to
-                reduce repeated prompts.
-              </p>
-              <label className="mp-consent">
-                <input
-                  type="checkbox"
-                  checked={allowUpdates}
-                  disabled={busy}
-                  onChange={(e) => {
-                    resetConsent();
-                    setAllowUpdates(e.target.checked);
-                  }}
-                />
-                <span>
-                  <strong>Replace existing content</strong>
-                  <small>
-                    Allow updates when QDN content differs from this package.
-                  </small>
-                </span>
-              </label>
-              <label className="mp-consent">
-                <input
-                  type="checkbox"
-                  checked={approved}
-                  disabled={busy || !matching || !selected.size}
-                  onChange={(e) => setApproved(e.target.checked)}
-                />
-                <span>
-                  <strong>I approve this selection</strong>
-                  <small>
-                    Publish these {selected.size} items and approve the network
-                    fees in Hub.
-                  </small>
-                </span>
-              </label>
+              {changedCount > 0 && !busy && (
+                <div className="mp-alert warn" role="alert">
+                  <strong>
+                    {changedCount} item{changedCount === 1 ? "" : "s"} already
+                    on QDN with different content
+                  </strong>
+                  <p>
+                    Publishing replaces them with the version in this package.
+                  </p>
+                  <button
+                    className="mp-button"
+                    disabled={!matching || !bridgeReady}
+                    onClick={() => {
+                      setAllowUpdates(true);
+                      void run(false, true);
+                    }}
+                  >
+                    Replace and publish
+                  </button>
+                </div>
+              )}
               <button
                 className="mp-button primary mp-publish-button"
                 disabled={
                   busy ||
                   !bridgeReady ||
                   !matching ||
-                  !approved ||
                   !selected.size ||
                   pendingCount > 0
                 }
@@ -1093,7 +1166,11 @@ export function PublisherPage({
                 ) : (
                   <Send size={18} />
                 )}{" "}
-                {busy ? "Working…" : "Approve & publish"}
+                {busy
+                  ? "Working…"
+                  : toPublish.length
+                    ? "Publish " + toPublish.length + " items"
+                    : "Publish"}
                 {!busy && <ArrowRight size={17} />}
               </button>
               <button
@@ -1102,12 +1179,45 @@ export function PublisherPage({
                 onClick={() => void run(true)}
               >
                 <RefreshCw size={16} />
-                {pendingCount ? "Recheck pending" : "Check QDN content"}
+                Check again
               </button>
               <p className="mp-caption">
-                Recheck only reads QDN. It never uploads files or asks you to
-                pay again.
+                {pendingCount > 0
+                  ? "Some items were sent earlier and are not confirmed yet. Check again only reads QDN; nothing is uploaded or paid twice."
+                  : "Check again only reads QDN. It never uploads files or asks you to pay."}
               </p>
+              <details className="mp-advanced">
+                <summary>Advanced options</summary>
+                <label className="mp-consent">
+                  <input
+                    type="checkbox"
+                    checked={allowUpdates}
+                    disabled={busy}
+                    onChange={(e) => {
+                      resetConsent();
+                      setAllowUpdates(e.target.checked);
+                    }}
+                  />
+                  <span>
+                    <strong>Replace existing content</strong>
+                    <small>
+                      Allow updates when QDN content differs from this package.
+                    </small>
+                  </span>
+                </label>
+                <p className="mp-caption">
+                  Up to {MAX_APPROVAL_RESOURCES} items per Hub approval. Items
+                  are sent in dependency order and confirmed afterwards, without
+                  pauses.
+                </p>
+                <button
+                  className="mp-text-button"
+                  disabled={busy || feeBusy}
+                  onClick={() => void quoteFee()}
+                >
+                  {feeBusy ? "Getting fee…" : "Refresh fee from node"}
+                </button>
+              </details>
             </aside>
           </div>
         )}
@@ -1121,7 +1231,9 @@ export function PublisherPage({
               <h2>
                 {verifiedCount === selected.size
                   ? "All selected items verified"
-                  : "Your progress is recorded"}
+                  : confirming
+                    ? "Published · confirming on QDN"
+                    : "Your progress is recorded"}
               </h2>
               <p>
                 {verifiedCount} verified ·{" "}
@@ -1155,12 +1267,12 @@ export function PublisherPage({
                 package.
               </li>
               <li>
-                Review your selection, approve it and confirm the grouped
-                requests in Hub.
+                Press Publish and approve once in Hub. The fee shown here is
+                the fee Hub asks for.
               </li>
               <li>
-                Keep this page open during upload and verification. A pending
-                result needs a recheck, not another upload.
+                Keep this page open while Hub uploads. Confirmation on QDN
+                then runs in the background; nothing is uploaded twice.
               </li>
               <li>
                 Save the receipt, import it into Migration Studio and run its

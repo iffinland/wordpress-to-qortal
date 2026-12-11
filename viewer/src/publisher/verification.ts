@@ -1,6 +1,6 @@
-import { fetchQdnBase64, getResourceStatus, requestQortal } from "./bridge";
-import { sha256Bytes, type HandoffResource } from "./handoff";
-import type { Probe } from "./workflow";
+import { fetchQdnBase64, getResourceStatus, requestQortal } from "./bridge.ts";
+import { sha256Bytes, type HandoffResource } from "./handoff.ts";
+import type { Probe } from "./workflow.ts";
 
 function decode(value: unknown): Uint8Array {
   if (typeof value !== "string")
@@ -169,4 +169,67 @@ export async function probeResource(r: HandoffResource): Promise<Probe> {
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+function commonPrefix(values: string[]): string {
+  if (!values.length) return "";
+  let prefix = values[0];
+  for (const value of values.slice(1)) {
+    let i = 0;
+    while (i < prefix.length && i < value.length && prefix[i] === value[i]) i++;
+    prefix = prefix.slice(0, i);
+    if (!prefix) break;
+  }
+  return prefix;
+}
+
+/**
+ * One QDN search per target name instead of one status call per item. Items
+ * the search does not list are new; listed items are left to probeResource.
+ * Returns null when the search is unavailable, so the caller probes every item.
+ */
+export async function surveyResources(
+  resources: HandoffResource[],
+  search: (params: Record<string, unknown>) => Promise<unknown> = (params) =>
+    requestQortal({ action: "SEARCH_QDN_RESOURCES", ...params } as never),
+): Promise<Map<string, Probe> | null> {
+  const byName = new Map<string, HandoffResource[]>();
+  for (const r of resources)
+    byName.set(r.name, [...(byName.get(r.name) || []), r]);
+  const out = new Map<string, Probe>();
+  for (const [name, group] of byName) {
+    const prefix = commonPrefix(group.map((r) => r.identifier));
+    let listed: unknown;
+    try {
+      listed = await search({
+        name,
+        exactMatchNames: true,
+        mode: "ALL",
+        includeMetadata: false,
+        includeStatus: false,
+        limit: 0,
+        ...(prefix.length >= 3 ? { identifier: prefix, prefix: true } : {}),
+      });
+    } catch {
+      return null;
+    }
+    if (!Array.isArray(listed)) return null;
+    const existing = new Set(
+      listed
+        .filter(
+          (entry): entry is Record<string, unknown> =>
+            Boolean(entry) && typeof entry === "object",
+        )
+        .filter((entry) => String(entry.name ?? name) === name)
+        .map((entry) => String(entry.service) + "|" + String(entry.identifier ?? "default")),
+    );
+    for (const r of group)
+      out.set(
+        r.id,
+        existing.has(r.service + "|" + r.identifier)
+          ? { presence: "unknown", reason: "Already on QDN; checking content." }
+          : { presence: "new", reason: "New item. Ready to upload." },
+      );
+  }
+  return out;
 }

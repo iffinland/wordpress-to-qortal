@@ -1,5 +1,5 @@
 import {
-  planBatches,
+  planApprovalGroups,
   type HandoffResource,
   type PublicationState,
 } from "./handoff.ts";
@@ -149,6 +149,12 @@ export interface RunOptions {
   states: Record<string, ResourceState>;
   allowUpdates: boolean;
   probe: (r: HandoffResource) => Promise<Probe>;
+  /**
+   * One cheap listing of what already exists under the target name. Items it
+   * reports as "new" skip the per-item probe. Returning null falls back to
+   * probing every item.
+   */
+  survey?: (resources: HandoffResource[]) => Promise<Map<string, Probe> | null>;
   submit: (batch: HandoffResource[]) => Promise<unknown>;
   verifyAccount: () => Promise<void>;
   save: (states: Record<string, ResourceState>) => void;
@@ -157,15 +163,59 @@ export interface RunOptions {
   waitMs?: number;
   verificationBudgetMs?: number;
   wait?: (ms: number) => Promise<void>;
+  concurrency?: number;
+  maxGroup?: number;
 }
 
-export async function runPublication(o: RunOptions) {
+export interface RunResult {
+  states: Record<string, ResourceState>;
+  submitted: number;
+  reused: number;
+  verified: number;
+  remaining: number;
+  /** Items sent to Hub in this run that still need QDN confirmation. */
+  confirming: string[];
+  message: string;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Run fn over items with at most `limit` calls in flight; results keep input order. */
+export async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from(
+    { length: Math.max(1, Math.min(limit, items.length)) },
+    async () => {
+      while (next < items.length) {
+        const index = next++;
+        results[index] = await fn(items[index], index);
+      }
+    },
+  );
+  await Promise.all(workers);
+  return results;
+}
+
+/**
+ * Check QDN, then send every item that needs it to Hub in dependency order.
+ * Nothing waits for chain confirmation between items: QDN references are
+ * fixed service/name/identifier values. Confirmation runs afterwards in
+ * confirmPublication and never blocks or repeats an upload.
+ */
+export async function runPublication(o: RunOptions): Promise<RunResult> {
   validateSelection(o.resources, o.selected);
   const states = { ...o.states };
   const selected = o.resources.filter((r) => o.selected.has(r.id));
   const verified = new Set<string>();
+  const confirming: string[] = [];
   let submitted = 0;
   let reused = 0;
+  const wait = o.wait ?? sleep;
   const set = (r: HandoffResource, patch: Partial<ResourceState>) => {
     const previous = states[r.id] || {
       status: "handoff_ready" as const,
@@ -190,49 +240,61 @@ export async function runPublication(o: RunOptions) {
     });
   };
   await o.verifyAccount();
-  let unresolved = false;
-  let collisions = false;
+
+  // 1. Preflight: one listing, then probe only what already exists.
+  o.progress({
+    phase: "Checking QDN",
+    done: 0,
+    total: selected.length,
+    detail: "Looking up what is already published under this name…",
+  });
+  let surveyed: Map<string, Probe> | null = null;
+  if (o.survey) {
+    try {
+      surveyed = await o.survey(selected);
+    } catch {
+      surveyed = null;
+    }
+  }
   const preflightDeadline = Date.now() + (o.verificationBudgetMs ?? 60_000);
-  for (let i = 0; i < selected.length; i++) {
-    const r = selected[i];
-    o.progress({
-      phase: "Checking QDN",
-      done: i,
-      total: selected.length,
-      detail: "Checking " + displayName(r),
-    });
-    let p = await o.probe(r);
+  let checked = 0;
+  const probes = await mapLimit(selected, o.concurrency ?? 4, async (r) => {
+    const listed = surveyed?.get(r.id);
+    let p =
+      listed && listed.presence === "new" && !needsReconciliation(states[r.id])
+        ? listed
+        : await o.probe(r);
     while (
       !o.readOnly &&
       p.presence === "waiting" &&
       Date.now() < preflightDeadline
     ) {
-      o.progress({
-        phase: "Preparing QDN checks",
-        done: i,
-        total: selected.length,
-        detail:
-          "QDN is preparing " +
-          displayName(r) +
-          ". This run will continue when it is ready.",
-      });
-      await (
-        o.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
-      )(o.waitMs ?? 4000);
+      await wait(o.waitMs ?? 4000);
       p = await o.probe(r);
     }
+    checked++;
+    o.progress({
+      phase: "Checking QDN",
+      done: checked,
+      total: selected.length,
+      detail: "Checked " + displayName(r),
+    });
+    return p;
+  });
+  let unresolved = false;
+  let collisions = false;
+  selected.forEach((r, i) => {
+    const p = probes[i];
     if (p.presence === "matching") {
       matched(r, p);
       reused++;
-      continue;
-    }
-    if (needsReconciliation(states[r.id])) {
+    } else if (needsReconciliation(states[r.id])) {
       unresolved = true;
       set(r, {
         status: "pending_confirmation",
         writeAttempted: true,
         reason:
-          "An earlier upload is still unconfirmed. Use Recheck pending; this item will not be uploaded again.",
+          "An earlier upload is not confirmed yet. Use Check again; it will not be uploaded twice.",
         verification: p.verification,
       });
     } else if (p.presence === "waiting" || p.presence === "unknown") {
@@ -243,7 +305,7 @@ export async function runPublication(o: RunOptions) {
       set(r, {
         status: "blocked",
         reason:
-          "Different content already exists. Review this item and enable Replace existing content to update it.",
+          "Different content already exists. Turn on Replace existing content to update it.",
         verification: p.verification,
       });
     } else
@@ -252,13 +314,14 @@ export async function runPublication(o: RunOptions) {
         reason: p.reason,
         verification: p.verification,
       });
-  }
-  const finish = (message: string) => ({
+  });
+  const finish = (message: string): RunResult => ({
     states,
     submitted,
     reused,
     verified: verified.size,
     remaining: selected.length - verified.size,
+    confirming,
     message,
   });
   if (o.readOnly || unresolved || collisions)
@@ -266,109 +329,146 @@ export async function runPublication(o: RunOptions) {
       o.readOnly
         ? "Read-only check finished. No uploads were requested."
         : unresolved
-          ? "No uploads started: some items need a QDN recheck. Review the list, then use Recheck pending."
+          ? "No uploads started: some items need another QDN check. Use Check again."
           : "No uploads started: existing content needs your permission to replace it.",
     );
 
+  // 2. Upload: every remaining item, dependency order, no waiting in between.
   const pending = new Set(
     selected.filter((r) => !verified.has(r.id)).map((r) => r.id),
   );
-  const batches = planBatches(o.resources, pending);
-  for (let index = 0; index < batches.length; index++) {
-    const batch = batches[index];
-    if (batch.some((r) => r.dependsOn.some((dep) => !verified.has(dep))))
-      return finish(
-        "Paused: a required resource has not been verified. Use Recheck pending.",
-      );
-    await o.verifyAccount();
+  const groups = planApprovalGroups(o.resources, pending, o.maxGroup);
+  for (let index = 0; index < groups.length; index++) {
+    const group = groups[index];
+    if (index > 0) await o.verifyAccount();
     o.progress({
-      phase: "Uploading",
-      done: verified.size,
-      total: selected.length,
+      phase: "Publishing",
+      done: submitted,
+      total: pending.size,
       detail:
-        "Hub approval group " +
-        (index + 1) +
-        " of " +
-        batches.length +
-        " · " +
-        batch.length +
-        " items. Keep this page open while Hub uploads.",
+        (groups.length > 1
+          ? "Hub approval " + (index + 1) + " of " + groups.length + " · "
+          : "") +
+        group.length +
+        " items. Approve in Hub and keep this page open while Hub uploads.",
     });
     // Persist uncertainty BEFORE entering the external signing/upload call.
-    for (const r of batch)
+    for (const r of group)
       set(r, {
         status: "submitted",
         writeAttempted: true,
         submittedAt: new Date().toISOString(),
-        reason: "Sent to Hub. Waiting for upload and confirmation.",
+        reason: "Sent to Hub. Waiting for upload.",
       });
     let response: unknown;
     let failure: unknown;
     try {
-      response = await o.submit(batch);
+      response = await o.submit(group);
     } catch (error) {
       failure = error;
     }
-    submissionResults(batch, response, failure).forEach((result, i) =>
-      set(batch[i], result),
-    );
-    const attempted = batch.filter((r) => states[r.id].status !== "declined");
+    const results = submissionResults(group, response, failure);
+    results.forEach((result, i) => set(group[i], result));
+    const attempted = group.filter((r) => states[r.id].status !== "declined");
     submitted += attempted.length;
-    const confirmationBudget = Math.min(
-      600_000,
-      Math.max(
-        120_000,
-        (batch.reduce((sum, r) => sum + r.bytes, 0) / (1024 * 1024)) * 3000,
-      ),
-    );
-    const deadline =
-      Date.now() + (o.verificationBudgetMs ?? confirmationBudget);
-    let first = true;
-    while (
-      attempted.some((r) => !verified.has(r.id)) &&
-      (first || Date.now() < deadline)
-    ) {
-      first = false;
-      for (const r of attempted.filter((r) => !verified.has(r.id))) {
-        o.progress({
-          phase: "Waiting for confirmation",
-          done: verified.size,
-          total: selected.length,
-          detail:
-            "Upload requested. Checking " +
-            displayName(r) +
-            " · do not publish again.",
-        });
-        const p = await o.probe(r);
-        if (p.presence === "matching") matched(r, p);
-        else
-          set(r, {
-            status: "pending_confirmation",
-            reason:
-              "Uploaded or submitted; exact QDN confirmation is not available yet. Recheck pending never re-uploads.",
-            verification: p.verification,
-          });
-      }
-      if (attempted.every((r) => verified.has(r.id)) || Date.now() >= deadline)
-        break;
-      await (
-        o.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
-      )(o.waitMs ?? 4000);
-    }
-    if (batch.some((r) => !verified.has(r.id)))
+    confirming.push(...attempted.map((r) => r.id));
+    if (failure)
       return finish(
-        "Paused after Hub request: " +
-          verified.size +
-          " verified; " +
-          (selected.length - verified.size) +
-          " remaining. Use Recheck pending to continue checking without another upload.",
+        attempted.length === 0
+          ? "Publishing was declined in Hub. Nothing was uploaded."
+          : "Hub stopped before finishing. " +
+              submitted +
+              " items were sent; use Check again before publishing the rest.",
       );
   }
   return finish(
     submitted === 0
       ? "All selected items already match QDN. No uploads were needed."
-      : "Publishing complete. All selected items match QDN. Save the receipt for Migration Studio.",
+      : "Published: " +
+          submitted +
+          " items sent. Confirming them on QDN in the background.",
   );
+}
+
+export interface ConfirmOptions {
+  resources: HandoffResource[];
+  ids: string[];
+  states: Record<string, ResourceState>;
+  probe: (r: HandoffResource) => Promise<Probe>;
+  save: (states: Record<string, ResourceState>) => void;
+  progress: (p: Progress) => void;
+  budgetMs?: number;
+  waitMs?: number;
+  wait?: (ms: number) => Promise<void>;
+  concurrency?: number;
+  signal?: { aborted: boolean };
+}
+
+/**
+ * Read back items already sent to Hub until each matches its package hash or
+ * the budget ends. It only reads; it never uploads or asks Hub for anything.
+ */
+export async function confirmPublication(o: ConfirmOptions) {
+  const states = { ...o.states };
+  const byId = new Map(o.resources.map((r) => [r.id, r]));
+  const open = new Set(o.ids.filter((id) => byId.has(id)));
+  const total = open.size;
+  const deadline = Date.now() + (o.budgetMs ?? 15 * 60_000);
+  const wait = o.wait ?? sleep;
+  let first = true;
+  while (open.size && !o.signal?.aborted && (first || Date.now() < deadline)) {
+    first = false;
+    const round = [...open].map((id) => byId.get(id)!);
+    await mapLimit(round, o.concurrency ?? 4, async (r) => {
+      if (o.signal?.aborted) return;
+      const p = await o.probe(r);
+      const at = new Date().toISOString();
+      if (p.presence === "matching") {
+        open.delete(r.id);
+        states[r.id] = {
+          ...states[r.id],
+          status: "remote_verified",
+          reason: p.reason,
+          verification: p.verification,
+          confirmedAt: at,
+          updatedAt: at,
+        };
+      } else if (p.presence === "different") {
+        states[r.id] = {
+          ...states[r.id],
+          status: "pending_confirmation",
+          reason:
+            "QDN still shows older content for this item. This is normal for a few minutes after publishing.",
+          verification: p.verification,
+          updatedAt: at,
+        };
+      } else {
+        states[r.id] = {
+          ...states[r.id],
+          status: "pending_confirmation",
+          reason: "Published; waiting for the network to confirm it.",
+          verification: p.verification,
+          updatedAt: at,
+        };
+      }
+      o.progress({
+        phase: "Confirming on QDN",
+        done: total - open.size,
+        total,
+        detail:
+          total - open.size + " of " + total + " confirmed. You can keep working.",
+      });
+    });
+    o.save({ ...states });
+    if (!open.size || Date.now() >= deadline || o.signal?.aborted) break;
+    await wait(o.waitMs ?? 5000);
+  }
+  return {
+    states,
+    confirmed: total - open.size,
+    remaining: open.size,
+    total,
+  };
 }
 
 export function displayName(r: HandoffResource): string {

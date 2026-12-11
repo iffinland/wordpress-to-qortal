@@ -305,6 +305,31 @@
   border-color: #eacac1;
   color: #863c30;
 }
+.mp-alert.warn {
+  background: #fff8e8;
+  border-color: #ecdcb2;
+  color: #6f5317;
+}
+.mp-alert.warn .mp-button {
+  margin-top: 10px;
+}
+.mp-advanced {
+  margin-top: 14px;
+  font-size: 13px;
+  color: #5c7363;
+}
+.mp-advanced > summary {
+  cursor: pointer;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.mp-review > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.mp-review > summary::-webkit-details-marker {
+  display: none;
+}
 .mp-progress {
   display: flex;
   align-items: flex-start;
