@@ -2,7 +2,9 @@
 
 **Generic CMS 0.9.0-beta.6:** WordPress-style administration and coauthors, in a separate [CMS-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.6). See the [CMS release notes](docs/migration-studio/RELEASE-CMS-0.9.0-BETA.6.md).
 
-**Bundle v0.8.0-beta.5:** Desktop **0.8.0-beta.6** and the unchanged Migration Publisher **0.8.0-beta.2** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.5). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
+**Migration Publisher 0.8.0-beta.3:** one Hub approval publishes the whole site, in a separate [Publisher-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/publisher-v0.8.0-beta.3). See the [Publisher release notes](docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.3.md).
+
+**Bundle v0.8.0-beta.5:** Desktop **0.8.0-beta.6** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.5). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.5.md).
 
 ## Beginner path — Qortal Migration Studio desktop app
 
@@ -28,7 +30,7 @@ becomes a live QDN application only after an owner publishes it with wallet
 approval. The Generic CMS can be published as an APP or a WEBSITE where the
 verified package and current application flow support that service.
 
-Migration Publisher **0.8.0-beta.2** detects the active account automatically and checks the exact package-bound name. Review the searchable scrolling resource panel, approve the selection, then confirm the grouped Hub requests. Use **Recheck pending** for unresolved results without re-uploading. See the [Publisher guide](docs/migration-studio/MIGRATION-PUBLISHER-USER-MANUAL.md).
+Migration Publisher **0.8.0-beta.3** detects the active account automatically and checks the exact package-bound name. Load the ZIP, check the summary (items, size, fee), press **Publish N items** and approve once in Hub. Confirmation runs in the background; **Check again** only reads QDN and never re-uploads. See the [Publisher guide](docs/migration-studio/MIGRATION-PUBLISHER-USER-MANUAL.md).
 
 The Generic CMS can only read the catalog and authorize admin when it knows the
 exact Qortal name it runs under. Open it as `qortal://WEBSITE/<name>/` or

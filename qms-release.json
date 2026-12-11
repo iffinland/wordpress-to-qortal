@@ -19,10 +19,10 @@
       "changelog": "Post/page index entries carry dates, excerpt and category/tag ids; owner-chosen WordPress item exclusions; guided content-only, package size and file-limit options; project backup restore on tar 8 with hardened archive checks."
     },
     "publisher": {
-      "version": "0.8.0-beta.2",
+      "version": "0.8.0-beta.3",
       "channel": "beta",
       "source": "viewer/package.json",
-      "changelog": "Runtime-accepted modern publishing workspace: automatic identity, searchable scrolling resource list, clear progress and durable pending-upload protection."
+      "changelog": "One Hub approval publishes the whole site in dependency order; one search-based QDN check before upload; confirmation runs in the background without pauses; simplified summary screen with the total fee."
     },
     "cms": {
       "version": "0.9.0-beta.6",
@@ -50,6 +50,18 @@
         "date": "2026-12-11",
         "candidate": "RC.1",
         "sha256": "2d3b1fe1137bbd82deac699484aed58aa599fb013779dcd190709eb75d4c3818"
+      }
+    },
+    "publisher": {
+      "version": "0.8.0-beta.3",
+      "tag": "publisher-v0.8.0-beta.3",
+      "notes": "docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.3.md",
+      "title": "Migration Publisher 0.8.0-beta.3 — one-approval publishing",
+      "runtimeAcceptance": {
+        "status": "passed",
+        "date": "2026-12-11",
+        "candidate": "Hub dev-mode test of 569136b; release build 7823bc6",
+        "sha256": "2f81bcfb4d7f9aa0843db567170d6658914de99652bc42c0c8fe70c4b96995d6"
       }
     }
   }

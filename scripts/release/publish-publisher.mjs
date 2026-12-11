@@ -67,7 +67,7 @@ if(process.argv.includes('--prepare')){
  if(manifest.source.commit!==git.commit||manifest.artifact.sha256!==sha256||manifest.artifact.bytes!==bytes||manifest.tag!==record.tag)throw Error('Publisher changed after preparation.');
  execFileSync(process.execPath,['scripts/release/verify-active-docs.mjs'],{cwd:REPO_ROOT,stdio:'inherit'});
  execFileSync('git',['tag',record.tag,git.commit],{cwd:REPO_ROOT});execFileSync('git',['push','origin','refs/tags/'+record.tag],{cwd:REPO_ROOT,stdio:'inherit'});
- gh(['release','create',record.tag,'--repo',repo,'--prerelease','--verify-tag','--title','Migration Publisher '+version+' — modern publishing workspace','--notes-file',path.join(REPO_ROOT,record.notes),zip,path.join(out,'SHA256SUMS'),manifestPath,path.join(REPO_ROOT,record.notes),path.join(REPO_ROOT,'docs/migration-studio/MIGRATION-PUBLISHER-USER-MANUAL.md')]);
+ gh(['release','create',record.tag,'--repo',repo,'--prerelease','--verify-tag','--title',record.title||('Migration Publisher '+version),'--notes-file',path.join(REPO_ROOT,record.notes),zip,path.join(out,'SHA256SUMS'),manifestPath,path.join(REPO_ROOT,record.notes),path.join(REPO_ROOT,'docs/migration-studio/MIGRATION-PUBLISHER-USER-MANUAL.md')]);
  const base=`https://github.com/${repo}/releases/download/${record.tag}/`;
  const downloaded=await fetchBytes(base+name);const sums=parseChecksums((await fetchBytes(base+'SHA256SUMS')).toString());
  const publicManifest=JSON.parse(await fetchBytes(base+'publisher-release-manifest.json'));
