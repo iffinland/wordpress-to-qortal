@@ -13,7 +13,7 @@ import {
   readPublishedRegistry,
   verifyPublicArtifacts
 } from '../../scripts/release/update-registry.mjs';
-import { parseRegistryDocument } from '../../lib/update/registry.js';
+import { parseRegistryDocument, pickArtifact } from '../../lib/update/registry.js';
 import { validateHandoffPackage } from '../../lib/engine/publication/handoff.js';
 import { componentFor } from './support/registry-fixture.js';
 
@@ -147,6 +147,67 @@ test('a component downgrade is refused', () => {
     releaseDate: current.generatedAt,
     summary: 'x'
   }), /Refusing to downgrade/);
+});
+
+function withWindows(manifest, version) {
+  const windows = [
+    ['win-setup', 'qortal-migration-studio-' + version + '-setup-x64.exe', 'windows-setup'],
+    ['win-zip', 'qortal-migration-studio-' + version + '-win-x64.zip', 'windows-portable-zip']
+  ].map(([kind, name, layout]) => ({
+    kind,
+    component: 'desktop',
+    componentVersion: version,
+    name,
+    bytes: 90_000_000,
+    sha256: sha(name),
+    layout
+  }));
+  return { ...manifest, artifacts: [manifest.artifacts[0], ...windows, ...manifest.artifacts.slice(1)] };
+}
+
+test('a Windows release announces the portable ZIP for win-x64 next to the Linux .deb', () => {
+  const first = build();
+  const release = releaseFixture({ desktop: '0.8.1-alpha.1' });
+  const manifest = withWindows(manifestFixture(release), '0.8.1-alpha.1');
+  const artifacts = artifactRecordsFromManifest(release, manifest);
+  assert.deepEqual(artifacts.desktop.map((entry) => [entry.platform, entry.format]), [['linux-x64', 'deb'], ['win-x64', 'zip']]);
+  assert.ok(!artifacts.desktop.some((entry) => entry.name.endsWith('.exe')), 'the setup .exe is offered on the release page only');
+  const next = buildRegistryDocument({
+    release,
+    manifest,
+    artifacts,
+    current: first.document,
+    generatedAt: new Date((COMMIT_TIME + 60) * 1000).toISOString(),
+    releaseDate: new Date((COMMIT_TIME + 60) * 1000).toISOString(),
+    summary: 'Windows build.'
+  });
+  const desktop = next.document.components.desktop;
+  assert.deepEqual(desktop.supportedPlatforms, ['linux-x64', 'win-x64']);
+  assert.match(desktop.install.instructions, /Windows/);
+  assert.match(desktop.install.instructions, /not code-signed/);
+  const parsed = parseRegistryDocument(next.document);
+  assert.equal(parsed.ok, true, parsed.errors.join('; '));
+  assert.equal(pickArtifact(desktop, 'linux-x64').format, 'deb');
+  assert.equal(pickArtifact(desktop, 'win-x64').name, 'qortal-migration-studio-0.8.1-alpha.1-win-x64.zip');
+  assert.deepEqual(next.document.components.publisher, first.document.components.publisher);
+
+  const again = buildRegistryDocument({
+    release, manifest, artifacts, current: next.document,
+    generatedAt: next.document.generatedAt, releaseDate: next.document.generatedAt, summary: 'Windows build.'
+  });
+  assert.equal(again.changed, false);
+  assert.deepEqual(again.document, next.document);
+});
+
+test('adding a Windows artifact without a Desktop version bump is refused', () => {
+  const first = build();
+  const release = releaseFixture();
+  const manifest = withWindows(manifestFixture(release), '0.8.0-alpha.1');
+  const artifacts = artifactRecordsFromManifest(release, manifest);
+  assert.throws(() => buildRegistryDocument({
+    release, manifest, artifacts, current: first.document,
+    generatedAt: first.document.generatedAt, releaseDate: first.document.generatedAt, summary: 'x'
+  }), /without a version bump/);
 });
 
 test('the generated Publisher handoff passes the engine validator', async () => {

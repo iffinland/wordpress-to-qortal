@@ -12,7 +12,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { REPO_ROOT, readJson, sha256File, writeJson } from './lib.mjs';
-import { REQUIRED_ARTIFACT_KINDS, releaseArtifactPaths } from './artifact-set.mjs';
+import { desktopPlatforms, releaseArtifactKinds, releaseArtifactPaths } from './artifact-set.mjs';
 import { releaseTag } from './three-artifact-gate.mjs';
 import { runDeliveryGates } from './delivery-gate.mjs';
 
@@ -44,7 +44,7 @@ if (!deliveryGate.ok) {
   process.exit(1);
 }
 
-for (const kind of REQUIRED_ARTIFACT_KINDS) {
+for (const kind of releaseArtifactKinds(release)) {
   const entry = manifest.artifacts.find((artifact) => artifact.kind === kind);
   if (!entry) {
     console.error('release manifest is missing required artifact: ' + kind);
@@ -85,7 +85,13 @@ const table = [
   '| --- | --- | --- | --- |',
   ...manifest.artifacts.map((entry) => '| ' + entry.label + ' | `' + entry.name + '` | ' + entry.bytes + ' | `' + entry.sha256 + '` |'),
   '',
-  'Download all three artifacts from this release. `SHA256SUMS` covers every required artifact,',
+  ...(desktopPlatforms(release).includes('win-x64') ? [
+    'The Desktop app is offered for Linux (`.deb`) and for Windows (setup `.exe` or portable `.zip`).',
+    'The Windows files are **not code-signed**: Windows SmartScreen shows a warning on first start.',
+    'Check the SHA-256 below before you run them (see `INSTALL-WINDOWS.md`).',
+    ''
+  ] : []),
+  'Download the Desktop app for your system and the two Q-App ZIPs from this release. `SHA256SUMS` covers every required artifact,',
   '`sbom.cdx.json` records shipped components, and `provenance.intoto.json` records the source',
   'commit, build inputs and artifact digests.',
   '',
@@ -99,6 +105,7 @@ if (!sourceNotes.includes('<!-- qms-release-version: ' + release.version + ' -->
 
 const docs = [
   'docs/migration-studio/INSTALL-LINUX.md',
+  ...(desktopPlatforms(release).includes('win-x64') ? ['docs/migration-studio/INSTALL-WINDOWS.md'] : []),
   'docs/migration-studio/PUBLISHER-QAPP-DEPLOYMENT.md',
   'docs/migration-studio/alpha/FIRST-RUN-GUIDE.md',
   'docs/migration-studio/alpha/MIGRATION-WALKTHROUGH.md',

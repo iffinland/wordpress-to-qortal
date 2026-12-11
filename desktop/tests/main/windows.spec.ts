@@ -13,12 +13,20 @@ vi.mock('electron', () => ({ app: { getPath: () => '/home/user/Documents', getAp
 const root = path.resolve(__dirname, '../..');
 
 /** Reversible stand-in for DPAPI: never stores the plain text. */
-function fakeSafeStorage(available = true): SafeStorageLike {
-  return {
-    isEncryptionAvailable: () => available,
-    encryptString: (text) => Buffer.from('enc:' + Buffer.from(text, 'utf8').toString('base64')),
-    decryptString: (data) => Buffer.from(data.toString('utf8').slice(4), 'base64').toString('utf8')
+function fakeSafeStorage(available = true, shouldReEncrypt = false): SafeStorageLike & { writes: number } {
+  const fake = {
+    writes: 0,
+    isAsyncEncryptionAvailable: async () => available,
+    encryptStringAsync: async (text: string) => {
+      fake.writes += 1;
+      return Buffer.from('enc:' + Buffer.from(text, 'utf8').toString('base64'));
+    },
+    decryptStringAsync: async (data: Buffer) => ({
+      result: Buffer.from(data.toString('utf8').slice(4), 'base64').toString('utf8'),
+      shouldReEncrypt
+    })
   };
+  return fake;
 }
 
 describe('Windows credential storage', () => {
@@ -38,6 +46,17 @@ describe('Windows credential storage', () => {
     expect(await reopened.get('prj_test')).toMatchObject({ username: 'u', appPassword: 'secret-pass' });
     await reopened.forget('prj_test');
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('stores the secret again when safeStorage reports a rotated key', async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'qms-win-cred-'));
+    await new CredentialStore({ platform: 'win32', safeStorage: fakeSafeStorage(), directory: dir })
+      .store('prj_test', { mode: 'application_password', username: 'u', appPassword: 'secret-pass' }, true);
+    const rotated = fakeSafeStorage(true, true);
+    const reopened = new CredentialStore({ platform: 'win32', safeStorage: rotated, directory: dir });
+    expect(await reopened.get('prj_test')).toMatchObject({ appPassword: 'secret-pass' });
+    expect(rotated.writes).toBe(1);
+    expect(await readFile(path.join(dir, 'prj_test.bin'), 'utf8')).not.toContain('secret-pass');
   });
 
   it('does not persist when remember is off, and stays session-only without encryption', async () => {

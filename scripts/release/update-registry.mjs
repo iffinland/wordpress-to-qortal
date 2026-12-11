@@ -41,6 +41,16 @@ const REPO = 'iffinland/wordpress-to-qortal';
 const DEFAULT_NODE = 'http://100.116.185.83:12391';
 const ZIP_MTIME = new Date('1980-01-01T00:00:00.000Z');
 
+const WINDOWS_DESKTOP_INSTALL = {
+  kind: 'debian-package',
+  instructions: [
+    'Linux: download the .deb for linux-x64 named in this record, verify its SHA-256 and install it with: sudo apt install ./qortal-migration-studio_<version>_amd64.deb',
+    'Windows: download the portable ZIP for win-x64 named in this record (or the setup .exe from the release page), verify its SHA-256 with Get-FileHash and replace the old app folder or run the setup.',
+    'Your projects and settings are kept.',
+    'The files are not code-signed; verify the hash and read the release notes before installing.'
+  ].join(' ')
+};
+
 const INSTALL = {
   desktop: {
     kind: 'debian-package',
@@ -126,26 +136,39 @@ export async function verifyPublicArtifacts(artifacts, { fetchImpl = fetch } = {
   return results;
 }
 
+// Artifact kinds announced in the registry. The Windows setup .exe is offered on
+// the release page only: registry clients accept the deb and zip formats.
+const REGISTRY_KINDS = Object.freeze({ desktop: ['deb', 'win-zip'], publisher: ['publisher'], cms: ['cms'] });
+const REGISTRY_PLATFORM = Object.freeze({ deb: 'linux-x64', 'win-zip': 'win-x64', publisher: 'qortal-hub', cms: 'qortal-hub' });
+
+/** Registry artifact records per component, each an array (Desktop may have several platforms). */
 export function artifactRecordsFromManifest(release, manifest) {
   const tag = manifest.tag ?? release.releaseTag;
   const records = {};
   for (const id of COMPONENT_IDS) {
-    const entry = manifest.artifacts.find((artifact) => artifact.component === id);
-    if (!entry) throw new Error('Release manifest is missing the ' + id + ' artifact.');
-    if (entry.componentVersion !== componentVersion(release, entry.kind)) {
-      throw new Error('Release manifest component version mismatch for ' + id + '.');
-    }
-    const url = 'https://github.com/' + REPO + '/releases/download/' + tag + '/' + entry.name;
-    records[id] = {
-      platform: id === 'desktop' ? 'linux-x64' : 'qortal-hub',
-      format: entry.kind === 'deb' ? 'deb' : 'zip',
-      name: entry.name,
-      bytes: entry.bytes,
-      sha256: entry.sha256,
-      url
-    };
+    const entries = manifest.artifacts.filter((artifact) => artifact.component === id && REGISTRY_KINDS[id].includes(artifact.kind));
+    if (!entries.some((entry) => entry.kind === REGISTRY_KINDS[id][0])) throw new Error('Release manifest is missing the ' + id + ' artifact.');
+    records[id] = entries.map((entry) => {
+      if (entry.componentVersion !== componentVersion(release, entry.kind)) {
+        throw new Error('Release manifest component version mismatch for ' + id + '.');
+      }
+      return {
+        platform: REGISTRY_PLATFORM[entry.kind],
+        format: entry.kind === 'deb' ? 'deb' : 'zip',
+        name: entry.name,
+        bytes: entry.bytes,
+        sha256: entry.sha256,
+        url: 'https://github.com/' + REPO + '/releases/download/' + tag + '/' + entry.name
+      };
+    });
   }
   return records;
+}
+
+function sameArtifacts(previous, next) {
+  if (previous.length !== next.length) return false;
+  return next.every((artifact) => previous.some((entry) => entry.platform === artifact.platform
+    && entry.name === artifact.name && entry.bytes === artifact.bytes && entry.sha256 === artifact.sha256));
 }
 
 export function buildRegistryDocument({ release, manifest, artifacts, current = null, generatedAt, releaseDate, summary }) {
@@ -156,7 +179,7 @@ export function buildRegistryDocument({ release, manifest, artifacts, current = 
   for (const id of COMPONENT_IDS) {
     const version = release.components[id].version;
     const previous = current?.components?.[id] ?? null;
-    const nextArtifact = artifacts[id];
+    const nextArtifacts = artifacts[id];
     if (previous) {
       const order = compareSemver(version, previous.version);
       if (order < 0) {
@@ -166,11 +189,7 @@ export function buildRegistryDocument({ release, manifest, artifacts, current = 
         // An unchanged component keeps its very first verified URL. A later
         // release may re-upload the identical bytes under a newer tag, but the
         // registry must not rewrite a published record merely to move the URL.
-        const same = previous.artifacts.length === 1
-          && previous.artifacts[0].name === nextArtifact.name
-          && previous.artifacts[0].bytes === nextArtifact.bytes
-          && previous.artifacts[0].sha256 === nextArtifact.sha256;
-        if (!same) {
+        if (!sameArtifacts(previous.artifacts, nextArtifacts)) {
           throw new Error('Component ' + id + ' changed without a version bump: ' + version + '. Bump its component version before releasing.');
         }
         components[id] = previous;
@@ -191,17 +210,18 @@ export function buildRegistryDocument({ release, manifest, artifacts, current = 
         summary: release.components[id].changelog ?? summary,
         url: 'https://github.com/' + REPO + '/releases/tag/' + tag
       },
-      supportedPlatforms: [nextArtifact.platform],
+      supportedPlatforms: nextArtifacts.map((artifact) => artifact.platform),
       minimumDependencies: {},
-      install: INSTALL[id],
-      artifacts: [nextArtifact]
+      install: id === 'desktop' && nextArtifacts.some((artifact) => artifact.platform === 'win-x64') ? WINDOWS_DESKTOP_INSTALL : INSTALL[id],
+      artifacts: nextArtifacts
     };
     diff[id] = {
       changed: true,
       version,
       previousVersion: previous?.version ?? null,
       previousSha256: previous?.artifacts?.[0]?.sha256 ?? null,
-      sha256: nextArtifact.sha256
+      sha256: nextArtifacts[0].sha256,
+      platforms: nextArtifacts.map((artifact) => artifact.platform)
     };
   }
   const document = {
@@ -445,7 +465,7 @@ async function run() {
   }
 
   const artifacts = artifactRecordsFromManifest(release, manifest);
-  const publicVerification = skipPublicCheck ? { skipped: true, artifacts: [] } : { skipped: false, artifacts: await verifyPublicArtifacts(Object.values(artifacts)) };
+  const publicVerification = skipPublicCheck ? { skipped: true, artifacts: [] } : { skipped: false, artifacts: await verifyPublicArtifacts(Object.values(artifacts).flat()) };
 
   const git = gitInfo(REPO_ROOT);
   // Bind the document timestamp to the release source commit, not to whatever

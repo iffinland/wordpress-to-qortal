@@ -13,9 +13,9 @@ interface SecretRecord {
 
 /** The part of Electron's safeStorage used on Windows (DPAPI, per user). */
 export interface SafeStorageLike {
-  isEncryptionAvailable(): boolean;
-  encryptString(plainText: string): Buffer;
-  decryptString(encrypted: Buffer): string;
+  isAsyncEncryptionAvailable(): Promise<boolean>;
+  encryptStringAsync(plainText: string): Promise<Buffer>;
+  decryptStringAsync(encrypted: Buffer): Promise<{ result: string; shouldReEncrypt: boolean }>;
 }
 
 export interface CredentialStoreOptions {
@@ -50,7 +50,7 @@ export class CredentialStore {
       // Windows has no secret-tool. Electron safeStorage encrypts with DPAPI
       // for the signed-in Windows user; without it, credentials stay in memory.
       try {
-        if (this.safeStorage && this.directory && this.safeStorage.isEncryptionAvailable()) {
+        if (this.safeStorage && this.directory && await this.safeStorage.isAsyncEncryptionAvailable()) {
           this.keyringAvailable = true;
           this.backend = 'windows-dpapi';
           return;
@@ -148,12 +148,15 @@ export class CredentialStore {
     const file = this.encryptedFile(projectId);
     await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
     const temporary = file + '.tmp';
-    await writeFile(temporary, this.safeStorage!.encryptString(plainText), { mode: 0o600 });
+    await writeFile(temporary, await this.safeStorage!.encryptStringAsync(plainText), { mode: 0o600 });
     await rename(temporary, file);
   }
 
   private async readEncrypted(projectId: string): Promise<string> {
-    return this.safeStorage!.decryptString(await readFile(this.encryptedFile(projectId)));
+    const { result, shouldReEncrypt } = await this.safeStorage!.decryptStringAsync(await readFile(this.encryptedFile(projectId)));
+    // A rotated key: store the secret again under the current key.
+    if (shouldReEncrypt) await this.writeEncrypted(projectId, result).catch(() => {});
+    return result;
   }
 
   private async removeEncrypted(projectId: string): Promise<void> {

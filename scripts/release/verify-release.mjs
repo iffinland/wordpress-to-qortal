@@ -11,7 +11,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { REPO_ROOT, artifactName, gitInfo, readJson, sha256File, writeJson } from './lib.mjs';
 import { runThreeArtifactGate } from './three-artifact-gate.mjs';
-import { componentVersion } from './artifact-set.mjs';
+import { componentVersion, releaseArtifactPaths } from './artifact-set.mjs';
 
 const release = await readJson(path.join(REPO_ROOT, 'qms-release.json'));
 const config = await readJson(path.join(REPO_ROOT, 'desktop/release.config.json'));
@@ -53,7 +53,7 @@ expect('artifact sha matches artifact.json', artifactInfo.sha256 === sha256);
 expect('artifact bytes match artifact.json', artifactInfo.bytes === (await readJson(path.join(releaseDir, 'artifact.json'))).bytes);
 expect('build-info sha matches artifact', buildInfo.sha256 === sha256);
 expect('provenance subject sha matches artifact', provenance.subject?.[0]?.digest?.sha256 === sha256);
-expect('provenance records all three artifact subjects', requiredArtifacts.every((entry) => (provenance.subject ?? []).some((subject) => subject.name === entry.name && subject.digest?.sha256 === entry.sha256)));
+expect('provenance records every release artifact subject', requiredArtifacts.every((entry) => (provenance.subject ?? []).some((subject) => subject.name === entry.name && subject.digest?.sha256 === entry.sha256)));
 expect('provenance commit matches artifact metadata', provenance.predicate?.buildDefinition?.resolvedDependencies?.some((entry) => entry.uri?.endsWith('@' + artifactInfo.sourceCommit)));
 expect('SBOM component sha matches artifact', sbom.metadata?.component?.hashes?.some((entry) => entry.alg === 'SHA-256' && entry.content === sha256));
 expect('SBOM commit matches artifact metadata', sbom.metadata?.component?.properties?.some((entry) => entry.name === 'qms:sourceCommit' && entry.value === artifactInfo.sourceCommit));
@@ -126,7 +126,7 @@ const sums = [];
 const sumFiles = [
   ...requiredArtifacts.map((entry) => ({
     name: entry.name,
-    absolute: entry.kind === 'deb' ? artifact : path.join(REPO_ROOT, 'release', entry.name)
+    absolute: entry.kind === 'deb' ? artifact : releaseArtifactPaths(REPO_ROOT, release)[entry.kind]
   })),
   ...['sbom.cdx.json', 'provenance.intoto.json', 'build-info.json', 'artifact.json', 'validation.json', 'security-report.json', 'reproducibility.json', 'RELEASE-STATE.json', 'INSTALL-VERIFICATION.json']
     .map((file) => ({ name: file, absolute: path.join(releaseDir, file) }))

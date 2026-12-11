@@ -97,3 +97,24 @@ test('separate CMS release requires its own exact manifest and preserves bundle 
   assert.match(valid({ release: next, readme: text, componentManifests: { cms: { ...componentManifests.cms, tag: 'wrong' } } }).errors.join(' '), /component manifest/);
   assert.equal(valid({ release: next, readme, componentManifests }).ok, false);
 });
+
+test('a release with Windows Desktop files requires the Windows downloads, an unsigned notice and INSTALL-WINDOWS', async () => {
+  const { windowsArtifactNames } = await import('../../scripts/release/docs-consistency.mjs');
+  const next = { ...release, desktopPlatforms: ['linux-x64', 'win-x64'] };
+  const windows = windowsArtifactNames(next);
+  assert.deepEqual(windows, {
+    setup: 'qortal-migration-studio-0.8.0-beta.1-setup-x64.exe',
+    zip: 'qortal-migration-studio-0.8.0-beta.1-win-x64.zip'
+  });
+  const links = Object.values(windows).map((name) => '[' + name + '](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.2/' + name + ')').join('\n');
+  const windowsReadme = readme.replace('\n\n## Next', '\n' + links + '\nThe Windows files are not code-signed.\n\n## Next');
+  const installWindows = 'Release v0.8.0-beta.2. The files are not code-signed.\n' + windows.setup + '\n' + windows.zip + '\n';
+  const windowsManifest = { ...manifest, artifacts: [...manifest.artifacts, { kind: 'win-setup', name: windows.setup }, { kind: 'win-zip', name: windows.zip }] };
+  const input = { release: next, readme: windowsReadme, installWindows, manifest: windowsManifest };
+  assert.equal(valid(input).ok, true, valid(input).errors.join(' '));
+  assert.match(valid({ ...input, readme }).errors.join(' '), /Windows download/);
+  assert.match(valid({ ...input, readme: windowsReadme.replace('The Windows files are not code-signed.', '') }).errors.join(' '), /not code-signed/);
+  assert.match(valid({ ...input, installWindows: '' }).errors.join(' '), /INSTALL-WINDOWS/);
+  assert.match(valid({ ...input, manifest }).errors.join(' '), /win-setup name/);
+  assert.equal(windowsArtifactNames(release), null);
+});

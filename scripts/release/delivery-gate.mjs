@@ -19,7 +19,7 @@ import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO_ROOT, readJson, sha256File } from './lib.mjs';
-import { REQUIRED_ARTIFACT_KINDS, releaseArtifactPaths } from './artifact-set.mjs';
+import { ARTIFACT_COMPONENTS, releaseArtifactKinds, releaseArtifactPaths } from './artifact-set.mjs';
 import { releaseTag } from './three-artifact-gate.mjs';
 import { checkVersions } from '../qms-release.mjs';
 import { evaluateActiveDocs } from './docs-consistency.mjs';
@@ -100,9 +100,9 @@ export async function checkUniqueVersion({ repoRoot = REPO_ROOT, release, tag = 
     errors.push('cannot verify GitHub release uniqueness for ' + tag + ': ' + String(error?.message ?? error));
   }
 
-  for (const kind of REQUIRED_ARTIFACT_KINDS) {
+  for (const kind of releaseArtifactKinds(release)) {
     const name = path.basename(releaseArtifactPaths(repoRoot, release)[kind]);
-    const expected = release.components?.[kind === 'deb' ? 'desktop' : kind]?.version ?? release.version;
+    const expected = release.components?.[ARTIFACT_COMPONENTS[kind]]?.version ?? release.version;
     if (!name.includes(expected)) {
       errors.push('artifact name does not carry the unique component version ' + expected + ': ' + name);
     }
@@ -133,6 +133,7 @@ export async function checkReleaseDocs({ repoRoot = REPO_ROOT, release, stage = 
   const readmeDoc = await readFile(path.join(repoRoot, 'README.md'), 'utf8').catch(() => '');
   const quickstartDoc = await readFile(path.join(repoRoot, 'QUICKSTART.md'), 'utf8').catch(() => '');
   const installDoc = await readFile(path.join(repoRoot, 'docs/migration-studio/INSTALL-LINUX.md'), 'utf8').catch(() => '');
+  const installWindowsDoc = await readFile(path.join(repoRoot, 'docs/migration-studio/INSTALL-WINDOWS.md'), 'utf8').catch(() => '');
   const manifestDoc = await readJson(path.join(repoRoot, 'release/release-manifest.json')).catch(() => null);
   const activeDocs = evaluateActiveDocs({
     release,
@@ -140,6 +141,7 @@ export async function checkReleaseDocs({ repoRoot = REPO_ROOT, release, stage = 
     readme: readmeDoc,
     quickstart: quickstartDoc,
     install: installDoc,
+    installWindows: installWindowsDoc,
     manifest: manifestDoc,
     strictManifest: stage === 'prepublish'
   });
@@ -188,7 +190,7 @@ export async function checkInstallableArtifacts({ repoRoot = REPO_ROOT, release,
   } catch {
     errors.push('release/SHA256SUMS is missing.');
   }
-  for (const kind of REQUIRED_ARTIFACT_KINDS) {
+  for (const kind of releaseArtifactKinds(release)) {
     const file = releaseArtifactPaths(repoRoot, release)[kind];
     const entry = manifest.artifacts?.find((artifact) => artifact.kind === kind);
     if (!entry) {
@@ -207,6 +209,7 @@ export async function checkInstallableArtifacts({ repoRoot = REPO_ROOT, release,
       errors.push('SHA256SUMS does not list ' + entry.name + '.');
     }
     if (kind === 'deb' && info.size < 30 * 1024 * 1024) errors.push('.deb is implausibly small.');
+    if (kind.startsWith('win-') && info.size < 30 * 1024 * 1024) errors.push(entry.name + ' is implausibly small.');
   }
   return { ok: errors.length === 0, errors, manifest };
 }

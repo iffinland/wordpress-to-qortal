@@ -1,8 +1,8 @@
-> Current Desktop 0.8.0-beta.7: see [the complete project and continuation guide](DESKTOP-PROJECTS-TESTING.md). Older technical controls below remain available through Project tools.
+> Current Desktop 0.8.0-beta.8 (Linux and Windows): see [the complete project and continuation guide](DESKTOP-PROJECTS-TESTING.md). Older technical controls below remain available through Project tools.
 
 # Qortal Migration Studio user manual
 
-Desktop **0.8.0-beta.7** opens **Guided mode** by default and embeds Generic CMS 0.9.0-beta.6 for new sites. Follow the [current guided project workflow](DESKTOP-PROJECTS-TESTING.md): website address → content selection → Qortal destination → review and prepare. The app fills in site information and automatically runs local preparation. Import the Publisher confirmation for independent verification; larger selections continue in verified groups. Settings & help includes project backup/restore, node settings and text size.
+Desktop **0.8.0-beta.8** runs on Linux and Windows (the Windows files are not code-signed; see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)). It opens **Guided mode** by default, saves publication packages in the project files folder you choose on first start (default `Documents/Qortal Migration Studio`), and embeds Generic CMS 0.9.0-beta.8 for new sites. Follow the [current guided project workflow](DESKTOP-PROJECTS-TESTING.md): website address → content selection → Qortal destination → review and prepare. The app fills in site information and automatically runs local preparation. Import the Publisher confirmation for independent verification; larger selections continue in verified groups. Settings & help includes project backup/restore, node settings and text size.
 
 Desktop 0.8.0-beta.6 adds to the guided **Content options and download limits** section: **Maximum files per preparation**, **Items per publication package** (1–1000), **Exclude WordPress items (IDs)** and **Content only** (publish no application bundle; an existing APP under the name is untouched). See the [project guide](DESKTOP-PROJECTS-TESTING.md#new-in-beta6).
 
@@ -14,7 +14,7 @@ Choose **New site/project — new identity and catalog** for a new migration. En
 
 Use **Continue this site** only to resume that local project. Its controls open **History & diagnostics**, **Sync**, **Recovery**, and **Publishing**. **Open workspace folder** reveals the local workspace; choose a different workspace before creating a project if it lacks disk space.
 
-**Project files folder (next Desktop version).** On first start the app asks where to save your project files and suggests `Documents/Qortal Migration Studio`. Choose **Use this folder** or **Choose another folder…**. The publication package for Migration Publisher and support files are saved there, one folder per website; **Show publication package** opens that folder with the file selected. Change the folder later in **Settings & help** (**Open folder**, **Change folder…**). Packages made earlier stay where they were saved. Internal project data stays in the workspace.
+**Project files folder (Desktop 0.8.0-beta.8).** On first start the app asks where to save your project files and suggests `Documents/Qortal Migration Studio`. Choose **Use this folder** or **Choose another folder…**. The publication package for Migration Publisher and support files are saved there, one folder per website; **Show publication package** opens that folder with the file selected. Change the folder later in **Settings & help** (**Open folder**, **Change folder…**). Packages made earlier stay where they were saved. Internal project data stays in the workspace.
 
 ## 2. Project setup wizard
 

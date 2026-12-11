@@ -8,15 +8,17 @@
  * artifact list; publishing consumes its manifest instead of selecting files
  * by hand.
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { open, readFile, writeFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO_ROOT, gitInfo, productSourceDigest, readJson, sha256File, writeJson } from './lib.mjs';
 import {
   ARTIFACT_COMPONENTS,
   ARTIFACT_LABELS,
-  REQUIRED_ARTIFACT_KINDS,
   componentVersion,
+  desktopPlatforms,
+  releaseArtifactKinds,
   fileSize,
   inspectQappZip,
   releaseArtifactPaths
@@ -100,6 +102,85 @@ async function inspectDeb(repoRoot, release, expected) {
   };
 }
 
+export const WINDOWS_EVIDENCE_SCHEMA = 'qms-windows-artifact@1';
+export const WINDOWS_EVIDENCE_FILE = 'desktop/release/windows-evidence.json';
+
+/** Names inside the portable ZIP, read from the central directory without inflating. */
+function zipEntryNames(body) {
+  const names = [];
+  unzipSync(new Uint8Array(body), { filter: (entry) => { names.push(entry.name); return false; } });
+  return names;
+}
+
+async function startsWithMz(file) {
+  const handle = await open(file, 'r');
+  try {
+    const { buffer } = await handle.read(Buffer.alloc(2), 0, 2, 0);
+    return buffer.toString('latin1') === 'MZ';
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Windows artifacts are built and tested on a Windows runner. The gate checks the
+ * files themselves and the evidence that runner wrote: same version, same product
+ * source, packaged smoke and Windows tests passed for exactly these bytes.
+ */
+async function inspectWindows(repoRoot, release, kind) {
+  const errors = [];
+  const file = releaseArtifactPaths(repoRoot, release)[kind];
+  const name = path.basename(file);
+  let bytes = 0;
+  let sha256 = '';
+  try {
+    bytes = await fileSize(file);
+    sha256 = await sha256File(file);
+  } catch {
+    return { ok: false, errors: ['Required artifact is missing: ' + name], name, path: file, bytes: 0, sha256: '', files: [] };
+  }
+  if (bytes < 30 * 1024 * 1024) errors.push('Windows artifact is implausibly small: ' + bytes + ' bytes');
+  let files = [];
+  if (kind === 'win-setup') {
+    if (!(await startsWithMz(file))) errors.push('Windows setup is not a Windows executable.');
+    files = ['setup payload'];
+  } else {
+    try {
+      files = zipEntryNames(await readFile(file));
+    } catch (error) {
+      errors.push('Windows portable ZIP cannot be read: ' + error.message);
+    }
+    for (const required of ['qortal-migration-studio.exe', 'resources/app.asar']) {
+      if (!files.some((entry) => entry === required || entry.endsWith('/' + required))) {
+        errors.push('Windows portable ZIP does not contain ' + required + '.');
+      }
+    }
+  }
+  let evidence = null;
+  try {
+    evidence = await readJson(path.join(repoRoot, WINDOWS_EVIDENCE_FILE));
+  } catch {
+    errors.push('Windows build evidence (' + WINDOWS_EVIDENCE_FILE + ') is missing.');
+  }
+  if (evidence) {
+    const version = componentVersion(release, kind);
+    if (evidence.schema !== WINDOWS_EVIDENCE_SCHEMA) errors.push('Windows build evidence schema is unexpected.');
+    if (evidence.version !== version) errors.push('Windows build evidence version ' + evidence.version + ' does not match ' + version + '.');
+    const recorded = evidence.artifacts?.[kind];
+    if (!recorded || recorded.name !== name) errors.push('Windows build evidence does not record ' + name + '.');
+    else {
+      if (recorded.sha256 !== sha256) errors.push('Windows build evidence was produced for different bytes of ' + name + '.');
+      if (recorded.bytes !== bytes) errors.push('Windows build evidence size does not match ' + name + '.');
+    }
+    if (evidence.smoke !== 'pass') errors.push('Windows packaged smoke test did not pass.');
+    for (const [label, suite] of [['Desktop', evidence.desktopTests], ['Desktop-path engine', evidence.engineDesktopTests]]) {
+      if (!suite || !(suite.tests > 0) || suite.failures !== 0) errors.push(label + ' tests on Windows did not pass.');
+    }
+    if (evidence.dirty === true) errors.push('Windows artifacts were built from a dirty worktree.');
+  }
+  return { ok: errors.length === 0, errors, name, path: file, bytes, sha256, files, evidence };
+}
+
 async function inspectZip(repoRoot, release, kind) {
   const file = releaseArtifactPaths(repoRoot, release)[kind];
   try {
@@ -128,16 +209,19 @@ export async function runThreeArtifactGate({ repoRoot = REPO_ROOT, release: rele
   const artifacts = {};
   const failures = [];
 
-  for (const kind of REQUIRED_ARTIFACT_KINDS) {
+  const kinds = releaseArtifactKinds(release);
+  for (const kind of kinds) {
     const result = kind === 'deb'
       ? await inspectDeb(repoRoot, release, expectedDeb)
-      : await inspectZip(repoRoot, release, kind);
+      : kind.startsWith('win-')
+        ? await inspectWindows(repoRoot, release, kind)
+        : await inspectZip(repoRoot, release, kind);
     artifacts[kind] = result;
     for (const error of result.errors) failures.push(kind + ': ' + error);
   }
 
-  const versions = Object.fromEntries(REQUIRED_ARTIFACT_KINDS.map((kind) => [kind, componentVersion(release, kind)]));
-  const compatibilitySchemas = REQUIRED_ARTIFACT_KINDS.flatMap((kind) => requiredSchemas(kind));
+  const versions = Object.fromEntries(kinds.map((kind) => [kind, componentVersion(release, kind)]));
+  const compatibilitySchemas = ['deb', 'publisher', 'cms'].flatMap((kind) => requiredSchemas(kind));
 
   if (artifacts.deb.ok) {
     let artifact = null;
@@ -163,10 +247,20 @@ export async function runThreeArtifactGate({ repoRoot = REPO_ROOT, release: rele
       if (artifact.dirty === true) failures.push('deb: artifact was built from a dirty worktree.');
     }
   }
+  const windowsEvidence = artifacts['win-setup']?.evidence ?? artifacts['win-zip']?.evidence ?? null;
+  if (windowsEvidence && windowsEvidence.sourceCommit !== git.commit) {
+    let matches = false;
+    try {
+      matches = productSourceDigest(repoRoot, git.commit) === productSourceDigest(repoRoot, windowsEvidence.sourceCommit);
+    } catch (error) {
+      failures.push('windows: cannot compare product sources: ' + error.message);
+    }
+    if (!matches) failures.push('windows: product source changed since the Windows artifacts were built at ' + windowsEvidence.sourceCommit + '; rebuild before release.');
+  }
   if (git.dirty) failures.push('release worktree is dirty; commit before preparing release artifacts.');
 
   const sumsLines = [];
-  for (const kind of REQUIRED_ARTIFACT_KINDS) {
+  for (const kind of kinds) {
     const artifact = artifacts[kind];
     if (artifact.sha256) sumsLines.push(artifact.sha256 + '  ' + artifact.name);
   }
@@ -186,7 +280,8 @@ export async function runThreeArtifactGate({ repoRoot = REPO_ROOT, release: rele
       branch: git.branch,
       dirty: git.dirty
     },
-    artifacts: REQUIRED_ARTIFACT_KINDS.map((kind) => ({
+    desktopPlatforms: desktopPlatforms(release),
+    artifacts: kinds.map((kind) => ({
       kind,
       component: ARTIFACT_COMPONENTS[kind],
       label: ARTIFACT_LABELS[kind],
@@ -194,11 +289,12 @@ export async function runThreeArtifactGate({ repoRoot = REPO_ROOT, release: rele
       bytes: artifacts[kind].bytes,
       uncompressedBytes: artifacts[kind].uncompressedBytes ?? null,
       sha256: artifacts[kind].sha256,
-      entrypoint: kind === 'deb' ? null : '/index.html',
+      entrypoint: kind === 'publisher' || kind === 'cms' ? '/index.html' : null,
       files: artifacts[kind].files.length,
       componentVersion: versions[kind],
       version: versions[kind],
-      layout: kind === 'deb' ? 'debian-package' : 'qapp-root'
+      platform: ARTIFACT_COMPONENTS[kind] === 'desktop' ? (kind === 'deb' ? 'linux-x64' : 'win-x64') : null,
+      layout: kind === 'deb' ? 'debian-package' : kind === 'win-setup' ? 'windows-setup' : kind === 'win-zip' ? 'windows-portable-zip' : 'qapp-root'
     })),
     compatibility: {
       versionedManifests: [...new Set(compatibilitySchemas)],
