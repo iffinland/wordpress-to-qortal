@@ -17,6 +17,7 @@
     "prepare:engine": "node scripts/prepare-engine.mjs",
     "dist:dir": "npm run build && npm run prepare:engine && electron-builder --linux dir",
     "dist:deb": "node ../scripts/release/build-deb.mjs",
+    "dist:win": "npm run build && npm run prepare:engine && electron-builder --win nsis --x64 --publish never",
     "verify:package": "node ../scripts/release/validate-artifact.mjs",
     "smoke": "node scripts/smoke.mjs"
   },

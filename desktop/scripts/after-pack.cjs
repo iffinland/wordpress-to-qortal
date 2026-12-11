@@ -10,7 +10,10 @@ const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses');
  * disabled, cookies are encrypted, and the app must load from app.asar.
  */
 module.exports = async function afterPack(context) {
-  const executableName = context.packager.config.linux?.executableName || 'qortal-migration-studio';
+  const windows = context.electronPlatformName === 'win32';
+  const executableName = windows
+    ? (context.packager.config.win?.executableName || 'qortal-migration-studio') + '.exe'
+    : context.packager.config.linux?.executableName || 'qortal-migration-studio';
   const executable = path.join(context.appOutDir, executableName);
   await flipFuses(executable, {
     version: FuseVersion.V1,

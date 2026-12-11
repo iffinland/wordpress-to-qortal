@@ -1,4 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -9,15 +11,57 @@ interface SecretRecord {
   updatedAt: string;
 }
 
+/** The part of Electron's safeStorage used on Windows (DPAPI, per user). */
+export interface SafeStorageLike {
+  isEncryptionAvailable(): boolean;
+  encryptString(plainText: string): Buffer;
+  decryptString(encrypted: Buffer): string;
+}
+
+export interface CredentialStoreOptions {
+  platform?: NodeJS.Platform;
+  /** Electron safeStorage; used on Windows only. */
+  safeStorage?: SafeStorageLike | null;
+  /** Folder for encrypted credential files on Windows. */
+  directory?: string | null;
+}
+
+const PROJECT_FILE_ID = /^prj_[a-z0-9][a-z0-9-]{3,47}$/;
+
 export class CredentialStore {
   private memory = new Map<string, SecretRecord>();
   private keyringAvailable = false;
   private backend = 'session-memory';
   private initialized = false;
+  private readonly platform: NodeJS.Platform;
+  private readonly safeStorage: SafeStorageLike | null;
+  private readonly directory: string | null;
+
+  constructor(options: CredentialStoreOptions = {}) {
+    this.platform = options.platform ?? process.platform;
+    this.safeStorage = options.safeStorage ?? null;
+    this.directory = options.directory ?? null;
+  }
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
     this.initialized = true;
+    if (this.platform === 'win32') {
+      // Windows has no secret-tool. Electron safeStorage encrypts with DPAPI
+      // for the signed-in Windows user; without it, credentials stay in memory.
+      try {
+        if (this.safeStorage && this.directory && this.safeStorage.isEncryptionAvailable()) {
+          this.keyringAvailable = true;
+          this.backend = 'windows-dpapi';
+          return;
+        }
+      } catch {
+        // fall through to session memory
+      }
+      this.keyringAvailable = false;
+      this.backend = 'session-memory';
+      return;
+    }
     try {
       try {
         await execFileAsync('secret-tool', ['lookup', 'service', SERVICE, 'account', '__qms_readiness_probe__'], { timeout: 3000 });
@@ -49,6 +93,11 @@ export class CredentialStore {
     const record: SecretRecord = { auth, updatedAt: new Date().toISOString() };
     this.memory.set(projectId, record);
     if (!this.keyringAvailable) return;
+    if (this.backend === 'windows-dpapi') {
+      if (!remember) await this.removeEncrypted(projectId);
+      else await this.writeEncrypted(projectId, JSON.stringify(record));
+      return;
+    }
     if (!remember) {
       await this.secretTool(['clear', 'service', SERVICE, 'account', projectId]).catch(() => {});
       return;
@@ -62,7 +111,9 @@ export class CredentialStore {
     if (inMemory) return inMemory.auth;
     if (!this.keyringAvailable) return null;
     try {
-      const raw = await this.secretTool(['lookup', 'service', SERVICE, 'account', projectId]);
+      const raw = this.backend === 'windows-dpapi'
+        ? await this.readEncrypted(projectId)
+        : await this.secretTool(['lookup', 'service', SERVICE, 'account', projectId]);
       const parsed = JSON.parse(raw) as SecretRecord;
       if (parsed && typeof parsed === 'object' && parsed.auth && typeof parsed.auth === 'object') {
         this.memory.set(projectId, parsed);
@@ -77,11 +128,36 @@ export class CredentialStore {
   async forget(projectId: string): Promise<void> {
     this.memory.delete(projectId);
     if (!this.keyringAvailable) return;
+    if (this.backend === 'windows-dpapi') {
+      await this.removeEncrypted(projectId);
+      return;
+    }
     await this.secretTool(['clear', 'service', SERVICE, 'account', projectId]).catch(() => {});
   }
 
   clearAll(): void {
     this.memory.clear();
+  }
+
+  private encryptedFile(projectId: string): string {
+    if (!this.directory || !PROJECT_FILE_ID.test(projectId)) throw new Error('Invalid project id for credential storage.');
+    return path.join(this.directory, projectId + '.bin');
+  }
+
+  private async writeEncrypted(projectId: string, plainText: string): Promise<void> {
+    const file = this.encryptedFile(projectId);
+    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    const temporary = file + '.tmp';
+    await writeFile(temporary, this.safeStorage!.encryptString(plainText), { mode: 0o600 });
+    await rename(temporary, file);
+  }
+
+  private async readEncrypted(projectId: string): Promise<string> {
+    return this.safeStorage!.decryptString(await readFile(this.encryptedFile(projectId)));
+  }
+
+  private async removeEncrypted(projectId: string): Promise<void> {
+    await rm(this.encryptedFile(projectId), { force: true }).catch(() => {});
   }
 
   private secretTool(args: string[], input?: string): Promise<string> {

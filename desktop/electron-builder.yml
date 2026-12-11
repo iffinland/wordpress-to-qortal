@@ -35,5 +35,31 @@ linux:
       Categories: Office;Utility;
       Keywords: Qortal;WordPress;Migration;QDN;
       StartupWMClass: Qortal Migration Studio
+win:
+  # setup.exe is the download for users. The portable ZIP is what the QDN
+  # update registry lists for win-x64: registry clients already accept the
+  # zip format, so no registry format change is needed.
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  artifactName: qortal-migration-studio-${version}-win-x64.${ext}
+  executableName: qortal-migration-studio
+  icon: build/icons/256x256.png
+  # Not code-signed: the project does not buy a certificate. Windows
+  # SmartScreen shows "Unknown publisher"; the install guide explains it.
+  signAndEditExecutable: true
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Qortal Migration Studio
+  deleteAppDataOnUninstall: false
+  artifactName: qortal-migration-studio-${version}-setup-x64.${ext}
 afterPack: scripts/after-pack.cjs
 publish: null

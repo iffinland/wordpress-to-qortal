@@ -48,6 +48,11 @@ export interface DesktopUpdatesDeps {
   now?: () => number;
 }
 
+/** Registry platform of this build: win-x64 on Windows, linux-x64 otherwise. */
+export function updatePlatform(platform: NodeJS.Platform = process.platform): 'win-x64' | 'linux-x64' {
+  return platform === 'win32' ? 'win-x64' : 'linux-x64';
+}
+
 export class DesktopUpdates {
   private checker: UpdateChecker;
   private nodeUrl: string;
@@ -68,7 +73,7 @@ export class DesktopUpdates {
     return createUpdateChecker({
       componentId: 'desktop',
       installedVersion: this.deps.appVersion,
-      platform: 'linux-x64',
+      platform: updatePlatform(),
       dependencies: {},
       fetchRegistry: async () => {
         const fetchImpl = this.deps.fetchImpl ?? fetch;

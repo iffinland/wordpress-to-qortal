@@ -102,8 +102,8 @@ export function History({ projectId, onBack, onProgress }: HistoryProps) {
 
   async function openExportFolder() {
     if (!exportResult) return;
-    const directory = exportResult.path.replace(/\/[^/]+$/, '');
-    await api().app.openPath(directory);
+    // Works for / and \ separators; the main process opens the folder with the file selected.
+    await api().app.revealPath(exportResult.path);
   }
 
   return (
