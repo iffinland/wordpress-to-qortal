@@ -197,7 +197,7 @@ describe('post editor publish lifecycle inside the dialog', () => {
     const result = await screen.findByRole('dialog', { name: 'Publication unconfirmed' });
     const alert = within(result).getByRole('alert');
     expect(alert.textContent).toContain('It was NOT resent.');
-    expect(alert.textContent).toContain('not resent automatically');
+    expect(alert.textContent).toContain('is not sent twice');
     expect(publishNative).toHaveBeenCalledTimes(1);
     expect(screen.queryAllByText(/It was NOT resent\./).length).toBe(1);
     fireEvent.keyDown(document, { key: 'Escape' });

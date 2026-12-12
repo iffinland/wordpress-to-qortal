@@ -134,3 +134,36 @@ it('includes a shared featured-image/poster resource once and refuses conflictin
   const conflict=await publishBatch({identity:ownerIdentity,name:'QortalDemo',storage:localStorage,resources:[shared,{...shared,bytes:new Uint8Array([9])}]});
   expect(conflict.state).toBe('failed');expect(conflict.message).toContain('Different payloads');expect(batchCalls(calls)).toHaveLength(0);
 });
+
+describe('confirming a published file', () => {
+  // A node reports READY only after the file was opened once; until then the status stays as it is.
+  const withStatus = (status: (build: boolean) => string) => {
+    const calls = install('ok');
+    const request = (window as any).qortalRequest;
+    let sent = false;
+    (window as any).qortalRequest = vi.fn(async (payload: any) => {
+      if (payload.action === 'PUBLISH_MULTIPLE_QDN_RESOURCES') sent = true;
+      if (payload.action === 'GET_QDN_RESOURCE_STATUS' && payload.service === 'VIDEO') { calls.push(payload); return { status: sent ? status(payload.build) : 'NOT_PUBLISHED' }; }
+      return request(payload);
+    });
+    return calls;
+  };
+  it('accepts a file whose parts are all on the node', async () => {
+    withStatus(() => 'DOWNLOADED');
+    const result = await run();
+    expect(result.ok).toBe(true);
+    expect(readPending(localStorage)).toHaveLength(0);
+  });
+  it('asks a node that does not hold the file to fetch it', async () => {
+    const calls = withStatus((build) => (build ? 'READY' : 'PUBLISHED'));
+    expect((await run()).ok).toBe(true);
+    expect(calls.some((call) => call.action === 'GET_QDN_RESOURCE_STATUS' && call.build)).toBe(true);
+  });
+  it('does not send a complete file again', async () => {
+    const calls = withStatus(() => 'DOWNLOADED');
+    await run();
+    calls.length = 0;
+    await run();
+    expect(batchCalls(calls)[0].resources.map((entry: any) => entry.identifier)).not.toContain('att-1');
+  });
+});

@@ -26,6 +26,8 @@ export async function preparePostAttachments(options) {
   await store.ready;
   const readyStatus = async (service, identifier) => {
     const result = await status(service, name, identifier, { build: true });
+    // All parts are on this node. These identifiers are made from the file's own hash.
+    if (result?.status === 'DOWNLOADED' && /^qms-cms-(att|media)-/.test(identifier)) return { ...result, status: 'READY' };
     if (['PUBLISHED', 'BUILDING', 'DOWNLOADING', 'DOWNLOADED', 'MISSING_DATA'].includes(result?.status)) {
       throw Error('This attachment is still loading on QDN (' + result.status + '). Wait for loading to finish and retry publishing; re-attaching the file is not required.');
     }

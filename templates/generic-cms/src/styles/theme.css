@@ -22,21 +22,25 @@ html[data-theme="dark"] {
   margin-left: 0.5rem;
 }
 
+.site-header__tools:empty { display: none; }
+
 .theme-toggle {
   display: inline-flex;
-  border: 1px solid var(--qms-border);
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--qms-surface);
+  flex: none;
+  gap: 2px;
 }
 
 .theme-toggle__button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
   border: 0;
+  border-radius: 50%;
+  padding: 0;
   background: transparent;
   color: var(--qms-muted);
-  padding: 0.28rem 0.55rem;
-  font-size: 0.75rem;
-  font-weight: 700;
   cursor: pointer;
 }
 
@@ -46,8 +50,26 @@ html[data-theme="dark"] {
 }
 
 .theme-toggle__button.is-active {
-  background: var(--qms-accent);
-  color: var(--qms-accent-text);
+  color: var(--qms-accent);
+  background: color-mix(in srgb, var(--qms-accent) 14%, transparent);
+}
+
+/* The theme icons stay at the right edge of the header, beside the site name. */
+@media (min-width: 721px) {
+  .site-header__inner > .theme-toggle { order: 2; margin-left: auto; }
+  .site-header__inner > .site-menu { order: 3; flex: 1 0 100%; margin-left: 0; }
+}
+
+@media (min-width: 1000px) {
+  .site-header .site-header__inner { flex-wrap: nowrap; }
+  .site-header__inner > .brand { flex: 0 1 auto; max-width: 40%; }
+  .site-header__inner > .theme-toggle { order: 3; margin-left: 0; }
+  .site-header__inner > .site-menu { order: 2; flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+  .site-header__inner .site-nav__list { justify-content: flex-end; }
+}
+
+@media (max-width: 720px) {
+  .theme-toggle__button { width: 36px; height: 36px; }
 }
 
 .site-footer__attribution {

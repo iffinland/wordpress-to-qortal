@@ -27,8 +27,7 @@
 .button,
 .button--ghost,
 input:not([type="checkbox"]):not([type="radio"]),
-select,
-.theme-toggle__button {
+select {
   min-height: var(--qms-control-height);
 }
 

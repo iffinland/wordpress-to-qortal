@@ -29,9 +29,18 @@ const RESULT_TEXT: Record<CrossPublishResultView['state'], string> = {
   success: 'published and verified',
   reused: 'already published with identical content (no fee)',
   failed: 'not published',
-  ambiguous: 'unconfirmed — nothing was resent',
+  ambiguous: 'not confirmed yet',
   declined: 'declined in Qortal Hub',
   'not-sent': 'not sent'
+};
+
+const STAGE_TEXT: Record<string, string> = {
+  attachment: 'File', poster: 'Video cover', media: 'Image', content: 'Text', index: 'Post list', overlay: 'Edited post list', search: 'Search',
+  sections: 'Page assignments', qtube: 'Q-Tube', subwire: 'Subwire', quitter: 'Quitter', 'crosspost-record': 'Sharing record'
+};
+const STATE_TEXT: Record<string, string> = {
+  'not-sent': 'waiting', queued: 'waiting', verifying: 'sent, checking…', 'remote-verified': 'published', reused: 'already published',
+  ambiguous: 'sent, not confirmed yet', failed: 'not published', declined: 'declined in Qortal Hub'
 };
 
 export function ConfirmPublishPanel(props: {
@@ -103,7 +112,10 @@ export function ConfirmPublishPanel(props: {
       </dl>
       {props.progress && props.progress.length && props.phase !== 'confirm' ? (
         <ul className="publish-progress" aria-label="Progress per resource">
-          {props.progress.map((item) => <li key={item.stage + item.identifier}>{item.stage}: {item.state}</li>)}
+          {props.progress.map((item) => {
+            const file = props.attachments?.find((entry) => entry.identifier === item.identifier);
+            return <li key={item.stage + item.identifier}>{file ? file.filename : STAGE_TEXT[item.stage] || item.stage}: {STATE_TEXT[item.state] || item.state}</li>;
+          })}
         </ul>
       ) : null}
       {props.crossResults && props.crossResults.length && props.phase !== 'confirm' ? (

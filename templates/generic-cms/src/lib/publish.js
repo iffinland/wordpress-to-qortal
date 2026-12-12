@@ -248,11 +248,15 @@ export async function publishJsonResource({
  * Per-resource states: remote-verified | reused | declined | failed | ambiguous
  * | not-sent.
  */
+/** The node holds every part of the file. It builds the file (READY) only when somebody opens it. */
+const isComplete = (status) => Boolean(status) && (status.status === 'READY' || status.status === 'DOWNLOADED');
+
 async function verifyReady({ service, name, identifier, timeoutMs }) {
   const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const status = await getQdnResourceStatus(service, name, identifier);
-    if (status && status.status === 'READY') return { ok: true };
+  for (let attempt = 0; ; attempt += 1) {
+    // Without "build" a node that does not hold the file never fetches it, so the state would never change.
+    const status = await getQdnResourceStatus(service, name, identifier, { build: attempt > 0 });
+    if (isComplete(status)) return { ok: true };
     if (Date.now() >= deadline) return { ok: false };
     await new Promise((resolve) => setTimeout(resolve, Math.min(3000, Math.max(50, timeoutMs / 20))));
   }
@@ -317,7 +321,8 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
       results[index].sha256 = sha256;
       if (item.reuseIfReady) {
         const status = await getQdnResourceStatus(service, name, item.identifier);
-        if (status && status.status === 'READY' && (!item.file || !item.verifyFileHash || await publishedFileMatches({ service, name, identifier: item.identifier, size: entry.size, sha256, timeoutMs: Math.max(120000, Math.ceil(entry.size / (1024 * 1024)) * 2000) }))) {
+        const usable = item.file && !item.verifyFileHash ? isComplete(status) : status && status.status === 'READY';
+        if (usable && (!item.file || !item.verifyFileHash || await publishedFileMatches({ service, name, identifier: item.identifier, size: entry.size, sha256, timeoutMs: Math.max(120000, Math.ceil(entry.size / (1024 * 1024)) * 2000) }))) {
           Object.assign(results[index], { ok: true, state: 'reused', message: 'Reused an existing QDN resource with identical bytes.' });
           continue;
         }
@@ -446,7 +451,7 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
         Object.assign(results[entry.index], { ok: true, state: 'remote-verified', message: 'Published and verified byte-for-byte.', verification });
       } else {
         results[entry.index].state = 'ambiguous';
-        results[entry.index].message = 'Submitted, but exact QDN read-back of ' + entry.item.identifier + ' did not match yet. It was NOT resent.';
+        results[entry.index].message = (entry.item.file ? 'The file ' + (entry.item.filename || entry.item.identifier) : 'The resource ' + entry.item.identifier) + ' was sent, but QDN has not confirmed it yet. It was NOT resent.';
       }
       notify();
     }

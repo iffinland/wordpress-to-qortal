@@ -1110,7 +1110,7 @@ export function EditorPage(props: {
     : state === 'failed' ? 'error'
     : 'confirm';
   const publishStatusMessage = state === 'ambiguous'
-    ? message + ' It was not resent automatically. Retry to verify the pending submission.'
+    ? message + ' To check it again, choose Publish again; what has arrived is not sent twice.'
     : message;
   const importedConflict = draft && draft.sourceKind === 'wordpress-overlay' ? conflicts[String(draft.sourceItemId)] : null;
   const sourceKindLabel = draft

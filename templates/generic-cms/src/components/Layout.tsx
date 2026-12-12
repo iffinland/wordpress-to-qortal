@@ -93,6 +93,7 @@ export function Layout(props: {
             <span className="brand__title">{props.config.site.title}</span>
             {props.config.site.tagline ? <span className="brand__tagline">{props.config.site.tagline}</span> : null}
           </a>
+          <ThemeToggle mode={props.themeMode || 'system'} onChange={props.onThemeChange} />
           <button
             ref={buttonRef}
             type="button"
@@ -165,7 +166,6 @@ export function Layout(props: {
                 </div>
               ) : null}
               {props.updateBadge}
-              <ThemeToggle mode={props.themeMode || 'system'} onChange={props.onThemeChange} />
               {canConnect ? (
                 <button type="button" className="button button--ghost viewer-connect" onClick={props.onConnectOwner}>
                   Connect owner account

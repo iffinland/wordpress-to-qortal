@@ -26,7 +26,7 @@ export function PublishBar(props: {
       {props.message && !props.dialogOpen ? <p className="admin-message" role="status" aria-live="polite">{props.message}</p> : null}
       {props.dirty ? <p className="preview-banner" role="status">Unsaved changes — save a local draft or publish. A local draft is not a published update.</p> : null}
 
-      {!props.dialogOpen && props.state === 'ambiguous' ? <StateNotice state="partial" title="Publication unconfirmed" message={props.message + ' It was not resent automatically. Retry to verify the pending submission.'} /> : null}
+      {!props.dialogOpen && props.state === 'ambiguous' ? <StateNotice state="partial" title="Publication unconfirmed" message={props.message + ' To check it again, choose Publish again; what has arrived is not sent twice.'} /> : null}
       {!props.dialogOpen && props.state === 'partial' ? <StateNotice state="partial" title="Published, search index pending" message={props.message} /> : null}
       {!props.dialogOpen && props.state === 'failed' ? <StateNotice state="error" title="Not published" message={props.message} /> : null}
       {!props.dialogOpen && props.state === 'verified' ? <StateNotice state="partial" title="Published and verified" message={props.message} /> : null}
@@ -41,7 +41,7 @@ export function PublishNotices(props: { state: EditorPublishState; message: stri
     <>
       {props.message && !props.dialogOpen ? <p className="admin-message" role="status" aria-live="polite">{props.message}</p> : null}
       {props.dirty ? <p className="preview-banner" role="status">Unsaved changes — save a local draft or publish. A local draft is not a published update.</p> : null}
-      {!props.dialogOpen && props.state === 'ambiguous' ? <StateNotice state="partial" title="Publication unconfirmed" message={props.message + ' It was not resent automatically. Retry to verify the pending submission.'} /> : null}
+      {!props.dialogOpen && props.state === 'ambiguous' ? <StateNotice state="partial" title="Publication unconfirmed" message={props.message + ' To check it again, choose Publish again; what has arrived is not sent twice.'} /> : null}
       {!props.dialogOpen && props.state === 'partial' ? <StateNotice state="partial" title="Published, search index pending" message={props.message} /> : null}
       {!props.dialogOpen && props.state === 'failed' ? <StateNotice state="error" title="Not published" message={props.message} /> : null}
       {!props.dialogOpen && props.state === 'verified' ? <StateNotice state="partial" title="Published and verified" message={props.message} /> : null}
