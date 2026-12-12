@@ -59,4 +59,36 @@ describe('optional community chat navigation', () => {
     expect(await screen.findByText(QORTAL_COMMUNITY_CHAT_LINK, { selector: 'code' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy chat link' })).toBeTruthy();
   });
+
+  describe('when Hub refuses a group link from a site', () => {
+    const member = vi.fn();
+    const request = vi.fn();
+    const open = async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => (String(url).includes('/groups/member/') ? member() : { groupId: 127, groupName: 'General chat' }) })));
+      request.mockReset().mockImplementation(async (payload: any) => { if (payload.action === 'OPEN_NEW_TAB') throw new Error('Invalid qortal link'); return true; });
+      (window as any).qortalRequest = request;
+      renderLayout(config as typeof cmsConfig);
+      fireEvent.click(screen.getByRole('button', { name: 'Community chat' }));
+      await screen.findByText('“General chat”');
+    };
+    afterEach(() => { delete (window as any).qortalRequest; });
+
+    it('keeps the page, names the group and lets Hub ask about joining', async () => {
+      member.mockReturnValue([]);
+      const before = window.location.href;
+      await open();
+      expect(window.location.href).toBe(before);
+      fireEvent.click(screen.getByRole('button', { name: 'Join the group' }));
+      await screen.findByText(/Request sent/);
+      expect(request).toHaveBeenCalledWith(expect.objectContaining({ action: 'JOIN_GROUP', groupId: 127 }));
+      expect(screen.queryByRole('button', { name: 'Join the group' })).toBeNull();
+    });
+
+    it('does not offer joining to a member', async () => {
+      member.mockReturnValue([{ groupId: 127 }]);
+      await open();
+      expect(await screen.findByText(/You are in this group/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Join the group' })).toBeNull();
+    });
+  });
 });

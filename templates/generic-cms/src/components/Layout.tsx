@@ -5,6 +5,7 @@ import type { AppRoute, CmsTemplateConfig, ViewerIdentity } from '../types';
 import { themeStyle } from '../lib/config.js';
 import { isQortalUseGroupLink } from '../lib/links.js';
 import { openQortalUseGroupLink } from '../lib/qortal.js';
+import { GroupChatPanel } from './GroupChatPanel';
 import { ThemeToggle } from './ThemeToggle';
 import { SiteFooter } from './SiteFooter';
 import { BackToTop } from './BackToTop';
@@ -65,8 +66,7 @@ export function Layout(props: {
   const owner = canEditContent(props.viewer);
   const navigation = withCoreLinks(publicNavigation(props.config, owner, Boolean(props.hasGalleries), Boolean(props.hasVideos)));
   const [menuOpen, setMenuOpen] = useState(false);
-  const [chatFallback, setChatFallback] = useState<{ link: string; message: string } | null>(null);
-  const [chatNotice, setChatNotice] = useState('');
+  const [chatLink, setChatLink] = useState('');
   const buttonRef = useRef<HTMLButtonElement>(null);
   const routeKey = JSON.stringify(props.route);
   useEffect(() => { setMenuOpen(false); }, [routeKey]);
@@ -115,12 +115,9 @@ export function Layout(props: {
                         type="button"
                         className="site-nav__link site-nav__link--button"
                         onClick={async () => {
-                          setChatNotice('');
-                          setChatFallback(null);
+                          setChatLink('');
                           const result = await openQortalUseGroupLink(item.href);
-                          if (!result.ok) {
-                            setChatFallback({ link: result.link || item.href, message: result.message || '' });
-                          }
+                          if (!result.ok) { setChatLink(item.href); setMenuOpen(false); }
                         }}
                       >
                         {item.label}
@@ -139,32 +136,6 @@ export function Layout(props: {
               </ul>
             </nav>
             <div className="site-header__tools">
-              {chatFallback ? (
-                <div className="chat-fallback" role="status" aria-live="polite">
-                  <p>{chatFallback.message || 'Open the community chat in Qortal Hub.'}</p>
-                  <code>{chatFallback.link}</code>
-                  <button
-                    type="button"
-                    className="button button--ghost"
-                    onClick={async () => {
-                      try {
-                        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-                          await navigator.clipboard.writeText(chatFallback.link);
-                          setChatNotice('Community chat link copied.');
-                        } else {
-                          setChatNotice('Copy the link shown above.');
-                        }
-                      } catch {
-                        setChatNotice('Copy the link shown above.');
-                      }
-                    }}
-                  >
-                    Copy chat link
-                  </button>
-                  <button type="button" className="button button--ghost" onClick={() => setChatFallback(null)}>Dismiss</button>
-                  {chatNotice ? <span className="muted">{chatNotice}</span> : null}
-                </div>
-              ) : null}
               {props.updateBadge}
               {canConnect ? (
                 <button type="button" className="button button--ghost viewer-connect" onClick={props.onConnectOwner}>
@@ -179,6 +150,7 @@ export function Layout(props: {
             </div>
           </div>
         </div>
+        {chatLink ? <GroupChatPanel key={chatLink} link={chatLink} address={props.viewer?.address || ''} onClose={() => setChatLink('')} /> : null}
       </header>
       <main id="main-content" className="site-main" tabIndex={-1}>
         {props.children}

@@ -785,13 +785,11 @@ export async function saveQdnFile(ref, filename) {
 }
 
 /**
- * Open the Qortal community group chat.
+ * Open a group link (qortal://use-group/action-join/groupid-N) in Hub.
  *
- * A group is not a QDN resource, so the QDN link parser must not be used.
- * Hub exposes the documented `qortal://use-group/action-join/groupid-N`
- * deep link; try the bridge first (desktop and Android Hub) and fall back to
- * the custom scheme for an installed Hub. Never claim the chat opened when
- * the request returned no confirmation: the caller shows a copyable fallback.
+ * Hub up to 3.0.3 refuses group links from a Q-App; newer versions show the
+ * group's join window. After a refusal the page must stay where it is: moving
+ * it to the link leaves an empty tab. The caller then shows GroupChatPanel.
  */
 export async function openQortalUseGroupLink(value) {
   const raw = String(value || '').trim();
@@ -803,19 +801,39 @@ export async function openQortalUseGroupLink(value) {
       await requestQortal({ action: 'OPEN_NEW_TAB', qortalLink: raw }, 15000);
       return { ok: true, state: 'hub-tab', link: raw, message: '' };
     } catch {
-      try {
-        window.location.href = raw;
-        return { ok: true, state: 'custom-scheme', link: raw, message: '' };
-      } catch {
-        // Fall through to the copyable link.
-      }
+      // Shown to the reader below.
     }
   }
+  return { ok: false, state: 'manual', link: raw, message: 'Qortal Hub cannot open this group from here. Open the group in Hub itself, or copy its link.' };
+}
+
+async function readNode(path) {
+  try {
+    const response = await fetch(getTrustedNodeUrl() + path, { signal: AbortSignal.timeout(10000) });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Name of a group, and whether this account is in it (null when not known). */
+export async function readGroup(groupId, address = '') {
+  const [group, joined] = await Promise.all([
+    readNode('/groups/' + groupId),
+    address ? readNode('/groups/member/' + encodeURIComponent(address)) : null
+  ]);
   return {
-    ok: false,
-    state: 'manual',
-    link: raw,
-    message: 'Open this link inside Qortal Hub to join the community chat, or copy it into Hub.'
+    name: group && typeof group.groupName === 'string' ? group.groupName : '',
+    member: Array.isArray(joined) ? joined.some((entry) => Number(entry.groupId) === groupId) : null
   };
 }
 
+/** Hub shows the group, the fee and asks for approval. */
+export async function joinGroup(groupId) {
+  try {
+    await requestQortal({ action: 'JOIN_GROUP', groupId }, 300000);
+    return { ok: true, message: '' };
+  } catch (error) {
+    return { ok: false, message: error && error.message ? error.message : 'Qortal Hub could not send the request.' };
+  }
+}
