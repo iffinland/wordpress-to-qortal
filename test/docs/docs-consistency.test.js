@@ -133,3 +133,10 @@ test('a release with an AppImage requires its download in README and INSTALL-LIN
   const fixed = valid({ release: next, readme: readme.replace('\n\n## Next', '\n' + link + '\n\n## Next'), install: install + '\n' + link + '\n', manifest: { ...manifest, artifacts: [...manifest.artifacts, { kind: 'appimage', name }] } });
   assert.equal(fixed.ok, true, fixed.errors.join(' '));
 });
+
+test('a beta.10 release link is not mistaken for a stale beta.1 label', () => {
+  const next = { ...release, version: '0.8.0-beta.10', releaseTag: 'v0.8.0-beta.10' };
+  const at = (label) => valid({ release: next, strictManifest: false, readme: readme + '\n[' + label + '](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.10)\n' }).errors.join(' ');
+  assert.doesNotMatch(at('v0.8.0-beta.10 prerelease'), /label disagrees/);
+  assert.match(at('v0.8.0-beta.1 prerelease'), /label disagrees/);
+});

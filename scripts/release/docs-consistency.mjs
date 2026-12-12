@@ -98,7 +98,7 @@ export function evaluateActiveDocs({
   let search = 0;
   while ((search = readme.indexOf(tagUrl, search)) !== -1) {
     const before = readme.slice(Math.max(0, search - 120), search);
-    if (before.toLowerCase().includes('beta.1') || before.toLowerCase().includes('rc.7')) {
+    if (/beta\.1(?!\d)/.test(before.toLowerCase()) || before.toLowerCase().includes('rc.7')) {
       errors.push('README.md release-link label disagrees with URL tag ' + tag + '.');
     }
     search += tagUrl.length;

@@ -1,9 +1,18 @@
 # Changelog
 
-## Unreleased — Desktop
+## 0.8.0-beta.10 — 2026-12-12
+
+Bundle **v0.8.0-beta.10** adds an AppImage for Linux systems without .deb packages. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.10.md).
+
+### Desktop 0.8.0-beta.11
 
 - Linux AppImage for systems without .deb packages (Fedora, openSUSE, Arch Linux and similar): one file with the same app as the .deb, started without installation. It does not need the old libfuse2 library. On systems that block the app's security sandbox (Ubuntu 23.10 and newer) it explains to use the .deb; it never starts without the sandbox.
 - The update window sends AppImage users to the release page instead of offering the .deb.
+- Embeds Generic CMS 0.9.0-beta.8.
+
+### Generic CMS 0.9.0-beta.8 and Migration Publisher 0.8.0-beta.3
+
+- Unchanged; the published bytes are reused.
 
 ## 0.8.0-beta.9 — 2026-12-12
 

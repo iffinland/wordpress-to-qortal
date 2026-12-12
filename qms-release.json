@@ -1,26 +1,30 @@
 {
   "schema": "qms-release@2",
   "product": "Qortal Migration Studio",
-  "version": "0.8.0-beta.9",
+  "version": "0.8.0-beta.10",
   "channel": "beta",
-  "releaseTag": "v0.8.0-beta.9",
+  "releaseTag": "v0.8.0-beta.10",
   "signing": "unsigned",
   "architecture": "amd64",
   "desktopPlatforms": [
     "linux-x64",
     "win-x64"
   ],
+  "linuxPackages": [
+    "deb",
+    "appimage"
+  ],
   "debianPackage": "qortal-migration-studio",
-  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.9.md",
+  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.10.md",
   "changelog": {
-    "summary": "Bundle v0.8.0-beta.9: Desktop 0.8.0-beta.10 for Linux and Windows imports podcast audio with its post and waits for websites that limit downloads (HTTP 429); Generic CMS 0.9.0-beta.8 and Migration Publisher 0.8.0-beta.3 unchanged."
+    "summary": "Bundle v0.8.0-beta.10: Desktop 0.8.0-beta.11 adds a Linux AppImage for systems without .deb packages, next to the .deb and the Windows files; Generic CMS 0.9.0-beta.8 and Migration Publisher 0.8.0-beta.3 unchanged."
   },
   "components": {
     "desktop": {
-      "version": "0.8.0-beta.10",
+      "version": "0.8.0-beta.11",
       "channel": "beta",
       "source": "desktop/package.json",
-      "changelog": "Podcast audio is imported with its post, with a player and a download link; Desktop waits for websites that limit downloads (HTTP 429) and continues by itself; embeds Generic CMS 0.9.0-beta.8."
+      "changelog": "Linux AppImage for systems without .deb packages (Fedora, openSUSE, Arch Linux and similar), on the release page next to the .deb; embeds Generic CMS 0.9.0-beta.8."
     },
     "publisher": {
       "version": "0.8.0-beta.3",
@@ -41,6 +45,6 @@
     "viewer/package.json",
     "templates/generic-cms/package.json",
     "lib/engine/index.js",
-    "docs/migration-studio/RELEASE-0.8.0-BETA.9.md"
+    "docs/migration-studio/RELEASE-0.8.0-BETA.10.md"
   ]
 }

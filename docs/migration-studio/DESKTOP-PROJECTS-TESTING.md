@@ -1,11 +1,19 @@
-# QMS Desktop 0.8.0-beta.10 — guided project management
+# QMS Desktop 0.8.0-beta.11 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.10_amd64.deb` (Linux) or
-`qortal-migration-studio-0.8.0-beta.10-setup-x64.exe` (Windows) from the bundle
-prerelease [v0.8.0-beta.9](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.9). It is an unsigned public
+Download `qortal-migration-studio_0.8.0-beta.11_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.11-setup-x64.exe` (Windows) from the bundle
+prerelease [v0.8.0-beta.10](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.10). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
 (see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)). Generic CMS 0.9.0-beta.8 and
 Migration Publisher 0.8.0-beta.3 are in the same release.
+
+## New in beta.11
+
+- **AppImage for Linux.** One file with the same app for Fedora, openSUSE, Arch
+  Linux and other systems without .deb packages. Allow it to run and start it;
+  nothing is installed. See [INSTALL-LINUX.md](INSTALL-LINUX.md).
+- **Updates.** When you use the AppImage, the update window opens the release
+  page, where you download the new AppImage.
 
 ## New in beta.10
 
@@ -131,7 +139,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.10_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.11_amd64.deb
 qortal-migration-studio
 ```
 
