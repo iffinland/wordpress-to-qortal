@@ -1056,7 +1056,7 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
                 Remember credentials in the system password store
               </label>
               {!keyringAvailable && <span className="small warn-text">No keyring detected: credentials stay in memory for this session only.</span>}
-              {keyringAvailable && <span className="small muted">Stored through secret-tool/libsecret; never in a project file.</span>}
+              {keyringAvailable && <span className="small muted">Stored in the system password store; never in a project file.</span>}
             </div>
             <div className="wide row gap">
               <button onClick={() => void testConnection()} disabled={busy || !sourceUrl.trim()} type="button">Test connection</button>

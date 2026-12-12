@@ -73,12 +73,14 @@ describe('desktop security posture', () => {
     expect(credentials).toContain('secret-tool');
     expect(credentials).toContain('session-memory');
     expect(credentials).not.toContain('localStorage');
-    // The only file write is the Windows DPAPI backend, and it writes only
-    // safeStorage ciphertext (behaviour covered in windows.spec.ts).
+    // The only file write is the encrypted backend of Windows (DPAPI) and macOS
+    // (Keychain key), and it writes only ciphertext (windows.spec.ts, mac.spec.ts).
     const writes = credentials.match(/writeFile\([^;]*;/g) ?? [];
     expect(writes).toHaveLength(1);
     expect(writes[0]).toContain('await this.safeStorage!.encryptStringAsync(plainText)');
-    expect(credentials).toContain("this.backend === 'windows-dpapi'");
+    expect(credentials).toContain('if (this.encryptedFiles) {');
+    const keychain = await readFile(path.join(root, 'src/main/mac-keychain.ts'), 'utf8');
+    expect(keychain).not.toMatch(/writeFile|console\./);
   });
 });
 

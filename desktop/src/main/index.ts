@@ -3,6 +3,8 @@ import path from 'node:path';
 import { isSourceLoginNavigation } from './source-login.js';
 import { EngineHost, resolveHostPaths } from './host.js';
 import { CredentialStore } from './credentials.js';
+import { MacKeychainStorage } from './mac-keychain.js';
+import { installMacMenu } from './mac-menu.js';
 import { defaultDataRoot, effectiveFilesRoot, loadConfig, saveConfig, validateDataRoot, validateFilesRoot, desktopSettings, type DesktopConfig } from './paths.js';
 import { createMainWindow, installSessionPolicy, isTrustedNavigation } from './window.js';
 import { forwardEngineEvent, registerIpc } from './ipc.js';
@@ -14,13 +16,17 @@ const smokeTest = process.argv.includes('--qms-smoke-test') || process.env.QMS_S
 const devArg = process.argv.find((arg) => arg.startsWith('--dev-server='));
 if (devArg) process.env.QMS_DEV_SERVER = devArg.slice('--dev-server='.length);
 
+// No Apple certificate: Chromium's own Keychain item would ask for the Keychain
+// password after every update. The app keeps no cookies or other Chromium secrets.
+if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain');
+
 let mainWindow: BrowserWindow | null = null;
 let host: EngineHost | null = null;
 let updates: DesktopUpdates | null = null;
 let currentConfig: DesktopConfig = { schema: 'qms-desktop-config@1', dataRoot: defaultDataRoot(), updatedAt: '' };
 let keyringStatus = { available: false, backend: 'session-memory' };
 const credentials = new CredentialStore({
-  safeStorage,
+  safeStorage: process.platform === 'darwin' ? new MacKeychainStorage() : safeStorage,
   directory: path.join(app.getPath('userData'), 'credentials')
 });
 let quitting = false;
@@ -147,6 +153,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     installSessionPolicy();
+    installMacMenu();
     currentConfig = await loadConfig();
     await credentials.initialize();
     keyringStatus = credentials.status();
@@ -269,9 +276,8 @@ if (!gotLock) {
     if (smokeTest) app.exit(1);
   });
 
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
-  });
+  // Also on macOS: a one-window app without its window has nothing to offer.
+  app.on('window-all-closed', () => app.quit());
 
   app.on('before-quit', async (event) => {
     if (quitting) return;

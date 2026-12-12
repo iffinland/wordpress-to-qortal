@@ -27,6 +27,7 @@ export function defaultDataRoot(platform: NodeJS.Platform = process.platform, en
     const base = local && path.win32.isAbsolute(local) ? local : path.win32.join(os.homedir(), 'AppData', 'Local');
     return path.win32.join(base, 'qortal-migration-studio');
   }
+  if (platform === 'darwin') return path.posix.join(os.homedir(), 'Library', 'Application Support', 'qortal-migration-studio');
   const xdg = process.env.XDG_DATA_HOME?.trim();
   const base = xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), '.local', 'share');
   return path.join(base, 'qortal-migration-studio');
@@ -72,8 +73,12 @@ export function exportsDir(dataRoot: string): string {
 
 const LINUX_SYSTEM_ROOTS = ['/usr', '/etc', '/opt', '/var', '/boot', '/proc', '/sys', '/dev', '/bin', '/sbin', '/lib'];
 
+// Without /private/var: the user's own temporary folder is in /private/var/folders.
+const MAC_SYSTEM_ROOTS = ['/System', '/Library', '/Applications', '/usr', '/etc', '/private/etc', '/opt', '/bin', '/sbin', '/dev', '/cores', '/private/var/db', '/private/var/root'];
+
 /** System folders a workspace or project files folder must never be in. */
 export function systemRoots(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
+  if (platform === 'darwin') return MAC_SYSTEM_ROOTS;
   if (platform !== 'win32') return LINUX_SYSTEM_ROOTS;
   const drive = (env.SystemDrive?.trim() || 'C:') + '\\';
   const roots = [
@@ -85,10 +90,10 @@ export function systemRoots(platform: NodeJS.Platform = process.platform, env: N
   return [...new Set(roots.filter(Boolean).map((root) => path.win32.resolve(root)))];
 }
 
-/** True when candidate is root or inside it; case-insensitive on Windows. */
+/** True when candidate is root or inside it; case-insensitive on Windows and macOS. */
 export function isInsideFolder(root: string, candidate: string, platform: NodeJS.Platform = process.platform): boolean {
   const api = platform === 'win32' ? path.win32 : path.posix;
-  const fold = (value: string) => platform === 'win32' ? api.resolve(value).toLowerCase() : api.resolve(value);
+  const fold = (value: string) => platform === 'win32' || platform === 'darwin' ? api.resolve(value).toLowerCase() : api.resolve(value);
   const base = fold(root);
   const target = fold(candidate);
   return target === base || target.startsWith(base.endsWith(api.sep) ? base : base + api.sep);

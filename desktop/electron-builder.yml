@@ -61,5 +61,30 @@ nsis:
   shortcutName: Qortal Migration Studio
   deleteAppDataOnUninstall: false
   artifactName: qortal-migration-studio-${version}-setup-x64.${ext}
+mac:
+  # The DMG is the download for users. The ZIP is what the QDN update registry
+  # lists for mac-arm64, like the portable ZIP on Windows.
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+  artifactName: qortal-migration-studio-${version}-mac-arm64.${ext}
+  executableName: qortal-migration-studio
+  category: public.app-category.productivity
+  icon: build/icons/512x512.png
+  # "-" is an ad-hoc signature: Apple Silicon runs no unsigned code. It names no
+  # publisher and is not notarized (the project buys no certificate), so macOS
+  # asks the user to allow the app once; the install guide explains it.
+  identity: "-"
+  hardenedRuntime: false
+  notarize: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: Qortal Migration Studio reads publication status from a Qortal node on your network when you choose one.
+dmg:
+  title: Qortal Migration Studio
+  sign: false
 afterPack: scripts/after-pack.cjs
 publish: null

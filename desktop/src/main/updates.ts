@@ -47,12 +47,12 @@ export interface DesktopUpdatesDeps {
   fetchImpl?: typeof fetch;
   now?: () => number;
   /** Registry platform; defaults to the platform of this build. */
-  platform?: 'win-x64' | 'linux-x64';
+  platform?: 'win-x64' | 'mac-arm64' | 'linux-x64';
 }
 
-/** Registry platform of this build: win-x64 on Windows, linux-x64 otherwise. */
-export function updatePlatform(platform: NodeJS.Platform = process.platform): 'win-x64' | 'linux-x64' {
-  return platform === 'win32' ? 'win-x64' : 'linux-x64';
+/** Registry platform of this build: win-x64 on Windows, mac-arm64 on macOS, linux-x64 otherwise. */
+export function updatePlatform(platform: NodeJS.Platform = process.platform): 'win-x64' | 'mac-arm64' | 'linux-x64' {
+  return platform === 'win32' ? 'win-x64' : platform === 'darwin' ? 'mac-arm64' : 'linux-x64';
 }
 
 export class DesktopUpdates {

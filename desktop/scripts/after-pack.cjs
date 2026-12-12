@@ -11,14 +11,21 @@ const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses');
  */
 module.exports = async function afterPack(context) {
   const windows = context.electronPlatformName === 'win32';
-  const executableName = windows
+  const mac = context.electronPlatformName === 'darwin';
+  const executableName = mac
+    ? context.packager.appInfo.productFilename + '.app'
+    : windows
     ? (context.packager.config.win?.executableName || 'qortal-migration-studio') + '.exe'
     : context.packager.config.linux?.executableName || 'qortal-migration-studio';
   const executable = path.join(context.appOutDir, executableName);
   await flipFuses(executable, {
     version: FuseVersion.V1,
+    resetAdHocDarwinSignature: mac,
     [FuseV1Options.RunAsNode]: true,
-    [FuseV1Options.EnableCookieEncryption]: true,
+    // On macOS this would use a Keychain item bound to the app's signature,
+    // which differs in every version without an Apple certificate. Sign-in
+    // cookies live only in memory.
+    [FuseV1Options.EnableCookieEncryption]: !mac,
     [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
     [FuseV1Options.EnableNodeCliInspectArguments]: false,
     // Linux builds do not embed asar integrity metadata into the

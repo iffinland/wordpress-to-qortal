@@ -11,7 +11,7 @@ interface SecretRecord {
   updatedAt: string;
 }
 
-/** The part of Electron's safeStorage used on Windows (DPAPI, per user). */
+/** Encrypts credential files: Electron safeStorage on Windows (DPAPI), MacKeychainStorage on macOS. */
 export interface SafeStorageLike {
   isAsyncEncryptionAvailable(): Promise<boolean>;
   encryptStringAsync(plainText: string): Promise<Buffer>;
@@ -20,9 +20,9 @@ export interface SafeStorageLike {
 
 export interface CredentialStoreOptions {
   platform?: NodeJS.Platform;
-  /** Electron safeStorage; used on Windows only. */
+  /** Used on Windows and macOS. */
   safeStorage?: SafeStorageLike | null;
-  /** Folder for encrypted credential files on Windows. */
+  /** Folder for encrypted credential files on Windows and macOS. */
   directory?: string | null;
 }
 
@@ -33,6 +33,7 @@ export class CredentialStore {
   private keyringAvailable = false;
   private backend = 'session-memory';
   private initialized = false;
+  private encryptedFiles = false;
   private readonly platform: NodeJS.Platform;
   private readonly safeStorage: SafeStorageLike | null;
   private readonly directory: string | null;
@@ -46,13 +47,14 @@ export class CredentialStore {
   async initialize(): Promise<void> {
     if (this.initialized) return;
     this.initialized = true;
-    if (this.platform === 'win32') {
-      // Windows has no secret-tool. Electron safeStorage encrypts with DPAPI
-      // for the signed-in Windows user; without it, credentials stay in memory.
+    if (this.platform === 'win32' || this.platform === 'darwin') {
+      // No secret-tool here. Windows encrypts with DPAPI for the signed-in user,
+      // macOS with a key in the Keychain; without it, credentials stay in memory.
       try {
         if (this.safeStorage && this.directory && await this.safeStorage.isAsyncEncryptionAvailable()) {
           this.keyringAvailable = true;
-          this.backend = 'windows-dpapi';
+          this.backend = this.platform === 'win32' ? 'windows-dpapi' : 'macos-keychain';
+          this.encryptedFiles = true;
           return;
         }
       } catch {
@@ -93,7 +95,7 @@ export class CredentialStore {
     const record: SecretRecord = { auth, updatedAt: new Date().toISOString() };
     this.memory.set(projectId, record);
     if (!this.keyringAvailable) return;
-    if (this.backend === 'windows-dpapi') {
+    if (this.encryptedFiles) {
       if (!remember) await this.removeEncrypted(projectId);
       else await this.writeEncrypted(projectId, JSON.stringify(record));
       return;
@@ -111,7 +113,7 @@ export class CredentialStore {
     if (inMemory) return inMemory.auth;
     if (!this.keyringAvailable) return null;
     try {
-      const raw = this.backend === 'windows-dpapi'
+      const raw = this.encryptedFiles
         ? await this.readEncrypted(projectId)
         : await this.secretTool(['lookup', 'service', SERVICE, 'account', projectId]);
       const parsed = JSON.parse(raw) as SecretRecord;
@@ -128,7 +130,7 @@ export class CredentialStore {
   async forget(projectId: string): Promise<void> {
     this.memory.delete(projectId);
     if (!this.keyringAvailable) return;
-    if (this.backend === 'windows-dpapi') {
+    if (this.encryptedFiles) {
       await this.removeEncrypted(projectId);
       return;
     }
