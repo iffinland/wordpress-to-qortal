@@ -9,6 +9,7 @@
  * previous revision of the same document.
  */
 
+import { MAX_MENU_ITEMS, hiddenMenuLinks } from './menu.js';
 import { DEFAULT_TEMPLATE_ID, TEMPLATE_IDS, normalizeTemplateId } from './template.js';
 
 export const SITE_SETTINGS_SCHEMA = 'qms-cms-site-settings@1';
@@ -34,7 +35,8 @@ export function defaultSettingsDraft(config) {
     colors: { ...config.theme.colors },
     appearance: {
       template: normalizeTemplateId(config.appearance && config.appearance.template),
-      readAloud: !(config.appearance && config.appearance.readAloud === false)
+      readAloud: !(config.appearance && config.appearance.readAloud === false),
+      hiddenMenuLinks: hiddenMenuLinks(config.appearance)
     }
   };
 }
@@ -89,7 +91,7 @@ export function validateSettingsDraft(draft) {
   }
   if (!Array.isArray(draft.navigation) || draft.navigation.length === 0) errors.push('Navigation needs at least one item.');
   else {
-    if (draft.navigation.length > 12) errors.push('Navigation supports at most 12 items.');
+    if (draft.navigation.length > MAX_MENU_ITEMS) errors.push('Navigation supports at most ' + MAX_MENU_ITEMS + ' items.');
     draft.navigation.forEach((item, index) => {
       if (!item || !isText(item.label) || !item.label.trim()) errors.push('Navigation item ' + (index + 1) + ' needs a label.');
       if (item && item.label && item.label.length > 40) errors.push('Navigation label ' + (index + 1) + ' is too long.');
@@ -171,7 +173,8 @@ export async function buildSettingsDocument({ draft, baseRevision = 0, identity,
     navigation: draft.navigation.map((item) => ({ label: item.label.trim(), href: safeHref(item.href) })),
     appearance: {
       template: normalizeTemplateId(draft.appearance && draft.appearance.template),
-      ...(draft.appearance && draft.appearance.readAloud === false ? { readAloud: false } : {})
+      ...(draft.appearance && draft.appearance.readAloud === false ? { readAloud: false } : {}),
+      ...(hiddenMenuLinks(draft.appearance).length ? { hiddenMenuLinks: hiddenMenuLinks(draft.appearance) } : {})
     },
     theme: {
       colors: Object.fromEntries(Object.entries(draft.colors).filter(([key, value]) => COLOR_KEYS.includes(key) && value))
@@ -229,6 +232,9 @@ export function mergeSettingsIntoConfig(config, settings, options = {}) {
     appearance: {
       ...(config.appearance || {}),
       ...(settings.appearance && typeof settings.appearance === 'object' ? settings.appearance : {}),
+      // Published only when they differ from the default, so a missing value means the default.
+      readAloud: !(settings.appearance && settings.appearance.readAloud === false),
+      hiddenMenuLinks: hiddenMenuLinks(settings.appearance),
       template: normalizeTemplateId(
         settings.appearance && settings.appearance.template
           ? settings.appearance.template

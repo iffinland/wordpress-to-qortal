@@ -28,6 +28,7 @@ function EditorialAdmin(props: {
   onSettingsPreview: (draft: unknown | null) => void;
   onSettingsPublished: (settings: unknown) => void;
   galleries: any[];
+  hasVideos?: boolean;
   sections?: SectionsDocument | null;
   galleriesLoading: boolean;
   loadContent: any;
@@ -61,6 +62,8 @@ function EditorialAdmin(props: {
     <SettingsPanel
       view={section === 'menus' ? 'menus' : 'general'}
       pages={props.dataset ? props.dataset.pages : []}
+      hasGalleries={props.galleries.length > 0}
+      hasVideos={props.hasVideos}
       config={props.settingsConfig}
       identity={props.identity}
       qdnName={props.qdnName}
@@ -138,6 +141,7 @@ export function AdminPage(props: {
   galleries?: any[];
   sections?: SectionsDocument | null;
   galleriesLoading?: boolean;
+  hasVideos?: boolean;
   loadContent?: any;
   initialEditorId?: string;
   onConnectOwner?: () => void;
@@ -181,6 +185,7 @@ export function AdminPage(props: {
       galleries={props.galleries || []}
       sections={props.sections || null}
       galleriesLoading={Boolean(props.galleriesLoading)}
+      hasVideos={props.hasVideos}
       loadContent={props.loadContent || (async () => { throw new Error('Content loading is unavailable.'); })}
       initialEditorId={props.initialEditorId}
       notices={props.notices}

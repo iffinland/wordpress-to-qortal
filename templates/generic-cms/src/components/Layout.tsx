@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { AppRoute, CmsTemplateConfig, ViewerIdentity } from '../types';
 import { themeStyle } from '../lib/config.js';
+import { completeMenu } from '../lib/menu.js';
 import { isQortalUseGroupLink } from '../lib/links.js';
 import { openQortalUseGroupLink } from '../lib/qortal.js';
 import { GroupChatPanel } from './GroupChatPanel';
@@ -21,27 +22,6 @@ function isActive(href: string, route: AppRoute) {
   if (href.indexOf('#/category') === 0 && route.kind === 'category') return true;
   if (href.indexOf('#/tag') === 0 && route.kind === 'tag') return true;
   return false;
-}
-
-function publicNavigation(config: CmsTemplateConfig, owner: boolean, hasGalleries: boolean, hasVideos: boolean) {
-  const items = config.navigation.filter((item) => {
-    const isAdmin = String(item.href || '').replace(/\/+$/, '') === '#/admin' || item.adminOnly;
-    return isAdmin ? owner : true;
-  });
-  const linked = (prefix: string) => items.some((item) => String(item.href || '').indexOf(prefix) === 0);
-  return [
-    ...items,
-    ...(hasGalleries && !linked('#/gallery') ? [{ label: 'Gallery', href: '#/gallery' }] : []),
-    ...(hasVideos && !linked('#/videos') ? [{ label: 'Videos', href: '#/videos' }] : [])
-  ];
-}
-
-function withCoreLinks(items: Array<{ label: string; href: string; adminOnly?: boolean }>) {
-  const has = (prefix: string) => items.some((item) => String(item.href || '').indexOf(prefix) === 0);
-  const extra = [];
-  if (!has('#/posts')) extra.push({ label: 'Posts', href: '#/posts' });
-  if (!has('#/search')) extra.push({ label: 'Search', href: '#/search' });
-  return extra.length ? [...items, ...extra] : items;
 }
 
 export function Layout(props: {
@@ -64,7 +44,8 @@ export function Layout(props: {
 }) {
   // The verified owner and approved coauthors reach Admin.
   const owner = canEditContent(props.viewer);
-  const navigation = withCoreLinks(publicNavigation(props.config, owner, Boolean(props.hasGalleries), Boolean(props.hasVideos)));
+  const navigation = completeMenu(props.config.navigation, props.config.appearance, { hasGalleries: props.hasGalleries, hasVideos: props.hasVideos })
+    .filter((item) => owner || !(item.adminOnly || String(item.href || '').replace(/\/+$/, '') === '#/admin'));
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatLink, setChatLink] = useState('');
   const buttonRef = useRef<HTMLButtonElement>(null);

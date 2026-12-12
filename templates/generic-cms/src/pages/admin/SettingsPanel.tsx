@@ -4,6 +4,7 @@ import { defaultSettingsDraft, mergeSettingsIntoConfig, readSettingsDocument, va
 import { publishSettingsDraft } from '../../lib/authoring.js';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { quotePublication } from '../../lib/publish.js';
+import { completeMenu, hiddenAfterEdit } from '../../lib/menu.js';
 import { NavigationEditor } from './NavigationEditor';
 import { StateNotice } from '../../components/StateNotice';
 import { ConfirmPublishDialog, type PublishPhase } from '../../components/ConfirmPublishDialog';
@@ -37,6 +38,8 @@ function saveDraft(scope: any, draft: unknown) {
 
 export function SettingsPanel(props: {
   pages?: CmsContentItem[];
+  hasGalleries?: boolean;
+  hasVideos?: boolean;
   config: CmsTemplateConfig;
   identity: ViewerIdentity;
   qdnName: string;
@@ -78,6 +81,16 @@ export function SettingsPanel(props: {
   }, []);
 
   const updateSite = (key: string, value: string) => { setDirty(true); setDraft((current: any) => ({ ...current, site: { ...current.site, [key]: value } })); };
+  // The same list visitors see, including the links the CMS adds by itself.
+  const menu = completeMenu(draft.navigation, draft.appearance, { hasGalleries: props.hasGalleries, hasVideos: props.hasVideos });
+  const updateMenu = (navigation: typeof menu) => {
+    setDirty(true);
+    setDraft((current: any) => ({
+      ...current,
+      navigation,
+      appearance: { ...(current.appearance || {}), hiddenMenuLinks: hiddenAfterEdit(current.appearance, menu, navigation) }
+    }));
+  };
   const updateColor = (key: string, value: string) => { setDirty(true); setDraft((current: any) => ({ ...current, colors: { ...current.colors, [key]: value } })); };
   const persistDraft = (next: unknown) => { setDirty(false); setDraft(next as any); saveDraft(scope, next); };
 
@@ -169,7 +182,8 @@ export function SettingsPanel(props: {
 
       {props.view !== 'general' ? <fieldset className="admin-fieldset">
         <legend>Navigation</legend>
-        <NavigationEditor items={draft.navigation} pages={props.pages || []} onChange={(navigation) => { setDirty(true); setDraft((current: any) => ({ ...current, navigation })); }} />
+        <NavigationEditor items={menu} pages={props.pages || []} onChange={updateMenu} />
+        <p className="muted">Gallery and Videos join the menu by themselves when you publish the first one. You can move or rename them here; a link you remove stays away until you add it again.</p>
         <p className="muted">The Admin link is never shown to visitors; it appears only after owner verification.</p>
       </fieldset> : null}
 

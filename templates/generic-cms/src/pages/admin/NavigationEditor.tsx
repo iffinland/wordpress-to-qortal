@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { CmsContentItem } from '../../types';
 import { pageHref } from '../../lib/routes.js';
+import { MAX_MENU_ITEMS } from '../../lib/menu.js';
 import { QORTAL_COMMUNITY_CHAT_LINK } from '../../lib/links.js';
 
 export interface NavItemDraft { label: string; href: string }
@@ -32,7 +33,7 @@ export function NavigationEditor(props: {
   onChange: (items: NavItemDraft[]) => void;
 }) {
   const { items, pages } = props;
-  const max = props.maxItems || 12;
+  const max = props.maxItems || MAX_MENU_ITEMS;
   const [announce, setAnnounce] = useState('');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [customRows, setCustomRows] = useState<Record<number, boolean>>({});

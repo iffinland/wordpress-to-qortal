@@ -26,6 +26,8 @@ export interface CmsTheme {
 export interface CmsAppearance {
   /** Registered public template id; unknown values fall back to Default. */
   template?: string;
+  /** Automatic menu links the owner removed, for example #/gallery. */
+  hiddenMenuLinks?: string[];
 }
 
 export interface CmsTemplateConfig {

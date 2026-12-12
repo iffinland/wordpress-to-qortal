@@ -393,6 +393,7 @@ export function App() {
           sections={sections}
           galleries={galleries}
           galleriesLoading={galleriesLoading}
+          hasVideos={videos.length > 0}
           loadContent={loadContent}
           onConnectOwner={connectOwner}
           onRetryIdentity={retryIdentity}
