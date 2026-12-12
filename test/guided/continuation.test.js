@@ -96,6 +96,38 @@ test('separate projects can share a source but a shared website address needs ex
   await approveDestination(e.handle, review.token); const prepared = await e.handle.publication.prepare(options); assert.ok(prepared.handoffId);
 });
 
+test('the publishing address needs a confirmation only when a website can be replaced, and remembers it', async t => {
+  const e = await startPhase3(t, { posts: [makePost(1)], settings: { extra: { website: { cms: 'generic-cms', service: 'APP' } } } });
+  const name = e.handle.project.target.qdnName;
+  let config; let listed; let registered; let sync;
+  const reset = () => { config = null; listed = []; registered = { name }; sync = { syncPercent: 100 }; };
+  e.handle.fetchImpl = async (url) => {
+    const value = url.includes('qms-cms-config.json') ? config : url.includes('/resources/search') ? listed : url.includes('/names/') ? registered : sync;
+    return value === null ? new Response('missing', { status: 404 }) : Response.json(value);
+  };
+  const review = () => reviewDestination(e.handle, { nodeUrl: 'http://localhost:12391' });
+  const expectReview = async (status, needsConfirmation) => { const result = await review(); assert.equal(result.remote.status, status); assert.equal(result.needsConfirmation, needsConfirmation); return result; };
+
+  reset(); await expectReview('empty', false);
+  config = { site: { id: e.handle.project.identity.siteId } }; await expectReview('same-site', false);
+  // None of these prove that the address is free.
+  reset(); listed = null; await expectReview('unknown', true);
+  reset(); registered = null; await expectReview('unknown', true);
+  reset(); sync = { syncPercent: 40 }; await expectReview('unknown', true);
+  reset(); listed = [{ service: 'APP', name, identifier: 'something-else' }]; await expectReview('empty', false);
+  listed = [{ service: 'APP', name }]; await expectReview('other-app', true);
+
+  config = { site: { id: 'site_other', title: 'Old blog' } };
+  const other = await expectReview('different-site', true);
+  assert.match(other.remote.message, /"Old blog"/); assert.equal(other.approved, false);
+  await approveDestination(e.handle, other.token);
+  assert.equal((await review()).approved, true, 'the next package does not ask again');
+  config = { site: { id: 'site_third', title: 'Old blog' } };
+  assert.equal((await review()).approved, false, 'a different website at the address asks again');
+  e.handle.fetchImpl = async () => { throw new Error('offline'); };
+  await expectReview('unknown', true);
+});
+
 test('changing a source URL with existing imported identities is refused without altering the project', async t => {
   const e = await startPhase3(t, { posts: [makePost(1)] }); await e.handle.source.discover({ mode: 'full' }); await e.handle.planning.create({ batchSize: 1 });
   await assert.rejects(e.handle.update({ source: { baseUrl: 'https://another.example' } }), /independent project/);

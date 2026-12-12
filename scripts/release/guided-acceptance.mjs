@@ -79,14 +79,16 @@ try {
   const project = await cdp.evaluate('(async()=> (await window.qms.projects.list(false))[0])()');
   let state = await cdp.evaluate(`window.qms.workflow(${JSON.stringify(project.id)},'status')`);
   check('Real IPC scan selects all three fixture posts', state.total === 3, { total: state.total, status: state.status });
-  await click('Check publishing address');
-  await waitFor("document.body?.innerText.includes('Confirm publishing address')");
-  const reviewText = await cdp.evaluate("[...document.querySelectorAll('label.checkbox')].map(e=>e.textContent.trim()).find(t=>t.startsWith('This is the publishing address') || t.startsWith('I understand that this package may replace')) ?? ''");
-  check('Destination review asks for an explicit confirmation', Boolean(reviewText), { reviewText });
-  await tick(reviewText);
-  await click('Confirm publishing address');
-  await waitFor("document.body?.innerText.includes('Publishing address confirmed')");
-  check('Destination review confirms the publishing address before preparation', true);
+  const ready = "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Prepare for Qortal' && !b.disabled)";
+  const question = 'I understand that this package can replace the website at this address.';
+  await waitFor(ready + " || document.body?.innerText.includes('" + question + "')");
+  const asked = await cdp.evaluate("document.body.innerText.includes('" + question + "')");
+  check('Publishing address is checked without a click', true, { asked });
+  if (asked) {
+    check('Preparation waits for the confirmation', !(await cdp.evaluate(ready)));
+    await tick(question);
+  }
+  await waitFor(ready);
   await click('Prepare for Qortal');
   await waitFor("document.body?.innerText.includes('Your publication package is ready')");
   state = await cdp.evaluate(`window.qms.workflow(${JSON.stringify(project.id)},'status')`);

@@ -68,10 +68,17 @@ async function connectWebsite() {
   assert.ok(signedIn, 'User completed fixture sign-in'); login.socket.close();
   await click('Use signed-in session');
 }
+const PREPARE_READY = "Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Prepare for Qortal' && !b.disabled)";
+const REPLACE_QUESTION = 'I understand that this package can replace';
+/** The address is checked by itself; the question appears only when something can be replaced. */
+async function confirmAddress() {
+  await until(`${PREPARE_READY} || document.body.innerText.includes('${REPLACE_QUESTION}')`, 'publishing address check');
+  if (!await cdp.evaluate(PREPARE_READY)) await checkLabel(REPLACE_QUESTION);
+  await until(PREPARE_READY, 'confirmed publishing address');
+}
 async function approveAndPrepare() {
   await until("document.body.innerText.includes('Review your selection') || document.body.innerText.includes('Review new, changed')", 'selection review');
-  await click('Check publishing address'); await until("document.body.innerText.includes('Confirm publishing address')", 'destination review');
-  await checkLabel(await cdp.evaluate("document.body.innerText.includes('I understand that this package may replace')") ? 'I understand that this package may replace' : 'This is the publishing address'); await click('Confirm publishing address'); await click('Prepare for Qortal');
+  await confirmAddress(); await click('Prepare for Qortal');
   await until("document.body.innerText.includes('Your publication package is ready')", 'publication package');
 }
 let id, dataRoot;
@@ -110,11 +117,11 @@ try {
   await until(`window.qms.projects.list(true).then(list=>list.some(entry=>entry.id===${JSON.stringify(id)}))`, 'restored project on disk');
   assert.equal((await cdp.evaluate('window.qms.projects.list(true)'))[0].id, id); await record('Rename, archive, reactivate, remove and restore preserve the original project');
   const screenshot = await cdp.send('Page.captureScreenshot'); await writeFile(path.join(work, 'project-center.png'), Buffer.from(screenshot.data, 'base64'));
-  await click('Add a website'); await field('Local project name', 'Independent copy'); await field('WordPress website address', wp.url); await checkLabel('Create an independent project'); await connectWebsite(); await click('Continue'); await field('Your registered Qortal name', 'GuidedAcceptance'); await click('Check selected content'); await click('Check publishing address'); await until("document.body.innerText.includes('Other local projects at this address')", 'conflicting destination');
+  await click('Add a website'); await field('Local project name', 'Independent copy'); await field('WordPress website address', wp.url); await checkLabel('Create an independent project'); await connectWebsite(); await click('Continue'); await field('Your registered Qortal name', 'GuidedAcceptance'); await click('Check selected content'); await until("document.body.innerText.includes('Other projects on this computer use the same address')", 'conflicting destination');
   const separate = await cdp.evaluate('window.qms.projects.list(true)'); assert.equal(separate.length, 2); assert.notEqual(separate[0].siteId, separate[1].siteId); await record('Independent same-source project is allowed and shared Qortal address is explicitly reviewed');
   // A wrong destination remains correctable before any Hub submission.
-  await checkLabel(await cdp.evaluate("document.body.innerText.includes('I understand that this package may replace')") ? 'I understand that this package may replace' : 'This is the publishing address');
-  await click('Confirm publishing address'); await click('Prepare for Qortal');
+  assert.equal(await cdp.evaluate(PREPARE_READY), false, 'A shared address needs a confirmation');
+  await confirmAddress(); await click('Prepare for Qortal');
   await until("document.body.innerText.includes('Your publication package is ready')", 'independent package');
   await cdp.evaluate("Array.from(document.querySelectorAll('summary')).find(s=>s.textContent.includes('I need to change a package')).click()");
   await checkLabel('I have never submitted this package'); await click('Set aside unsubmitted package');

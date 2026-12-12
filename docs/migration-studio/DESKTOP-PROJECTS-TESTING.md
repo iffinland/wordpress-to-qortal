@@ -182,8 +182,9 @@ kept separate from that publication choice. Missing items are never automaticall
 withdrawn by this guided check. Use **Add older articles** for a bounded date range.
 A repeated recent sample is not a cursor through your whole archive.
 
-Review articles, notices and required files. **Check publishing address**, review
-any existing-project collision or unavailable-node warning, and confirm the address.
+Review articles, notices and required files. QMS checks the publishing address by
+itself. It asks for a confirmation only when the package can replace another website,
+when another project on this computer uses the address, or when the check failed.
 Then **Prepare for Qortal** downloads/verifies media and creates the ZIP. Start with
 a sample or bounded dates. Full archive is explicit and bounded at 50,000 items;
 updates can inspect a full supported source archive on their first check. The engine
@@ -209,9 +210,11 @@ with its own catalog** if you mean a separate site.
 
 Separate projects have separate content identities but a Qortal name has one public
 APP/default and one WEBSITE/default. A second project at the same name/service may
-replace the application and switch its catalog. Destination review shows local
-matches and attempts a read-only check of the configured node. An unavailable or
-unrecognized remote response is shown as unknown, never as an empty address.
+replace the application and switch its catalog. The address check shows local
+matches and reads the configured node. An address is called free only when a
+synchronized node knows the name and lists no application there; an unavailable or
+unclear answer is shown as unknown. A confirmation is remembered until the name, the
+service or what is published there changes.
 Choose another name/service, content-only output, continue the original project, or
 explicitly confirm the intended replacement. Hub still controls actual publication.
 

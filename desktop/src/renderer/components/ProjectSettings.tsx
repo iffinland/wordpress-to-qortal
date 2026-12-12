@@ -1,30 +1,51 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ProjectDocument } from '../../shared/types.js';
 import { WordPressConnection, wordpressAuth, type WordPressAuthMode } from './WordPressConnection.js';
 import { api } from '../api.js';
 import { Alert, Card, ErrorText, Field } from './Common.js';
 
-type Review = { token: string; needsConfirmation: boolean; target: { name: string; service: string }; conflicts: Array<{ id: string; name: string }>; remote: { status: string; message: string } };
-export function DestinationReview({ projectId, nodeUrl, onApproved }: { projectId: string; nodeUrl: string; onApproved?: () => void }) {
+type Review = { token: string; needsConfirmation: boolean; approved: boolean; target: { name: string; service: string; cms: string }; conflicts: Array<{ id: string; name: string }>; remote: { status: string; message: string } };
+/**
+ * Checks the address by itself (or on request with `manual`) and asks only when the
+ * package would replace something, or when that cannot be checked.
+ */
+export function DestinationReview({ projectId, nodeUrl, manual = false, onReady }: { projectId: string; nodeUrl: string; manual?: boolean; onReady?: (ready: boolean) => void }) {
   const [review, setReview] = useState<Review | null>(null);
   const [approved, setApproved] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(!manual);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<unknown>(null);
-  async function inspect() {
-    setBusy(true); setError(null); setApproved(false); setConfirm(false);
-    try { setReview(await api().workflow(projectId, 'destination', { nodeUrl }) as unknown as Review); }
+  const ready = useRef(onReady);
+  ready.current = onReady;
+  useEffect(() => {
+    if (manual && attempt === 0) return;
+    let current = true;
+    setBusy(true); setError(null); setReview(null); setApproved(false); ready.current?.(false);
+    // The node address can change while the user types it.
+    const timer = setTimeout(() => {
+      api().workflow(projectId, 'destination', { nodeUrl }).then((value) => {
+        if (!current) return;
+        const next = value as unknown as Review;
+        setReview(next); setApproved(next.approved);
+        if (!next.needsConfirmation || next.approved) ready.current?.(true);
+      }).catch((err) => { if (current) setError(err); }).finally(() => { if (current) setBusy(false); });
+    }, 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [projectId, nodeUrl, attempt, manual]);
+  async function approve(token: string) {
+    setBusy(true); setError(null);
+    try { await api().workflow(projectId, 'approveDestination', { token }); setApproved(true); ready.current?.(true); }
     catch (err) { setError(err); } finally { setBusy(false); }
   }
-  return <Card title="Review the publishing address" subtitle="A Qortal name has one public website per service. An independent project can replace the application at the same address.">
+  const retry = <button disabled={busy} onClick={() => setAttempt(value => value + 1)}>{manual && attempt === 0 ? 'Check publishing address' : 'Check again'}</button>;
+  return <Card title="Publishing address">
     <ErrorText error={error} />
-    <button disabled={busy} onClick={() => void inspect()}>{busy ? 'Checking address…' : 'Check publishing address'}</button>
+    {!review && (busy ? <p className="muted" aria-live="polite">Checking the publishing address…</p> : retry)}
     {review && <div className="stack-sm"><p><strong>{review.target.service} / {review.target.name}</strong></p>
-      <Alert tone={review.needsConfirmation ? 'warn' : 'info'}>{review.remote.message}</Alert>
-      {review.conflicts.length > 0 && <p>Other local projects at this address: {review.conflicts.map(entry => entry.name).join(', ')}. Continue one of those projects to keep its catalog.</p>}
-      {!approved && <><label className="checkbox"><input type="checkbox" checked={confirm} onChange={event => setConfirm(event.target.checked)} />{review.needsConfirmation ? 'I understand that this package may replace the website at this address. I have checked which project I want to publish.' : 'This is the publishing address I want to use.'}</label>
-      <button disabled={busy || !confirm} onClick={() => { setBusy(true); void api().workflow(projectId, 'approveDestination', { token: review.token }).then(() => { setApproved(true); onApproved?.(); }).catch(setError).finally(() => setBusy(false)); }}>Confirm publishing address</button></>}
-      {approved && <Alert tone="good">Publishing address confirmed. Hub will still ask you to approve the actual publication.</Alert>}
+      <Alert tone={review.needsConfirmation ? 'warn' : 'good'}>{review.remote.message}</Alert>
+      {review.conflicts.length > 0 && <Alert tone="warn">Other projects on this computer use the same address: {review.conflicts.map(entry => entry.name).join(', ')}. To keep their website, continue that project or choose another Qortal name.</Alert>}
+      {review.needsConfirmation && <label className="checkbox"><input type="checkbox" checked={approved} disabled={busy || approved} onChange={() => void approve(review.token)} />I understand that this package can replace the website at this address.</label>}
+      {review.remote.status === 'unknown' && <div>{retry}</div>}
     </div>}
   </Card>;
 }
@@ -61,7 +82,7 @@ export function ProjectSettings({ project, nodeUrl, onSaved, onBack }: { project
     await api().workflow(project.id, 'reset');
     if (migration) await api().identity.applyMigration(project.id, String(migration.token));
     await api().projects.update(project.id, { name: name.trim(), target: { qdnName: target.trim(), siteName: title.trim(), siteDescription: description.trim() }, settings: { website: { ...website, cms, service, tagline: description.trim() }, destinationApproval: null, destinationReview: null } });
-    setMigration(null); setConfirm(false); setNotice('Project settings saved. The site identity and previous publication history are preserved. Review the publishing address before preparing the next package.'); await onSaved();
+    setMigration(null); setConfirm(false); setNotice('Project settings saved. The site identity and previous publication history are preserved.'); await onSaved();
   }
   return <div className="stack">
     <div className="row between wrap gap"><div><h2>Project settings</h2><p className="muted">Your local project name, WordPress login and Qortal publishing name are separate settings.</p></div><button onClick={onBack}>Back to project</button></div>
@@ -84,6 +105,6 @@ export function ProjectSettings({ project, nodeUrl, onSaved, onBack }: { project
         onUseBrowser={() => void perform(async () => { const result = await api().sources.completeLogin(project.id); if (result.status !== 'completed' || !result.report?.ok) throw new Error(result.error?.message ?? 'The website did not allow REST access with this session.'); setBrowserOpened(false); setPassword(''); setNotice('Signed-in website session checked. You can continue your project.'); await onSaved(); })} />
       <div className="row gap wrap"><button disabled={busy || (authMode !== 'none' && (!username || !password))} onClick={() => void perform(async () => { const result = await api().sources.validate(project.id, { auth: wordpressAuth(authMode, username, password), remember, source: project.source }); if (result.status !== 'completed' || !result.report?.ok) throw new Error(result.error?.message ?? 'WordPress connection failed.'); setPassword(''); setNotice('WordPress connection checked. You can continue your saved project.'); await onSaved(); })}>Test and save connection</button><button disabled={busy} onClick={() => void perform(async () => { await api().credentials.forget(project.id); setNotice('Saved WordPress login removed.'); })}>Forget saved login</button></div>
     </Card>
-    <DestinationReview projectId={project.id} nodeUrl={nodeUrl} />
+    <DestinationReview key={String(project.target.qdnName) + JSON.stringify(project.settings.website ?? null)} projectId={project.id} nodeUrl={nodeUrl} manual />
   </div>;
 }
