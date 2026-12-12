@@ -8,6 +8,9 @@ export function remapAttachmentIdentifiers(html, moves = []) {
   for (const move of moves) html = html.split('data-identifier="' + move.from + '"').join('data-identifier="' + move.to + '"');
   return html;
 }
+/** States of a file that is published, whether or not this node already holds its data. */
+const PUBLISHED = ['PUBLISHED', 'DOWNLOADING', 'DOWNLOADED', 'BUILDING', 'READY', 'MISSING_DATA'];
+
 async function downloadAttachment(meta) {
   const response = await fetch(getTrustedNodeUrl() + createQdnResourcePath(meta.service, meta.name, meta.identifier), {
     signal: AbortSignal.timeout(15 * 60 * 1000)
@@ -33,6 +36,9 @@ export async function preparePostAttachments(options) {
     }
     return result;
   };
+  // Text that only refers to a published file does not need the file's data, so
+  // a large file is not downloaded to change a word.
+  const isPublished = async (service, identifier) => PUBLISHED.includes((await status(service, name, identifier))?.status);
   const resources = [];
   const used = new Set();
   const add = (resource) => {
@@ -45,13 +51,13 @@ export async function preparePostAttachments(options) {
     const target = move ? move.to : meta.identifier;
     let capture = store.get(meta.identifier) || store.get(target);
     if (!capture?.blob) {
-      const ready = await readyStatus(meta.service, target);
-      let verifiedTarget = ready?.status === 'READY';
-      if (verifiedTarget && move) verifiedTarget = Boolean(meta.sha256) && await matches({
-        service: meta.service, name, identifier: target, size: meta.size, sha256: meta.sha256
-      });
+      const verifiedTarget = move
+        ? (await readyStatus(meta.service, target))?.status === 'READY' && Boolean(meta.sha256) && await matches({
+          service: meta.service, name, identifier: target, size: meta.size, sha256: meta.sha256
+        })
+        : await isPublished(meta.service, target);
       if (!verifiedTarget) {
-        if (!move) throw Error('The attachment "' + meta.filename + '" has no saved local file and is not ready on QDN. Re-attach the file; your post text is kept.');
+        if (!move) throw Error('The attachment "' + meta.filename + '" has no saved local file and was not found on QDN. Try again, or re-attach the file; your post text is kept.');
         const source = await readyStatus(meta.service, meta.identifier);
         if (!source || source.status !== 'READY') throw Error('The video "' + meta.filename + '" is not ready on QDN and has no saved local file. Re-attach it before publishing to Q-Tube.');
         const check = validateAttachment({ name: meta.filename, size: meta.size, type: meta.mime }, { publicNode });
@@ -79,9 +85,8 @@ export async function preparePostAttachments(options) {
       if (capture?.poster && capture.posterIdentifier === meta.poster) {
         add({ stage: 'poster', service: 'IMAGE', identifier: meta.poster, bytes: capture.poster.bytes,
           filename: capture.poster.filename, title: 'Poster for ' + (meta.title || capture.title), reuseIfReady: true });
-      } else {
-        const poster = await readyStatus('IMAGE', meta.poster);
-        if (!poster || poster.status !== 'READY') throw Error('The poster for "' + meta.filename + '" has no saved local file and is not ready on QDN. Choose the poster again.');
+      } else if (!await isPublished('IMAGE', meta.poster)) {
+        throw Error('The poster for "' + meta.filename + '" has no saved local file and was not found on QDN. Try again, or choose the poster again.');
       }
     }
   }

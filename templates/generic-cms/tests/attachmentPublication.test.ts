@@ -57,15 +57,23 @@ describe('attachment preparation before approval', () => {
     const prepared=await preparePostAttachments({html:html(meta),name,store:new Map(),moves:[{from:meta.identifier,to:'qtube_vid_old'}],status:ready,matches:async()=>false,download:async()=>{downloaded=true;return meta.blob;}});
     expect(downloaded).toBe(true);expect(prepared.resources[0].sha256).toBe(hash);
   });
-  it('starts loading existing QDN files and reports propagation separately from a lost local file', async () => {
+  it.each(['PUBLISHED','DOWNLOADING','DOWNLOADED','BUILDING','MISSING_DATA'])('edits a post whose published files are %s on this node, without downloading them', async (state) => {
     const calls:any[]=[];
-    const check=preparePostAttachments({html:html(file()),name,store:new Map(),status:async(...args:any[])=>{calls.push(args);return {status:'PUBLISHED'};}});
+    const meta={...file('archive','FILE','app.zip'),poster:'remote-poster'};
+    const prepared=await preparePostAttachments({html:html(meta),name,store:new Map(),status:async(...args:any[])=>{calls.push(args);return {status:state};},download:async()=>{throw Error('unexpected download');}});
+    expect(prepared.resources).toEqual([]);
+    expect(calls.every((args)=>!args[3]?.build)).toBe(true);
+  });
+  it('loads an existing QDN video that Q-Tube needs under a new coordinate, and reports it separately from a lost local file', async () => {
+    const calls:any[]=[];
+    const check=preparePostAttachments({html:html(file()),name,store:new Map(),moves:[{from:file().identifier,to:'qtube_vid_new'}],status:async(...args:any[])=>{calls.push(args);return {status:'PUBLISHED'};}});
     await expect(check).rejects.toThrow(/still loading on QDN/);
     expect(calls[0][3]).toEqual({build:true});
   });
   it('fails before approval for missing files, posters, revoked handles, mismatches and foreign publishers', async () => {
     const meta=file();
     await expect(preparePostAttachments({html:html(meta),name,store:new Map(),status:absent})).rejects.toThrow(/saved local file/);
+    await expect(preparePostAttachments({html:html(meta),name,store:new Map(),status:async()=>null})).rejects.toThrow(/not found on QDN/);
     await expect(preparePostAttachments({html:html({...meta,poster:'missing-poster'}),name,store:new Map(),status:async (s:string)=>({status:s==='VIDEO'?'READY':'MISSING'})})).rejects.toThrow(/poster/);
     const revoked={...meta,blob:{size:4,slice(){throw Error('Revoked device file');}}};
     await expect(preparePostAttachments({html:html(meta),name,store:new Map([[meta.identifier,revoked]]),status:absent})).rejects.toThrow(/Revoked/);
