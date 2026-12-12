@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Desktop
+
+- Podcast audio is imported with its post. Podcast plugins print the player around the post, so the audio was missing from the import. Desktop now reads the audio file from the website's RSS feed and places a player and a download link at the top of the post. Posts older than the feed are read from their own feed. A website without a podcast costs one extra request. Video enclosures are not added.
+- A website that limits downloads (HTTP 429) no longer stops preparation after half a second. Desktop waits as long as the website asks, or in growing steps from 10 seconds, shows which website it is waiting for, and sends that website one request at a time. If the source website still limits after five waits, or asks for more than five minutes, preparation pauses and the message names the website and the time to wait. Files from another website that keeps limiting stay links to the original.
+- The size check during planning also respects the limit, and a plan stopped by it names the website instead of a size rule.
+
 ## 0.8.0-beta.8 — 2026-12-11
 
 Bundle **v0.8.0-beta.8** fixes three problems found in owner runtime tests. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.8.md).

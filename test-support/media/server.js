@@ -28,6 +28,7 @@ function isKnownPath(pathname) {
     || pathname === '/media/shared-a'
     || pathname === '/media/shared-b'
     || pathname.startsWith('/media/known/')
+    || pathname.startsWith('/media/limited/')
     || pathname === '/media/redirect';
 }
 
@@ -39,7 +40,9 @@ function contentTypeFor(pathname) {
   return 'image/jpeg';
 }
 
-export async function startMediaServer({ chunkSize = 64 * 1024, chunkDelayMs = 0 } = {}) {
+/** rateLimit: { times, retryAfter } answers the first `times` requests under /media/limited/ with HTTP 429. */
+export async function startMediaServer({ chunkSize = 64 * 1024, chunkDelayMs = 0, rateLimit = null } = {}) {
+  let limited = 0;
   const requests = [];
   const interrupted = new Set();
   const server = http.createServer(async (req, res) => {
@@ -52,6 +55,13 @@ export async function startMediaServer({ chunkSize = 64 * 1024, chunkDelayMs = 0
       at: Date.now()
     });
 
+    if (pathname.startsWith('/media/limited/') && rateLimit && limited < rateLimit.times) {
+      limited += 1;
+      requests.at(-1).limited = true;
+      res.writeHead(429, rateLimit.retryAfter ? { 'retry-after': String(rateLimit.retryAfter) } : {});
+      res.end('slow down');
+      return;
+    }
     if (pathname === '/media/forbidden.pdf') {
       // A paywalled or hotlink-protected file: the site refuses every request.
       res.writeHead(403, { 'content-type': 'text/plain' });
@@ -159,6 +169,7 @@ export async function startMediaServer({ chunkSize = 64 * 1024, chunkDelayMs = 0
   return {
     server,
     url: baseUrl,
+    setLimit: (next) => { rateLimit = next; limited = 0; },
     requests,
     mediaUrl: (pathname, params = {}) => {
       const url = new URL(pathname, baseUrl);

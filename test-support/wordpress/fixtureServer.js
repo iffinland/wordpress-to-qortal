@@ -624,6 +624,12 @@ export async function startWordpressFixtureServer(options = {}) {
       sendText(res, signedIn ? 200 : 401, signedIn ? 'fixture-rest-nonce' : '0'); return;
     }
     if (url.pathname === '/wp-admin/' && (req.headers.cookie ?? '').includes('wordpress_logged_in_fixture=')) { sendText(res, 200, '<h1>Signed in to fixture site</h1>', 'text/html'); return; }
+    if (options.feed && (url.pathname === '/feed/' || query.get('feed') === 'rss2')) {
+      const feed = options.feed({ page: Number(query.get('paged') ?? 1), id: Number(query.get('p')) || null, base: requestBase(req), attempt: state.requests.filter((entry) => entry.path === url.pathname).length });
+      if (typeof feed === 'number') sendJson(res, feed, {}, feed === 429 ? { 'Retry-After': '1' } : {});
+      else sendText(res, 200, feed, 'application/rss+xml');
+      return;
+    }
     if (!url.pathname.startsWith('/wp-json')) {
       sendJson(res, 404, { code: 'rest_no_route' });
       return;

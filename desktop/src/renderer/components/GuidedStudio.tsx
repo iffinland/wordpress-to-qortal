@@ -28,6 +28,7 @@ type Job = {
 };
 function unavailableReason(item: { code: string | null; httpStatus: number | null }): string {
   if (item.code === 'MEDIA_ACCESS_DENIED') return 'the website refused access' + (item.httpStatus ? ' (HTTP ' + item.httpStatus + ')' : '');
+  if (item.code === 'MEDIA_RATE_LIMITED') return 'the website kept limiting downloads (HTTP 429)';
   if (item.code === 'MEDIA_NOT_FOUND') return 'not found on the website';
   if (item.code === 'MEDIA_FILE_TOO_LARGE') return 'larger than the maximum file size';
   if (item.code === 'MEDIA_UNEXPECTED_CONTENT_TYPE') return 'the address returned a web page, not a file';
