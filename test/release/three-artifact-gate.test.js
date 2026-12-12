@@ -355,3 +355,45 @@ test('Windows evidence reads JUnit and TAP totals and counts errors and cancella
   assert.deepEqual(tapTotals('# tests 329\n# pass 320\n# fail 4\n# cancelled 5\n'), { tests: 329, failures: 9 });
   assert.equal(tapTotals('# tests 5\n'), null);
 });
+
+async function addAppImage(fake, overrides = {}) {
+  await writeFile(path.join(fake.root, 'qms-release.json'), JSON.stringify({ ...fake.release, linuxPackages: ['deb', 'appimage'] }, null, 2));
+  const name = 'qortal-migration-studio-' + VERSION + '-x86_64.AppImage';
+  const file = path.join(fake.root, 'desktop/release', name);
+  await writeFile(file, Buffer.from('\x7fELF\x02\x01\x01\x00AI\x02', 'latin1'));
+  await truncate(file, 31 * 1024 * 1024);
+  const body = await readFile(file);
+  const deb = JSON.parse(await readFile(path.join(fake.root, 'desktop/release/artifact.json'), 'utf8'));
+  await writeFile(path.join(fake.root, 'desktop/release/appimage-evidence.json'), JSON.stringify({
+    schema: 'qms-appimage-artifact@1', artifact: name, version: VERSION, bytes: body.length, sha256: sha256(body),
+    sourceCommit: 'test-commit', dirty: false, sameApplicationAsDeb: deb.sha256, smoke: 'pass', ...overrides
+  }));
+  return { name, file };
+}
+
+test('a release with an AppImage ships it, and needs its evidence for the same application', async () => {
+  await withSourceEnv(async () => {
+    const good = await makeFakeRelease();
+    const { name, file } = await addAppImage(good);
+    const result = await runThreeArtifactGate({ repoRoot: good.root });
+    assert.equal(result.ok, true, result.failures.join('; '));
+    const entry = result.manifest.artifacts.find((artifact) => artifact.kind === 'appimage');
+    assert.deepEqual([entry.name, entry.platform, entry.layout, entry.component], [name, 'linux-x64', 'appimage', 'desktop']);
+    assert.match(await readFile(path.join(good.root, 'release/SHA256SUMS'), 'utf8'), new RegExp('  ' + name.replace(/\./g, '\\.') + '$', 'm'));
+    await rm(file);
+    assert.match((await runThreeArtifactGate({ repoRoot: good.root, write: false })).failures.join('; '), /appimage: Required artifact is missing/);
+    await rm(good.root, { recursive: true, force: true });
+    for (const [overrides, pattern] of [
+      [{ smoke: null }, /smoke test did not pass/],
+      [{ sameApplicationAsDeb: 'other' }, /different application than the \.deb/],
+      [{ sha256: 'other' }, /different bytes/],
+      [{ dirty: true }, /dirty worktree/]
+    ]) {
+      const fake = await makeFakeRelease();
+      await addAppImage(fake, overrides);
+      const blocked = await runThreeArtifactGate({ repoRoot: fake.root, write: false });
+      assert.match(blocked.failures.join('; '), pattern);
+      await rm(fake.root, { recursive: true, force: true });
+    }
+  });
+});

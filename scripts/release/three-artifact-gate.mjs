@@ -14,6 +14,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO_ROOT, gitInfo, productSourceDigest, readJson, sha256File, writeJson } from './lib.mjs';
 import {
+  APPIMAGE_EVIDENCE_FILE,
+  APPIMAGE_EVIDENCE_SCHEMA,
   ARTIFACT_COMPONENTS,
   ARTIFACT_LABELS,
   componentVersion,
@@ -100,6 +102,46 @@ async function inspectDeb(repoRoot, release, expected) {
     sha256,
     files: ['deb payload']
   };
+}
+
+/** The AppImage packs the application of the .deb; its evidence proves that and the packaged smoke test. */
+async function inspectAppImage(repoRoot, release, debSha256) {
+  const errors = [];
+  const file = releaseArtifactPaths(repoRoot, release).appimage;
+  const name = path.basename(file);
+  let bytes = 0;
+  let sha256 = '';
+  try {
+    bytes = await fileSize(file);
+    sha256 = await sha256File(file);
+  } catch {
+    return { ok: false, errors: ['Required artifact is missing: ' + name], name, path: file, bytes: 0, sha256: '', files: [] };
+  }
+  if (bytes < 30 * 1024 * 1024) errors.push('AppImage is implausibly small: ' + bytes + ' bytes');
+  const handle = await open(file, 'r');
+  try {
+    const { buffer } = await handle.read(Buffer.alloc(11), 0, 11, 0);
+    // ELF header with the AppImage type 2 mark.
+    if (buffer.toString('latin1', 0, 4) !== '\x7fELF' || buffer.toString('latin1', 8, 11) !== 'AI\x02') errors.push(name + ' is not an AppImage.');
+  } finally {
+    await handle.close();
+  }
+  let evidence = null;
+  try {
+    evidence = await readJson(path.join(repoRoot, APPIMAGE_EVIDENCE_FILE));
+  } catch {
+    errors.push('AppImage build evidence (' + APPIMAGE_EVIDENCE_FILE + ') is missing.');
+  }
+  if (evidence) {
+    const version = componentVersion(release, 'appimage');
+    if (evidence.schema !== APPIMAGE_EVIDENCE_SCHEMA) errors.push('AppImage build evidence schema is unexpected.');
+    if (evidence.version !== version) errors.push('AppImage build evidence version ' + evidence.version + ' does not match ' + version + '.');
+    if (evidence.sha256 !== sha256 || evidence.bytes !== bytes) errors.push('AppImage build evidence was produced for different bytes of ' + name + '.');
+    if (evidence.sameApplicationAsDeb !== debSha256) errors.push('AppImage was packed from a different application than the .deb.');
+    if (evidence.smoke !== 'pass') errors.push('AppImage packaged smoke test did not pass.');
+    if (evidence.dirty !== false) errors.push('AppImage was built from a dirty worktree.');
+  }
+  return { ok: errors.length === 0, errors, name, path: file, bytes, sha256, files: ['appimage payload'] };
 }
 
 export const WINDOWS_EVIDENCE_SCHEMA = 'qms-windows-artifact@1';
@@ -213,9 +255,11 @@ export async function runThreeArtifactGate({ repoRoot = REPO_ROOT, release: rele
   for (const kind of kinds) {
     const result = kind === 'deb'
       ? await inspectDeb(repoRoot, release, expectedDeb)
-      : kind.startsWith('win-')
-        ? await inspectWindows(repoRoot, release, kind)
-        : await inspectZip(repoRoot, release, kind);
+      : kind === 'appimage'
+        ? await inspectAppImage(repoRoot, release, artifacts.deb.sha256)
+        : kind.startsWith('win-')
+          ? await inspectWindows(repoRoot, release, kind)
+          : await inspectZip(repoRoot, release, kind);
     artifacts[kind] = result;
     for (const error of result.errors) failures.push(kind + ': ' + error);
   }
@@ -293,8 +337,8 @@ export async function runThreeArtifactGate({ repoRoot = REPO_ROOT, release: rele
       files: artifacts[kind].files.length,
       componentVersion: versions[kind],
       version: versions[kind],
-      platform: ARTIFACT_COMPONENTS[kind] === 'desktop' ? (kind === 'deb' ? 'linux-x64' : 'win-x64') : null,
-      layout: kind === 'deb' ? 'debian-package' : kind === 'win-setup' ? 'windows-setup' : kind === 'win-zip' ? 'windows-portable-zip' : 'qapp-root'
+      platform: ARTIFACT_COMPONENTS[kind] === 'desktop' ? (kind.startsWith('win-') ? 'win-x64' : 'linux-x64') : null,
+      layout: kind === 'deb' ? 'debian-package' : kind === 'appimage' ? 'appimage' : kind === 'win-setup' ? 'windows-setup' : kind === 'win-zip' ? 'windows-portable-zip' : 'qapp-root'
     })),
     compatibility: {
       versionedManifests: [...new Set(compatibilitySchemas)],

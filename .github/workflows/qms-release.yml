@@ -132,6 +132,14 @@ jobs:
         run: node scripts/release/reuse-qapps.mjs
       - name: Build clean-source DEB
         run: npm run release:deb
+      - name: Is an AppImage part of this release?
+        id: linux
+        run: echo "appimage=$(node -p "(require('./qms-release.json').linuxPackages || []).includes('appimage')")" >> "$GITHUB_OUTPUT"
+      - name: Build the AppImage from the same application and start it
+        if: steps.linux.outputs.appimage == 'true'
+        run: |
+          npm run release:appimage
+          xvfb-run -a npm run release:appimage-smoke
       - name: Verify artifact, bundled runtime and security
         run: |
           npm run release:validate
@@ -192,6 +200,7 @@ jobs:
           path: |
             desktop/release/*.json
             desktop/release/*.deb
+            desktop/release/*.AppImage
             desktop/release/*-setup-x64.exe
             desktop/release/*-win-x64.zip
             release/*.json

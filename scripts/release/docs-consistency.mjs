@@ -16,6 +16,11 @@ export function expectedArtifactNames(release) {
   };
 }
 
+export function appImageArtifactName(release) {
+  if (!Array.isArray(release.linuxPackages) || !release.linuxPackages.includes('appimage')) return null;
+  return 'qortal-migration-studio-' + release.components.desktop.version + '-x86_64.AppImage';
+}
+
 export function windowsArtifactNames(release) {
   if (!Array.isArray(release.desktopPlatforms) || !release.desktopPlatforms.includes('win-x64')) return null;
   const version = release.components.desktop.version;
@@ -55,6 +60,16 @@ export function evaluateActiveDocs({
       if (!downloadSection.includes('/download/' + componentTag + '/' + name)) {
         errors.push('README.md ' + kind + ' download does not point at ' + componentTag + '/' + name + '.');
       }
+    }
+  }
+
+  const appImage = appImageArtifactName(release);
+  if (appImage) {
+    if (!downloadSection.includes('/download/' + desktopTag + '/' + appImage)) {
+      errors.push('README.md AppImage download does not point at ' + desktopTag + '/' + appImage + '.');
+    }
+    if (!install.includes('/download/' + desktopTag + '/' + appImage)) {
+      errors.push('INSTALL-LINUX.md AppImage download does not point at ' + desktopTag + '/' + appImage + '.');
     }
   }
 
@@ -140,6 +155,7 @@ export function evaluateActiveDocs({
         errors.push('release manifest ' + kind + ' componentVersion does not match ' + component.version + '.');
       }
     }
+    if (appImage && byKind.appimage?.name !== appImage) errors.push('release manifest appimage name does not match ' + appImage + '.');
     if (windows) {
       for (const [kind, name] of [['win-setup', windows.setup], ['win-zip', windows.zip]]) {
         if (byKind[kind]?.name !== name) errors.push('release manifest ' + kind + ' name does not match ' + name + '.');

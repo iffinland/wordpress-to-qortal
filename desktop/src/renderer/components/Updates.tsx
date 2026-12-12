@@ -22,6 +22,7 @@ export function Updates() {
   const [notice, setNotice] = useState('');
   const [nodeUrl, setNodeUrl] = useState('');
   const [savedNode, setSavedNode] = useState('');
+  const [appImage, setAppImage] = useState(false);
   const linkRef = useRef<HTMLInputElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
@@ -33,6 +34,7 @@ export function Updates() {
       const value = typeof settings.updateNodeUrl === 'string' ? settings.updateNodeUrl : '';
       setNodeUrl(value);
       setSavedNode(value);
+      setAppImage(settings.appImage === true);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
@@ -96,7 +98,8 @@ export function Updates() {
   }
 
   const component = state?.component;
-  const artifact = state?.artifact ?? component?.artifacts?.[0] ?? null;
+  // The registry lists one Linux file, the .deb. The AppImage is on the release page.
+  const artifact = appImage ? null : state?.artifact ?? component?.artifacts?.[0] ?? null;
   const showBadge = Boolean(state?.showBadge);
 
   return (
@@ -135,7 +138,14 @@ export function Updates() {
                   <li>Channel: {component.channel}.</li>
                 </ul>
                 <h3>Verified download</h3>
-                {artifact ? (
+                {appImage ? (
+                  <>
+                    <p>You use the AppImage. Open the release page and download the file that ends with <strong>.AppImage</strong> and <strong>SHA256SUMS</strong>.</p>
+                    <div className="row wrap gap">
+                      <button type="button" className="ghost" onClick={() => void openRelease()}>Open release page</button>
+                    </div>
+                  </>
+                ) : artifact ? (
                   <dl className="update-artifact">
                     <dt>File</dt><dd>{artifact.name}</dd>
                     <dt>Size</dt><dd>{formatBytes(artifact.bytes)}</dd>
@@ -152,7 +162,9 @@ export function Updates() {
                   </>
                 ) : null}
                 <h3>Installation</h3>
-                <p>{component.install.instructions}</p>
+                <p>{appImage
+                  ? 'Check the SHA-256, close this app, allow the new file to run and start it instead of the old one. Your projects and settings are kept.'
+                  : component.install.instructions}</p>
                 <p className="muted">This app never downloads or executes an installer. Download and SHA-256 verification are your explicit actions.</p>
               </>
             ) : (

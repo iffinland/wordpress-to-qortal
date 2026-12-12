@@ -68,6 +68,8 @@
     "version:sync": "node scripts/qms-release.mjs sync",
     "check:phase9": "npm run version:check && npm run test:phase9 && npm --prefix desktop run typecheck && npm --prefix desktop test",
     "release:deb": "node scripts/release/build-deb.mjs",
+    "release:appimage": "node scripts/release/build-appimage.mjs",
+    "release:appimage-smoke": "node scripts/release/appimage-smoke.mjs",
     "release:validate": "node scripts/release/validate-artifact.mjs",
     "release:engine-test": "node scripts/release/engine-clean-install-test.mjs",
     "release:engine-test:negative": "node scripts/release/engine-clean-install-test.mjs --hide-node-module=fflate --expect-failure",

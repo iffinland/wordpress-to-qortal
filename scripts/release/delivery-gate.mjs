@@ -209,7 +209,7 @@ export async function checkInstallableArtifacts({ repoRoot = REPO_ROOT, release,
       errors.push('SHA256SUMS does not list ' + entry.name + '.');
     }
     if (kind === 'deb' && info.size < 30 * 1024 * 1024) errors.push('.deb is implausibly small.');
-    if (kind.startsWith('win-') && info.size < 30 * 1024 * 1024) errors.push(entry.name + ' is implausibly small.');
+    if ((kind === 'appimage' || kind.startsWith('win-')) && info.size < 30 * 1024 * 1024) errors.push(entry.name + ' is implausibly small.');
   }
   return { ok: errors.length === 0, errors, manifest };
 }

@@ -31,6 +31,7 @@ function settingsPayload(): Record<string, unknown> {
     platform: process.platform,
     arch: process.arch,
     packaged: app.isPackaged,
+    appImage: process.platform === 'linux' && Boolean(process.env.APPIMAGE),
     keyring: { ...keyringStatus, persistentCredentials: keyringStatus.available }
   });
 }

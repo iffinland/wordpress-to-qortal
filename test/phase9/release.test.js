@@ -126,3 +126,26 @@ test('desktopPlatforms lists linux-x64 and only known platforms, and selects the
   assert.deepEqual(releaseArtifactKinds({ desktopPlatforms: ['linux-x64', 'win-x64'] }), ['deb', 'win-setup', 'win-zip', 'publisher', 'cms']);
   assert.deepEqual(releaseArtifactKinds({}), ['deb', 'publisher', 'cms']);
 });
+
+test('linuxPackages lists deb and optionally appimage, and selects the AppImage', async () => {
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const os = await import('node:os');
+  const { releaseArtifactKinds } = await import('../../scripts/release/artifact-set.mjs');
+  const current = JSON.parse(await readFile(path.join(repo, 'qms-release.json'), 'utf8'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'qms-linux-packages-'));
+  try {
+    for (const [packages, ok] of [[['deb', 'appimage'], true], [['deb'], true], [['appimage'], false], [['deb', 'rpm'], false], [['deb', 'deb'], false], ['deb', false]]) {
+      await writeFile(path.join(dir, 'qms-release.json'), JSON.stringify({ ...current, linuxPackages: packages }));
+      if (ok) await readRelease(dir);
+      else await assert.rejects(readRelease(dir), /linuxPackages/);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  assert.deepEqual(releaseArtifactKinds({ linuxPackages: ['deb', 'appimage'] }), ['deb', 'appimage', 'publisher', 'cms']);
+});
+
+test('the AppImage start script never turns the sandbox off', async () => {
+  const script = await readFile(path.join(repo, 'desktop/build/appimage/AppRun'), 'utf8');
+  assert.doesNotMatch(script, /--no-sandbox|ELECTRON_DISABLE_SANDBOX/);
+});

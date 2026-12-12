@@ -118,3 +118,18 @@ test('a release with Windows Desktop files requires the Windows downloads, an un
   assert.match(valid({ ...input, manifest }).errors.join(' '), /win-setup name/);
   assert.equal(windowsArtifactNames(release), null);
 });
+
+test('a release with an AppImage requires its download in README and INSTALL-LINUX', async () => {
+  const { appImageArtifactName } = await import('../../scripts/release/docs-consistency.mjs');
+  const next = { ...release, linuxPackages: ['deb', 'appimage'] };
+  const name = appImageArtifactName(next);
+  assert.equal(name, 'qortal-migration-studio-0.8.0-beta.1-x86_64.AppImage');
+  assert.equal(appImageArtifactName(release), null);
+  const link = '[' + name + '](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.2/' + name + ')';
+  const errors = valid({ release: next }).errors.join(' ');
+  assert.match(errors, /README\.md AppImage/);
+  assert.match(errors, /INSTALL-LINUX\.md AppImage/);
+  assert.match(errors, /manifest appimage name/);
+  const fixed = valid({ release: next, readme: readme.replace('\n\n## Next', '\n' + link + '\n\n## Next'), install: install + '\n' + link + '\n', manifest: { ...manifest, artifacts: [...manifest.artifacts, { kind: 'appimage', name }] } });
+  assert.equal(fixed.ok, true, fixed.errors.join(' '));
+});

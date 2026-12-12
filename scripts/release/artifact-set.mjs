@@ -17,17 +17,26 @@ export const REQUIRED_ARTIFACT_KINDS = ['deb', 'publisher', 'cms'];
  * mandatory as the three base artifacts. Both are unsigned.
  */
 export const WINDOWS_ARTIFACT_KINDS = ['win-setup', 'win-zip'];
+/**
+ * Optional AppImage for Linux systems without .deb packages. It is part of a
+ * release only when qms-release.json lists 'appimage' in linuxPackages; then it
+ * is as mandatory as the .deb. It packs the same application as the .deb.
+ */
+export const LINUX_PACKAGES = ['deb', 'appimage'];
+export const APPIMAGE_EVIDENCE_SCHEMA = 'qms-appimage-artifact@1';
+export const APPIMAGE_EVIDENCE_FILE = 'desktop/release/appimage-evidence.json';
 export const DESKTOP_PLATFORMS = ['linux-x64', 'win-x64'];
 
 export const ARTIFACT_LABELS = {
   deb: 'Qortal Migration Studio (Linux .deb)',
+  appimage: 'Qortal Migration Studio (Linux AppImage)',
   'win-setup': 'Qortal Migration Studio (Windows setup .exe, unsigned)',
   'win-zip': 'Qortal Migration Studio (Windows portable ZIP, unsigned)',
   publisher: 'Migration Publisher (Q-App ZIP)',
   cms: 'Generic CMS (Q-App ZIP)'
 };
 
-export const ARTIFACT_COMPONENTS = Object.freeze({ deb: 'desktop', 'win-setup': 'desktop', 'win-zip': 'desktop', publisher: 'publisher', cms: 'cms' });
+export const ARTIFACT_COMPONENTS = Object.freeze({ deb: 'desktop', appimage: 'desktop', 'win-setup': 'desktop', 'win-zip': 'desktop', publisher: 'publisher', cms: 'cms' });
 
 /** Desktop platforms a release ships. Linux is always included. */
 export function desktopPlatforms(release) {
@@ -35,9 +44,18 @@ export function desktopPlatforms(release) {
   return DESKTOP_PLATFORMS.filter((platform) => platform === 'linux-x64' || listed.includes(platform));
 }
 
+export function includesAppImage(release) {
+  return Array.isArray(release?.linuxPackages) && release.linuxPackages.includes('appimage');
+}
+
+export function appImageName(version) {
+  return 'qortal-migration-studio-' + version + '-x86_64.AppImage';
+}
+
 /** Every artifact kind this release must ship, in download order. */
 export function releaseArtifactKinds(release) {
   const kinds = ['deb'];
+  if (includesAppImage(release)) kinds.push('appimage');
   if (desktopPlatforms(release).includes('win-x64')) kinds.push(...WINDOWS_ARTIFACT_KINDS);
   return [...kinds, 'publisher', 'cms'];
 }
@@ -64,6 +82,7 @@ export function releaseArtifactPaths(repoRoot, release) {
   const cmsVersion = componentVersion(release, 'cms');
   const windows = windowsArtifactNames(desktopVersion);
   return {
+    appimage: path.join(repoRoot, 'desktop/release', appImageName(desktopVersion)),
     'win-setup': path.join(repoRoot, 'desktop/release', windows['win-setup']),
     'win-zip': path.join(repoRoot, 'desktop/release', windows['win-zip']),
     deb: path.join(

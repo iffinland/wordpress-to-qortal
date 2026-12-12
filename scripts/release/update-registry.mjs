@@ -136,8 +136,8 @@ export async function verifyPublicArtifacts(artifacts, { fetchImpl = fetch } = {
   return results;
 }
 
-// Artifact kinds announced in the registry. The Windows setup .exe is offered on
-// the release page only: registry clients accept the deb and zip formats.
+// Artifact kinds announced in the registry. The Windows setup .exe and the Linux
+// AppImage are offered on the release page only: registry clients accept the deb and zip formats.
 const REGISTRY_KINDS = Object.freeze({ desktop: ['deb', 'win-zip'], publisher: ['publisher'], cms: ['cms'] });
 const REGISTRY_PLATFORM = Object.freeze({ deb: 'linux-x64', 'win-zip': 'win-x64', publisher: 'qortal-hub', cms: 'qortal-hub' });
 

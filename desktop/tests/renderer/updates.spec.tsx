@@ -55,6 +55,23 @@ describe('desktop update UI', () => {
     await waitFor(() => expect(api.updates.check).toHaveBeenCalled());
   });
 
+  it('sends AppImage users to the release page instead of offering the .deb', async () => {
+    const openRelease = vi.fn(async () => ({ ok: true }));
+    const api = mockApi({
+      updates: { state: vi.fn(async () => updateState()), check: vi.fn(async () => updateState()), setNode: vi.fn(async () => updateState()), openRelease }
+    } as never);
+    const settings = api.app.settings;
+    api.app.settings = vi.fn(async () => ({ ...(await settings()), appImage: true }));
+    window.qms = api;
+    render(<Updates />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Update available' }));
+    await screen.findByText(/You use the AppImage/);
+    expect(screen.queryByText(component.artifacts[0].name)).toBeNull();
+    expect(screen.queryByText(/install it with apt/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open release page' }));
+    await waitFor(() => expect(openRelease).toHaveBeenCalledWith(component.releaseUrl));
+  });
+
   it('does not show a badge when the check is unavailable', async () => {
     window.qms = mockApi({
       updates: {

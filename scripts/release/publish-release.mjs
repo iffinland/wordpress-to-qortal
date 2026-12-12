@@ -12,7 +12,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { REPO_ROOT, readJson, sha256File, writeJson } from './lib.mjs';
-import { desktopPlatforms, releaseArtifactKinds, releaseArtifactPaths } from './artifact-set.mjs';
+import { desktopPlatforms, includesAppImage, releaseArtifactKinds, releaseArtifactPaths } from './artifact-set.mjs';
 import { releaseTag } from './three-artifact-gate.mjs';
 import { runDeliveryGates } from './delivery-gate.mjs';
 
@@ -86,7 +86,7 @@ const table = [
   ...manifest.artifacts.map((entry) => '| ' + entry.label + ' | `' + entry.name + '` | ' + entry.bytes + ' | `' + entry.sha256 + '` |'),
   '',
   ...(desktopPlatforms(release).includes('win-x64') ? [
-    'The Desktop app is offered for Linux (`.deb`) and for Windows (setup `.exe` or portable `.zip`).',
+    'The Desktop app is offered for Linux (`.deb`' + (includesAppImage(release) ? ', or `.AppImage` for systems without .deb packages' : '') + ') and for Windows (setup `.exe` or portable `.zip`).',
     'The Windows files are **not code-signed**: Windows SmartScreen shows a warning on first start.',
     'Check the SHA-256 below before you run them (see `INSTALL-WINDOWS.md`).',
     ''

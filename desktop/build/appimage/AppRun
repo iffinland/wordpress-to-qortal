@@ -1,0 +1,43 @@
+#!/bin/sh
+# Start script of the Qortal Migration Studio AppImage.
+#
+# The app runs with Chromium's sandbox, which needs unprivileged user
+# namespaces in an AppImage. Some systems (Ubuntu 23.10 and newer) block them.
+# This script then explains what to do; it never turns the sandbox off.
+HERE="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+
+setting() { cat "${QMS_PROC_SYS:-/proc/sys}/$1" 2>/dev/null; }
+
+blocked() {
+  [ "$(setting kernel/apparmor_restrict_unprivileged_userns)" = 1 ] && return 0
+  [ "$(setting kernel/unprivileged_userns_clone)" = 0 ] && return 0
+  [ "$(setting user/max_user_namespaces)" = 0 ] && return 0
+  return 1
+}
+
+explain() {
+  title='Qortal Migration Studio cannot start'
+  text='This system blocks the security sandbox that the AppImage needs.
+
+Debian, Ubuntu, Linux Mint: install the .deb package from the same release page instead. It works with this protection on.
+
+Other systems: see INSTALL-LINUX.md, section "AppImage".'
+  printf '%s\n\n%s\n' "$title" "$text" >&2
+  [ -n "$QMS_APPRUN_NO_DIALOG" ] && return
+  if command -v zenity >/dev/null 2>&1; then zenity --error --no-markup --width=460 --title="$title" --text="$text" 2>/dev/null
+  elif command -v kdialog >/dev/null 2>&1; then kdialog --title "$title" --error "$text" 2>/dev/null
+  elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$title
+
+$text" 2>/dev/null
+  elif command -v notify-send >/dev/null 2>&1; then notify-send -u critical "$title" "$text" 2>/dev/null
+  fi
+}
+
+# QMS_SKIP_SANDBOX_CHECK=1 is for systems with their own AppArmor profile for
+# this file. It skips the check only; the sandbox stays on.
+if [ "$QMS_SKIP_SANDBOX_CHECK" != 1 ] && blocked; then
+  explain
+  exit 1
+fi
+
+exec "$HERE/qortal-migration-studio" "$@"

@@ -118,6 +118,15 @@ export async function readRelease(root = REPO_ROOT) {
     }
   }
 
+  if (descriptor.linuxPackages !== undefined) {
+    const packages = descriptor.linuxPackages;
+    if (!Array.isArray(packages) || !packages.includes('deb')
+      || packages.some((value) => !['deb', 'appimage'].includes(value))
+      || new Set(packages).size !== packages.length) {
+      throw new Error('qms-release.json linuxPackages must list deb and optionally appimage, without duplicates.');
+    }
+  }
+
   const releaseTag = descriptor.releaseTag ?? 'v' + descriptor.version + '-' + descriptor.channel + '.1';
   if (typeof releaseTag !== 'string' || !/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(releaseTag)) {
     throw new Error('qms-release.json releaseTag is invalid.');

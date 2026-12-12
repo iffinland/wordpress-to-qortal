@@ -152,6 +152,8 @@ export interface DesktopSettings {
   platform: string;
   arch: string;
   packaged: boolean;
+  /** True when the app runs from the Linux AppImage. */
+  appImage?: boolean;
   updateNodeUrl?: string | null;
   qortalNodes?: string[];
   qortalNodeUrl?: string | null;

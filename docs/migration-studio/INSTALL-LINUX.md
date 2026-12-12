@@ -1,6 +1,7 @@
 # Install Qortal Migration Studio on Linux
 
-This guide installs the self-contained Debian package. The target machine does
+This guide installs the self-contained Debian package. For systems without .deb
+packages, see [AppImage](#appimage-linux-systems-without-deb-packages-next-desktop-version). The target machine does
 not need Node.js, npm, Git or development tools.
 
 This is the **0.8.0-beta.10** Desktop package, `qortal-migration-studio_0.8.0-beta.10_amd64.deb`,
@@ -59,6 +60,34 @@ dpkg-query -W -f='${Version}\n' qortal-migration-studio
 Downloading the .deb installs the migration tool. It does **not** publish
 anything to QDN. Publishing is a separate, explicit action in a later step; a
 downloaded Q-App ZIP is likewise not deployed until an owner publishes it.
+
+## AppImage: Linux systems without .deb packages (next Desktop version)
+
+For Fedora, openSUSE, Arch Linux, Manjaro and similar systems (64-bit Intel or
+AMD). On Debian, Ubuntu and Linux Mint use the .deb above. The AppImage is one
+file with the same app as the .deb; nothing is installed.
+
+1. Download the file that ends with `.AppImage` and `SHA256SUMS` from the
+   release page into one folder.
+2. Check the download: `sha256sum -c SHA256SUMS --ignore-missing` must print `OK`.
+3. Right-click the file, open **Properties** and allow it to run as a program
+   (**Executable as Program**, **Is executable** or similar). In a terminal:
+   `chmod +x qortal-migration-studio-*.AppImage`.
+4. Double-click the file.
+
+To update, download the new AppImage and start it instead of the old file. Your
+projects and settings are kept in the same places as with the .deb.
+
+- **A message says that the system blocks the security sandbox.** Ubuntu 23.10
+  and newer do this: install the .deb instead. On another system an
+  administrator must allow unprivileged user namespaces. The app does not start
+  without its sandbox.
+- **"Cannot mount AppImage, please check your FUSE setup".** Install your
+  system's `fuse3` package, or start the file in a terminal with
+  `--appimage-extract-and-run`.
+- **WordPress passwords are not remembered.** Install `secret-tool`: package
+  `libsecret` on Fedora and Arch Linux, `secret-tool` on openSUSE.
+- Not supported: ARM computers, Alpine Linux, and NixOS without extra setup.
 
 ## Upgrading from an earlier beta
 
