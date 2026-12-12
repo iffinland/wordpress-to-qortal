@@ -15,6 +15,9 @@ jobs:
   macos-rc:
     runs-on: macos-15
     timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -52,6 +55,10 @@ jobs:
         timeout-minutes: 30
         run: |
           node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/macos/engine-desktop-tests.tap test/engine/*.test.js test/source/*.test.js test/media/*.test.js test/phase3/*.test.js test/phase4/*.test.js test/phase5/*.test.js test/phase7/*.test.js test/phase8/*.test.js test/guided/*.test.js
+      - name: Record macOS evidence (fails when anything above did not pass)
+        run: |
+          node scripts/release/desktop-evidence.mjs --platform=mac-arm64 --desktop-junit=release/macos/desktop-tests.xml --engine-tap=release/macos/engine-desktop-tests.tap --smoke-log=release/macos/smoke.log
+          cp desktop/release/macos-evidence.json release/macos/
       - name: Test summary
         if: always()
         run: |

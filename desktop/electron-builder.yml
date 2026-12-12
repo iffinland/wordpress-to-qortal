@@ -72,7 +72,7 @@ mac:
       arch:
         - arm64
   artifactName: qortal-migration-studio-${version}-mac-arm64.${ext}
-  executableName: qortal-migration-studio
+  # No executableName here: it would also rename the .app that users see.
   category: public.app-category.productivity
   icon: build/icons/512x512.png
   # "-" is an ad-hoc signature: Apple Silicon runs no unsigned code. It names no

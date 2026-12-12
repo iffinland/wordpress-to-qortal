@@ -119,6 +119,28 @@ test('a release with Windows Desktop files requires the Windows downloads, an un
   assert.equal(windowsArtifactNames(release), null);
 });
 
+test('a release with macOS files requires the downloads, Apple Silicon, the Open Anyway step and INSTALL-MACOS', async () => {
+  const { macArtifactNames } = await import('../../scripts/release/docs-consistency.mjs');
+  const next = { ...release, desktopPlatforms: ['linux-x64', 'mac-arm64'] };
+  const mac = macArtifactNames(next);
+  assert.deepEqual(mac, {
+    dmg: 'qortal-migration-studio-0.8.0-beta.1-mac-arm64.dmg',
+    zip: 'qortal-migration-studio-0.8.0-beta.1-mac-arm64.zip'
+  });
+  assert.equal(macArtifactNames(release), null);
+  const links = Object.values(mac).map((name) => '[' + name + '](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.2/' + name + ')').join('\n');
+  const notice = 'For Apple Silicon. The app is not notarized: choose Open Anyway.';
+  const macReadme = readme.replace('\n\n## Next', '\n' + links + '\n' + notice + '\n\n## Next');
+  const installMac = 'Release v0.8.0-beta.2. ' + notice + '\n' + mac.dmg + '\n' + mac.zip + '\n';
+  const macManifest = { ...manifest, artifacts: [...manifest.artifacts, { kind: 'mac-dmg', name: mac.dmg }, { kind: 'mac-zip', name: mac.zip }] };
+  const input = { release: next, readme: macReadme, installMac, manifest: macManifest };
+  assert.equal(valid(input).ok, true, valid(input).errors.join(' '));
+  assert.match(valid({ ...input, readme }).errors.join(' '), /macOS download/);
+  assert.match(valid({ ...input, readme: macReadme.replace('Open Anyway', 'Open') }).errors.join(' '), /README\.md Download section does not say how to open/);
+  assert.match(valid({ ...input, installMac: '' }).errors.join(' '), /INSTALL-MACOS/);
+  assert.match(valid({ ...input, manifest }).errors.join(' '), /mac-dmg name/);
+});
+
 test('a release with an AppImage requires its download in README and INSTALL-LINUX', async () => {
   const { appImageArtifactName } = await import('../../scripts/release/docs-consistency.mjs');
   const next = { ...release, linuxPackages: ['deb', 'appimage'] };

@@ -134,6 +134,7 @@ export async function checkReleaseDocs({ repoRoot = REPO_ROOT, release, stage = 
   const quickstartDoc = await readFile(path.join(repoRoot, 'QUICKSTART.md'), 'utf8').catch(() => '');
   const installDoc = await readFile(path.join(repoRoot, 'docs/migration-studio/INSTALL-LINUX.md'), 'utf8').catch(() => '');
   const installWindowsDoc = await readFile(path.join(repoRoot, 'docs/migration-studio/INSTALL-WINDOWS.md'), 'utf8').catch(() => '');
+  const installMacDoc = await readFile(path.join(repoRoot, 'docs/migration-studio/INSTALL-MACOS.md'), 'utf8').catch(() => '');
   const manifestDoc = await readJson(path.join(repoRoot, 'release/release-manifest.json')).catch(() => null);
   const activeDocs = evaluateActiveDocs({
     release,
@@ -142,6 +143,7 @@ export async function checkReleaseDocs({ repoRoot = REPO_ROOT, release, stage = 
     quickstart: quickstartDoc,
     install: installDoc,
     installWindows: installWindowsDoc,
+    installMac: installMacDoc,
     manifest: manifestDoc,
     strictManifest: stage === 'prepublish'
   });
@@ -208,8 +210,7 @@ export async function checkInstallableArtifacts({ repoRoot = REPO_ROOT, release,
     if (!sums.split('\n').some((line) => line.endsWith('  ' + entry.name))) {
       errors.push('SHA256SUMS does not list ' + entry.name + '.');
     }
-    if (kind === 'deb' && info.size < 30 * 1024 * 1024) errors.push('.deb is implausibly small.');
-    if ((kind === 'appimage' || kind.startsWith('win-')) && info.size < 30 * 1024 * 1024) errors.push(entry.name + ' is implausibly small.');
+    if (ARTIFACT_COMPONENTS[kind] === 'desktop' && info.size < 30 * 1024 * 1024) errors.push(entry.name + ' is implausibly small.');
   }
   return { ok: errors.length === 0, errors, manifest };
 }

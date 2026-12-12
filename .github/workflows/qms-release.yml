@@ -69,7 +69,7 @@ jobs:
           node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/windows/engine-desktop-tests.tap test/engine/*.test.js test/source/*.test.js test/media/*.test.js test/phase3/*.test.js test/phase4/*.test.js test/phase5/*.test.js test/phase7/*.test.js test/phase8/*.test.js test/guided/*.test.js
       - name: Record Windows evidence (blocks the release when anything failed)
         if: steps.platforms.outputs.windows == 'true'
-        run: node scripts/release/windows-evidence.mjs --desktop-junit=release/windows/desktop-tests.xml --engine-tap=release/windows/engine-desktop-tests.tap --smoke-log=release/windows/smoke.log
+        run: node scripts/release/desktop-evidence.mjs --platform=win-x64 --desktop-junit=release/windows/desktop-tests.xml --engine-tap=release/windows/engine-desktop-tests.tap --smoke-log=release/windows/smoke.log
       - name: Hand the Windows files to the publish job
         if: steps.platforms.outputs.windows == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -89,8 +89,82 @@ jobs:
           path: |
             release/windows/*
             desktop/release/windows-evidence.json
+  macos:
+    # The same for the macOS Desktop files (Apple Silicon, ad-hoc signed, not
+    # notarized) when the release lists mac-arm64.
+    runs-on: macos-15
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Is a macOS build part of this release?
+        id: platforms
+        run: echo "macos=$(node -p "(require('./qms-release.json').desktopPlatforms || []).includes('mac-arm64')")" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        if: steps.platforms.outputs.macos == 'true'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+            templates/generic-cms/package-lock.json
+      - name: Install locked build tools
+        if: steps.platforms.outputs.macos == 'true'
+        run: bash scripts/release/install-build-deps.sh
+      - name: Build embedded CMS
+        if: steps.platforms.outputs.macos == 'true'
+        run: |
+          mkdir -p release/macos
+          npm --prefix templates/generic-cms run build
+      - name: Desktop typecheck
+        if: steps.platforms.outputs.macos == 'true'
+        run: npm --prefix desktop run typecheck
+      - name: Desktop tests on macOS
+        if: steps.platforms.outputs.macos == 'true'
+        continue-on-error: true
+        run: npm --prefix desktop test -- --reporter=default --reporter=junit --outputFile.junit=../release/macos/desktop-tests.xml
+      - name: Build DMG and ZIP
+        if: steps.platforms.outputs.macos == 'true'
+        run: npm --prefix desktop run dist:mac
+      - name: Start the app from the DMG and from the ZIP
+        if: steps.platforms.outputs.macos == 'true'
+        continue-on-error: true
+        run: bash scripts/release/macos-smoke.sh 2>&1 | tee release/macos/smoke.log
+      - name: Engine tests used by the desktop app, on macOS
+        if: steps.platforms.outputs.macos == 'true'
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          node --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=release/macos/engine-desktop-tests.tap test/engine/*.test.js test/source/*.test.js test/media/*.test.js test/phase3/*.test.js test/phase4/*.test.js test/phase5/*.test.js test/phase7/*.test.js test/phase8/*.test.js test/guided/*.test.js
+      - name: Record macOS evidence (blocks the release when anything failed)
+        if: steps.platforms.outputs.macos == 'true'
+        run: node scripts/release/desktop-evidence.mjs --platform=mac-arm64 --desktop-junit=release/macos/desktop-tests.xml --engine-tap=release/macos/engine-desktop-tests.tap --smoke-log=release/macos/smoke.log
+      - name: Hand the macOS files to the publish job
+        if: steps.platforms.outputs.macos == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qms-macos-release
+          if-no-files-found: error
+          path: |
+            desktop/release/*-mac-arm64.dmg
+            desktop/release/*-mac-arm64.zip
+            desktop/release/macos-evidence.json
+      - name: Keep the macOS test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qms-macos-test-evidence
+          if-no-files-found: ignore
+          path: |
+            release/macos/*
+            desktop/release/macos-evidence.json
   publish:
-    needs: windows
+    needs: [windows, macos]
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
@@ -160,14 +234,22 @@ jobs:
           npm run release:verify-functional
       - name: Prove clean-checkout reproducibility
         run: node scripts/release/repro-check.mjs --work="$RUNNER_TEMP/qms-repro"
-      - name: Is a Windows build part of this release?
+      - name: Which other desktop builds are part of this release?
         id: platforms
-        run: echo "windows=$(node -p "(require('./qms-release.json').desktopPlatforms || []).includes('win-x64')")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "macos=$(node -p "(require('./qms-release.json').desktopPlatforms || []).includes('mac-arm64')")" >> "$GITHUB_OUTPUT"
+          echo "windows=$(node -p "(require('./qms-release.json').desktopPlatforms || []).includes('win-x64')")" >> "$GITHUB_OUTPUT"
       - name: Take the tested Windows files from the Windows job
         if: steps.platforms.outputs.windows == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: qms-windows-release
+          path: desktop/release
+      - name: Take the tested macOS files from the macOS job
+        if: steps.platforms.outputs.macos == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: qms-macos-release
           path: desktop/release
       - name: Generate release manifest, SBOM and provenance
         run: |
@@ -203,6 +285,8 @@ jobs:
             desktop/release/*.AppImage
             desktop/release/*-setup-x64.exe
             desktop/release/*-win-x64.zip
+            desktop/release/*-mac-arm64.dmg
+            desktop/release/*-mac-arm64.zip
             release/*.json
             release/*.md
             release/SHA256SUMS

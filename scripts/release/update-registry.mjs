@@ -41,15 +41,26 @@ const REPO = 'iffinland/wordpress-to-qortal';
 const DEFAULT_NODE = 'http://100.116.185.83:12391';
 const ZIP_MTIME = new Date('1980-01-01T00:00:00.000Z');
 
-const WINDOWS_DESKTOP_INSTALL = {
-  kind: 'debian-package',
-  instructions: [
-    'Linux: download the .deb for linux-x64 named in this record, verify its SHA-256 and install it with: sudo apt install ./qortal-migration-studio_<version>_amd64.deb',
-    'Windows: download the portable ZIP for win-x64 named in this record (or the setup .exe from the release page), verify its SHA-256 with Get-FileHash and replace the old app folder or run the setup.',
-    'Your projects and settings are kept.',
-    'The files are not code-signed; verify the hash and read the release notes before installing.'
-  ].join(' ')
+const LINUX_STEP = 'Linux: download the .deb for linux-x64 named in this record, verify its SHA-256 and install it with: sudo apt install ./qortal-migration-studio_<version>_amd64.deb';
+const PLATFORM_STEPS = {
+  'win-x64': 'Windows: download the portable ZIP for win-x64 named in this record (or the setup .exe from the release page), verify its SHA-256 with Get-FileHash and replace the old app folder or run the setup.',
+  'mac-arm64': 'Mac with Apple Silicon: download the ZIP for mac-arm64 named in this record (or the .dmg from the release page), verify its SHA-256 with shasum -a 256 and replace the app in Applications; the app is not notarized by Apple, so allow it once in System Settings, Privacy & Security, Open Anyway.'
 };
+
+/** Desktop instructions for a release with more platforms than Linux. */
+function desktopInstall(platforms) {
+  const steps = Object.keys(PLATFORM_STEPS).filter((platform) => platforms.includes(platform)).map((platform) => PLATFORM_STEPS[platform]);
+  if (steps.length === 0) return INSTALL.desktop;
+  return {
+    kind: 'debian-package',
+    instructions: [
+      LINUX_STEP,
+      ...steps,
+      'Your projects and settings are kept.',
+      'The files are not code-signed; verify the hash and read the release notes before installing.'
+    ].join(' ')
+  };
+}
 
 const INSTALL = {
   desktop: {
@@ -136,10 +147,10 @@ export async function verifyPublicArtifacts(artifacts, { fetchImpl = fetch } = {
   return results;
 }
 
-// Artifact kinds announced in the registry. The Windows setup .exe and the Linux
-// AppImage are offered on the release page only: registry clients accept the deb and zip formats.
-const REGISTRY_KINDS = Object.freeze({ desktop: ['deb', 'win-zip'], publisher: ['publisher'], cms: ['cms'] });
-const REGISTRY_PLATFORM = Object.freeze({ deb: 'linux-x64', 'win-zip': 'win-x64', publisher: 'qortal-hub', cms: 'qortal-hub' });
+// Artifact kinds announced in the registry. The Windows setup .exe, the macOS
+// .dmg and the Linux AppImage are offered on the release page only: registry clients accept the deb and zip formats.
+const REGISTRY_KINDS = Object.freeze({ desktop: ['deb', 'win-zip', 'mac-zip'], publisher: ['publisher'], cms: ['cms'] });
+const REGISTRY_PLATFORM = Object.freeze({ deb: 'linux-x64', 'win-zip': 'win-x64', 'mac-zip': 'mac-arm64', publisher: 'qortal-hub', cms: 'qortal-hub' });
 
 /** Registry artifact records per component, each an array (Desktop may have several platforms). */
 export function artifactRecordsFromManifest(release, manifest) {
@@ -212,7 +223,7 @@ export function buildRegistryDocument({ release, manifest, artifacts, current = 
       },
       supportedPlatforms: nextArtifacts.map((artifact) => artifact.platform),
       minimumDependencies: {},
-      install: id === 'desktop' && nextArtifacts.some((artifact) => artifact.platform === 'win-x64') ? WINDOWS_DESKTOP_INSTALL : INSTALL[id],
+      install: id === 'desktop' ? desktopInstall(nextArtifacts.map((artifact) => artifact.platform)) : INSTALL[id],
       artifacts: nextArtifacts
     };
     diff[id] = {

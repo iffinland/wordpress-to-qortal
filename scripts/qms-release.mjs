@@ -112,9 +112,9 @@ export async function readRelease(root = REPO_ROOT) {
   if (descriptor.desktopPlatforms !== undefined) {
     const platforms = descriptor.desktopPlatforms;
     if (!Array.isArray(platforms) || !platforms.includes('linux-x64')
-      || platforms.some((value) => !['linux-x64', 'win-x64'].includes(value))
+      || platforms.some((value) => !['linux-x64', 'win-x64', 'mac-arm64'].includes(value))
       || new Set(platforms).size !== platforms.length) {
-      throw new Error('qms-release.json desktopPlatforms must list linux-x64 and optionally win-x64, without duplicates.');
+      throw new Error('qms-release.json desktopPlatforms must list linux-x64 and optionally win-x64 and mac-arm64, without duplicates.');
     }
   }
 

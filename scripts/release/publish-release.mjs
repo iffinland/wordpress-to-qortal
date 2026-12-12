@@ -86,9 +86,14 @@ const table = [
   ...manifest.artifacts.map((entry) => '| ' + entry.label + ' | `' + entry.name + '` | ' + entry.bytes + ' | `' + entry.sha256 + '` |'),
   '',
   ...(desktopPlatforms(release).includes('win-x64') ? [
-    'The Desktop app is offered for Linux (`.deb`' + (includesAppImage(release) ? ', or `.AppImage` for systems without .deb packages' : '') + ') and for Windows (setup `.exe` or portable `.zip`).',
+    'The Desktop app is offered for Linux (`.deb`' + (includesAppImage(release) ? ', or `.AppImage` for systems without .deb packages' : '') + '), for Windows (setup `.exe` or portable `.zip`)' + (desktopPlatforms(release).includes('mac-arm64') ? ' and for Macs with Apple Silicon, M1 or newer (`.dmg` or `.zip`)' : '') + '.',
     'The Windows files are **not code-signed**: Windows SmartScreen shows a warning on first start.',
     'Check the SHA-256 below before you run them (see `INSTALL-WINDOWS.md`).',
+    ''
+  ] : []),
+  ...(desktopPlatforms(release).includes('mac-arm64') ? [
+    'The macOS app is **not notarized by Apple**: macOS blocks the first start.',
+    'Allow it once in **System Settings → Privacy & Security → Open Anyway** (see `INSTALL-MACOS.md`).',
     ''
   ] : []),
   'Download the Desktop app for your system and the two Q-App ZIPs from this release. `SHA256SUMS` covers every required artifact,',
@@ -106,6 +111,7 @@ if (!sourceNotes.includes('<!-- qms-release-version: ' + release.version + ' -->
 const docs = [
   'docs/migration-studio/INSTALL-LINUX.md',
   ...(desktopPlatforms(release).includes('win-x64') ? ['docs/migration-studio/INSTALL-WINDOWS.md'] : []),
+  ...(desktopPlatforms(release).includes('mac-arm64') ? ['docs/migration-studio/INSTALL-MACOS.md'] : []),
   'docs/migration-studio/PUBLISHER-QAPP-DEPLOYMENT.md',
   'docs/migration-studio/alpha/FIRST-RUN-GUIDE.md',
   'docs/migration-studio/alpha/MIGRATION-WALKTHROUGH.md',

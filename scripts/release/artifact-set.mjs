@@ -18,6 +18,12 @@ export const REQUIRED_ARTIFACT_KINDS = ['deb', 'publisher', 'cms'];
  */
 export const WINDOWS_ARTIFACT_KINDS = ['win-setup', 'win-zip'];
 /**
+ * Optional macOS Desktop artifacts for Apple Silicon, on the same terms as the
+ * Windows ones ('mac-arm64' in desktopPlatforms). The app has an ad-hoc
+ * signature only and is not notarized by Apple.
+ */
+export const MAC_ARTIFACT_KINDS = ['mac-dmg', 'mac-zip'];
+/**
  * Optional AppImage for Linux systems without .deb packages. It is part of a
  * release only when qms-release.json lists 'appimage' in linuxPackages; then it
  * is as mandatory as the .deb. It packs the same application as the .deb.
@@ -25,18 +31,30 @@ export const WINDOWS_ARTIFACT_KINDS = ['win-setup', 'win-zip'];
 export const LINUX_PACKAGES = ['deb', 'appimage'];
 export const APPIMAGE_EVIDENCE_SCHEMA = 'qms-appimage-artifact@1';
 export const APPIMAGE_EVIDENCE_FILE = 'desktop/release/appimage-evidence.json';
-export const DESKTOP_PLATFORMS = ['linux-x64', 'win-x64'];
+export const DESKTOP_PLATFORMS = ['linux-x64', 'win-x64', 'mac-arm64'];
 
 export const ARTIFACT_LABELS = {
   deb: 'Qortal Migration Studio (Linux .deb)',
   appimage: 'Qortal Migration Studio (Linux AppImage)',
   'win-setup': 'Qortal Migration Studio (Windows setup .exe, unsigned)',
   'win-zip': 'Qortal Migration Studio (Windows portable ZIP, unsigned)',
+  'mac-dmg': 'Qortal Migration Studio (macOS Apple Silicon DMG, not notarized)',
+  'mac-zip': 'Qortal Migration Studio (macOS Apple Silicon ZIP, not notarized)',
   publisher: 'Migration Publisher (Q-App ZIP)',
   cms: 'Generic CMS (Q-App ZIP)'
 };
 
-export const ARTIFACT_COMPONENTS = Object.freeze({ deb: 'desktop', appimage: 'desktop', 'win-setup': 'desktop', 'win-zip': 'desktop', publisher: 'publisher', cms: 'cms' });
+export const ARTIFACT_COMPONENTS = Object.freeze({
+  deb: 'desktop', appimage: 'desktop', 'win-setup': 'desktop', 'win-zip': 'desktop', 'mac-dmg': 'desktop', 'mac-zip': 'desktop',
+  publisher: 'publisher', cms: 'cms'
+});
+
+/** The desktop platform an artifact kind is for, or null for the Q-App ZIPs. */
+export function artifactPlatform(kind) {
+  if (ARTIFACT_COMPONENTS[kind] !== 'desktop') return null;
+  if (WINDOWS_ARTIFACT_KINDS.includes(kind)) return 'win-x64';
+  return MAC_ARTIFACT_KINDS.includes(kind) ? 'mac-arm64' : 'linux-x64';
+}
 
 /** Desktop platforms a release ships. Linux is always included. */
 export function desktopPlatforms(release) {
@@ -57,6 +75,7 @@ export function releaseArtifactKinds(release) {
   const kinds = ['deb'];
   if (includesAppImage(release)) kinds.push('appimage');
   if (desktopPlatforms(release).includes('win-x64')) kinds.push(...WINDOWS_ARTIFACT_KINDS);
+  if (desktopPlatforms(release).includes('mac-arm64')) kinds.push(...MAC_ARTIFACT_KINDS);
   return [...kinds, 'publisher', 'cms'];
 }
 
@@ -64,6 +83,13 @@ export function windowsArtifactNames(version) {
   return {
     'win-setup': 'qortal-migration-studio-' + version + '-setup-x64.exe',
     'win-zip': 'qortal-migration-studio-' + version + '-win-x64.zip'
+  };
+}
+
+export function macArtifactNames(version) {
+  return {
+    'mac-dmg': 'qortal-migration-studio-' + version + '-mac-arm64.dmg',
+    'mac-zip': 'qortal-migration-studio-' + version + '-mac-arm64.zip'
   };
 }
 
@@ -81,10 +107,13 @@ export function releaseArtifactPaths(repoRoot, release) {
   const publisherVersion = componentVersion(release, 'publisher');
   const cmsVersion = componentVersion(release, 'cms');
   const windows = windowsArtifactNames(desktopVersion);
+  const mac = macArtifactNames(desktopVersion);
   return {
     appimage: path.join(repoRoot, 'desktop/release', appImageName(desktopVersion)),
     'win-setup': path.join(repoRoot, 'desktop/release', windows['win-setup']),
     'win-zip': path.join(repoRoot, 'desktop/release', windows['win-zip']),
+    'mac-dmg': path.join(repoRoot, 'desktop/release', mac['mac-dmg']),
+    'mac-zip': path.join(repoRoot, 'desktop/release', mac['mac-zip']),
     deb: path.join(
       repoRoot,
       'desktop/release',

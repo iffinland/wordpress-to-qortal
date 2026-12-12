@@ -346,8 +346,78 @@ test('Windows artifacts without passing Windows evidence block the release', asy
   await rm(fake.root, { recursive: true, force: true });
 });
 
+async function addMacArtifacts(fake, { evidence = {}, trailer = 'koly', app = 'Qortal Migration Studio.app/Contents/' } = {}) {
+  const current = JSON.parse(await readFile(path.join(fake.root, 'qms-release.json'), 'utf8'));
+  await writeFile(path.join(fake.root, 'qms-release.json'), JSON.stringify({ ...current, desktopPlatforms: [...(current.desktopPlatforms ?? ['linux-x64']), 'mac-arm64'] }, null, 2));
+  const dmgName = 'qortal-migration-studio-' + VERSION + '-mac-arm64.dmg';
+  const zipName = 'qortal-migration-studio-' + VERSION + '-mac-arm64.zip';
+  const dmgBody = Buffer.alloc(31 * 1024 * 1024);
+  dmgBody.write(trailer, dmgBody.length - 512, 'latin1');
+  const zipBody = Buffer.from(zipSync({
+    [app + 'MacOS/Qortal Migration Studio']: [new Uint8Array(31 * 1024 * 1024), { level: 0, mtime: MTIME }],
+    [app + 'Resources/app.asar']: [new TextEncoder().encode('asar'), { level: 0, mtime: MTIME }]
+  }));
+  await writeFile(path.join(fake.root, 'desktop/release', dmgName), dmgBody);
+  await writeFile(path.join(fake.root, 'desktop/release', zipName), zipBody);
+  const record = (name, body) => ({ name, bytes: body.length, sha256: sha256(body) });
+  await writeFile(path.join(fake.root, 'desktop/release/macos-evidence.json'), JSON.stringify({
+    schema: 'qms-macos-artifact@1',
+    version: VERSION,
+    sourceCommit: 'test-commit',
+    dirty: false,
+    artifacts: { 'mac-dmg': record(dmgName, dmgBody), 'mac-zip': record(zipName, zipBody) },
+    smoke: 'pass',
+    desktopTests: { tests: 143, failures: 0 },
+    engineDesktopTests: { tests: 330, failures: 0 },
+    ...evidence
+  }, null, 2));
+  return { dmgName, zipName };
+}
+
+test('a release with Windows and macOS Desktop artifacts ships seven checksummed artifacts', async () => {
+  const fake = await makeFakeRelease();
+  await addWindowsArtifacts(fake);
+  const mac = await addMacArtifacts(fake);
+  await withSourceEnv(async () => {
+    const result = await runThreeArtifactGate({ repoRoot: fake.root, tag: 'v0.6.1-alpha.1' });
+    assert.equal(result.ok, true, result.failures.join('; '));
+    assert.deepEqual(result.manifest.artifacts.map((entry) => [entry.kind, entry.platform, entry.layout]), [
+      ['deb', 'linux-x64', 'debian-package'],
+      ['win-setup', 'win-x64', 'windows-setup'],
+      ['win-zip', 'win-x64', 'windows-portable-zip'],
+      ['mac-dmg', 'mac-arm64', 'macos-disk-image'],
+      ['mac-zip', 'mac-arm64', 'macos-app-zip'],
+      ['publisher', null, 'qapp-root'],
+      ['cms', null, 'qapp-root']
+    ]);
+    const sums = await readFile(path.join(fake.root, 'release/SHA256SUMS'), 'utf8');
+    for (const name of [mac.dmgName, mac.zipName]) assert.ok(sums.includes('  ' + name + '\n'), 'missing ' + name);
+  });
+  await rm(fake.root, { recursive: true, force: true });
+});
+
+test('macOS artifacts that are not valid or not proven on macOS block the release', async () => {
+  for (const [options, pattern] of [
+    [{ evidence: { smoke: 'fail' } }, /macOS packaged smoke test did not pass/],
+    [{ evidence: { desktopTests: { tests: 143, failures: 1 } } }, /Desktop tests on macOS did not pass/],
+    [{ evidence: { artifacts: {} } }, /macOS build evidence does not record/],
+    [{ evidence: { dirty: true } }, /macOS artifacts were built from a dirty worktree/],
+    [{ trailer: 'none' }, /mac-dmg: macOS DMG is not a disk image/],
+    [{ app: 'Other.app/Contents/' }, /mac-zip: macOS ZIP does not contain/]
+  ]) {
+    const fake = await makeFakeRelease();
+    await addMacArtifacts(fake, options);
+    await withSourceEnv(async () => {
+      const result = await runThreeArtifactGate({ repoRoot: fake.root, write: false });
+      assert.equal(result.ok, false);
+      assert.match(result.failures.join('; '), pattern);
+    });
+    await rm(fake.root, { recursive: true, force: true });
+  }
+});
+
 test('Windows evidence reads JUnit and TAP totals and counts errors and cancellations as failures', async () => {
-  const { junitTotals, tapTotals } = await import('../../scripts/release/windows-evidence.mjs');
+  const { junitTotals, tapTotals } = await import('../../scripts/release/desktop-evidence.mjs');
   assert.deepEqual(junitTotals('<?xml version="1.0"?>\n<testsuites name="vitest tests" tests="130" failures="0" errors="0" time="9.1">'), { tests: 130, failures: 0 });
   assert.deepEqual(junitTotals('<testsuites tests="130" failures="1" errors="2">'), { tests: 130, failures: 3 });
   assert.equal(junitTotals(''), null);

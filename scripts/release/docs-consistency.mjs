@@ -30,6 +30,15 @@ export function windowsArtifactNames(release) {
   };
 }
 
+export function macArtifactNames(release) {
+  if (!Array.isArray(release.desktopPlatforms) || !release.desktopPlatforms.includes('mac-arm64')) return null;
+  const version = release.components.desktop.version;
+  return {
+    dmg: 'qortal-migration-studio-' + version + '-mac-arm64.dmg',
+    zip: 'qortal-migration-studio-' + version + '-mac-arm64.zip'
+  };
+}
+
 export function evaluateActiveDocs({
   release,
   changelog = '',
@@ -37,6 +46,7 @@ export function evaluateActiveDocs({
   quickstart = '',
   install = '',
   installWindows = '',
+  installMac = '',
   manifest = null,
   componentManifests = {},
   strictManifest = false
@@ -89,6 +99,25 @@ export function evaluateActiveDocs({
     }
     if (!/not code-signed|unsigned/i.test(windowsActive)) {
       errors.push('INSTALL-WINDOWS.md does not say the Windows files are not code-signed.');
+    }
+  }
+
+  const mac = macArtifactNames(release);
+  if (mac) {
+    for (const name of Object.values(mac)) {
+      if (!downloadSection.includes('/download/' + desktopTag + '/' + name)) {
+        errors.push('README.md macOS download does not point at ' + desktopTag + '/' + name + '.');
+      }
+    }
+    const macActive = installMac.split('\n').slice(0, 60).join('\n');
+    for (const value of [mac.dmg, mac.zip, desktopTag]) {
+      if (!macActive.includes(value)) errors.push('INSTALL-MACOS.md instructions do not name ' + value + '.');
+    }
+    // Without these two facts a Mac user cannot pick the right file or open it.
+    for (const [label, text] of [['README.md Download section', downloadSection], ['INSTALL-MACOS.md', macActive]]) {
+      if (!/not notarized/i.test(text)) errors.push(label + ' does not say the macOS files are not notarized.');
+      if (!/Open Anyway/.test(text)) errors.push(label + ' does not say how to open the macOS app (Open Anyway).');
+      if (!/Apple Silicon/.test(text)) errors.push(label + ' does not say the macOS app is for Apple Silicon.');
     }
   }
 
@@ -156,6 +185,11 @@ export function evaluateActiveDocs({
       }
     }
     if (appImage && byKind.appimage?.name !== appImage) errors.push('release manifest appimage name does not match ' + appImage + '.');
+    if (mac) {
+      for (const [kind, name] of [['mac-dmg', mac.dmg], ['mac-zip', mac.zip]]) {
+        if (byKind[kind]?.name !== name) errors.push('release manifest ' + kind + ' name does not match ' + name + '.');
+      }
+    }
     if (windows) {
       for (const [kind, name] of [['win-setup', windows.setup], ['win-zip', windows.zip]]) {
         if (byKind[kind]?.name !== name) errors.push('release manifest ' + kind + ' name does not match ' + name + '.');

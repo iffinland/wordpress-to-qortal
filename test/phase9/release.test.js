@@ -101,7 +101,7 @@ test('Debian artifact names and versions are deterministic', () => {
   assert.equal(debVersion('0.6.0-alpha.1'), '0.6.0~alpha.1');
 });
 
-test('desktopPlatforms lists linux-x64 and only known platforms, and selects the Windows artifacts', async () => {
+test('desktopPlatforms lists linux-x64 and only known platforms, and selects the Windows and macOS artifacts', async () => {
   const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const os = await import('node:os');
   const { releaseArtifactKinds } = await import('../../scripts/release/artifact-set.mjs');
@@ -112,7 +112,8 @@ test('desktopPlatforms lists linux-x64 and only known platforms, and selects the
       [['linux-x64', 'win-x64'], true],
       [['linux-x64'], true],
       [['win-x64'], false],
-      [['linux-x64', 'mac-arm64'], false],
+      [['linux-x64', 'win-x64', 'mac-arm64'], true],
+      [['linux-x64', 'mac-x64'], false],
       [['linux-x64', 'win-x64', 'win-x64'], false],
       ['win-x64', false]
     ]) {
@@ -124,6 +125,7 @@ test('desktopPlatforms lists linux-x64 and only known platforms, and selects the
     await rm(dir, { recursive: true, force: true });
   }
   assert.deepEqual(releaseArtifactKinds({ desktopPlatforms: ['linux-x64', 'win-x64'] }), ['deb', 'win-setup', 'win-zip', 'publisher', 'cms']);
+  assert.deepEqual(releaseArtifactKinds({ desktopPlatforms: ['linux-x64', 'mac-arm64'] }), ['deb', 'mac-dmg', 'mac-zip', 'publisher', 'cms']);
   assert.deepEqual(releaseArtifactKinds({}), ['deb', 'publisher', 'cms']);
 });
 

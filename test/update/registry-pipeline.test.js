@@ -165,6 +165,26 @@ function withWindows(manifest, version) {
   return { ...manifest, artifacts: [manifest.artifacts[0], ...windows, ...manifest.artifacts.slice(1)] };
 }
 
+test('a macOS release announces the ZIP for mac-arm64 and how to allow the app, not the .dmg', () => {
+  const first = build();
+  const version = '0.8.1-alpha.1';
+  const release = releaseFixture({ desktop: version });
+  const manifest = withWindows(manifestFixture(release), version);
+  for (const [kind, extension] of [['mac-dmg', 'dmg'], ['mac-zip', 'zip']]) {
+    const name = 'qortal-migration-studio-' + version + '-mac-arm64.' + extension;
+    manifest.artifacts.push({ kind, component: 'desktop', componentVersion: version, name, bytes: 90_000_000, sha256: sha(name) });
+  }
+  const artifacts = artifactRecordsFromManifest(release, manifest);
+  const at = new Date((COMMIT_TIME + 60) * 1000).toISOString();
+  const { document } = buildRegistryDocument({ release, manifest, artifacts, current: first.document, generatedAt: at, releaseDate: at, summary: 'macOS build.' });
+  const desktop = document.components.desktop;
+  assert.deepEqual(desktop.artifacts.map((entry) => [entry.platform, entry.format]), [['linux-x64', 'deb'], ['win-x64', 'zip'], ['mac-arm64', 'zip']]);
+  assert.match(desktop.install.instructions, /Open Anyway/);
+  const parsed = parseRegistryDocument(document);
+  assert.equal(parsed.ok, true, parsed.errors.join('; '));
+  assert.equal(pickArtifact(desktop, 'mac-arm64').name, 'qortal-migration-studio-' + version + '-mac-arm64.zip');
+});
+
 test('a Windows release announces the portable ZIP for win-x64 next to the Linux .deb', () => {
   const first = build();
   const release = releaseFixture({ desktop: '0.8.1-alpha.1' });

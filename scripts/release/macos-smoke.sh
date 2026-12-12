@@ -13,9 +13,9 @@ check() { # name, folder with the app
   local bundle="$2/$app" home="$work/home-$1" log="$work/$1.log"
   codesign --verify --deep --strict --verbose=1 "$bundle"
   codesign -dv "$bundle" 2>&1 | grep -E '^(Identifier|Signature|CodeDirectory)'
-  [ "$(lipo -archs "$bundle/Contents/MacOS/qortal-migration-studio")" = arm64 ]
+  [ "$(lipo -archs "$bundle/Contents/MacOS/Qortal Migration Studio")" = arm64 ]
   mkdir -p "$home"
-  QMS_SMOKE_TEST=1 QMS_FILES_ROOT="$home/files" "$bundle/Contents/MacOS/qortal-migration-studio" --qms-smoke-test --user-data-dir="$home/profile" >"$log" 2>&1 || { cat "$log"; echo "QMS_MAC_SMOKE_FAILED $1"; exit 1; }
+  QMS_SMOKE_TEST=1 QMS_FILES_ROOT="$home/files" "$bundle/Contents/MacOS/Qortal Migration Studio" --qms-smoke-test --user-data-dir="$home/profile" >"$log" 2>&1 || { cat "$log"; echo "QMS_MAC_SMOKE_FAILED $1"; exit 1; }
   grep -q 'QMS_SMOKE_OK' "$log" || { cat "$log"; echo "QMS_MAC_SMOKE_FAILED $1"; exit 1; }
   echo "$1: $(grep 'QMS_SMOKE_OK' "$log")"
 }
