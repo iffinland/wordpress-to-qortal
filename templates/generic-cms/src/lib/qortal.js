@@ -4,6 +4,7 @@ import { parseQortalLink } from './links.js';
 
 const DEFAULT_NODE = 'http://localhost:12391';
 const READ_TIMEOUT_MS = 15000;
+const SAVE_FILE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 const READ_RETRIES = 1;
 const RETRY_DELAY_MS = 350;
 const inFlightReads = new Map();
@@ -762,6 +763,24 @@ export async function openQortalLink(qortalLink) {
     return { ok: true, message: '' };
   } catch (error) {
     return { ok: false, message: error && error.message ? error.message : 'Qortal Hub could not open the link.' };
+  }
+}
+
+/**
+ * Save a QDN file to the visitor's device. Hub asks for permission and streams
+ * the file from its own node. A Q-App cannot open a new window in Hub, so a
+ * plain link to the file does nothing there.
+ */
+export async function saveQdnFile(ref, filename) {
+  try {
+    await requestQortal({
+      action: 'SAVE_FILE',
+      location: { service: ref.service, name: ref.name, identifier: ref.identifier },
+      filename
+    }, SAVE_FILE_TIMEOUT_MS);
+    return { ok: true, message: '' };
+  } catch (error) {
+    return { ok: false, message: error && error.message ? error.message : 'Qortal Hub could not save the file.' };
   }
 }
 

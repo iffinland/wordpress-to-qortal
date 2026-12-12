@@ -8,13 +8,13 @@
  *   - Hub MAX_SIZE_PUBLISH      = 2000 MiB per file (Core allows 2 GiB)
  *   - Hub MAX_SIZE_PUBLIC_NODE  = 500 MiB per file when the Hub uses the public
  *                                 gateway node (ext-node.qortal.link)
- * The owner asked for 2 GB audio/video and 50 MB for everything else; audio and
- * video are therefore capped at the lower Hub limit (2000 MiB).
+ * Every type is capped at the lower Hub limit (2000 MiB). Files that are not
+ * audio or video use the QDN service FILE, which has no smaller limit of its
+ * own (the service ATTACHMENT stops at 50 MiB and is not used).
  */
 
 export const MIB = 1024 * 1024;
-export const MAX_AV_BYTES = 2000 * MIB;
-export const MAX_OTHER_BYTES = 50 * MIB;
+export const MAX_FILE_BYTES = 2000 * MIB;
 export const MAX_PUBLIC_NODE_BYTES = 500 * MIB;
 export const PUBLIC_GATEWAY_HOST = 'ext-node.qortal.link';
 export const IN_MEMORY_LIMIT = 50 * MIB;
@@ -22,16 +22,30 @@ export const ATTACHMENT_ID_PREFIX = 'qms-cms-att-';
 
 const AUDIO = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac', 'weba'];
 const VIDEO = ['mp4', 'm4v', 'webm', 'mov', 'ogv', 'mkv'];
-const TEXT = ['txt', 'md', 'markdown', 'pdf'];
+const TEXT = ['txt', 'md', 'markdown', 'pdf', 'log', 'sha256', 'asc', 'srt', 'vtt', 'ini', 'conf', 'toml', 'yml', 'yaml'];
 const ARCHIVE = ['zip', '7z', 'rar', 'tar', 'gz', 'tgz', 'bz2', 'xz'];
-const DOCUMENT = ['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'ppt', 'pptx', 'csv', 'json', 'rtf'];
+const DOCUMENT = ['doc', 'docx', 'xls', 'xlsx', 'odt', 'ods', 'ppt', 'pptx', 'csv', 'json', 'rtf', 'epub'];
+/** Installers and disk images. They are only ever offered as a download. */
+const PROGRAM = ['deb', 'rpm', 'appimage', 'exe', 'msi', 'dmg', 'pkg', 'apk', 'iso', 'img'];
+/** Shown as plain text in the preview window. Markdown and PDF have their own view. */
+const PLAIN_TEXT_PREVIEW = new Set([...TEXT, 'csv', 'json'].filter((ext) => !['md', 'markdown', 'pdf'].includes(ext)));
+/** The picker filter follows the allowlist, so the two cannot drift apart. */
+export const ATTACHMENT_ACCEPT = [...TEXT, ...AUDIO, ...VIDEO, ...ARCHIVE, ...DOCUMENT, ...PROGRAM].map((ext) => '.' + ext).join(',');
 
 const DENY_EXT = new Set([
   'html', 'htm', 'xhtml', 'xht', 'shtml', 'svg', 'svgz', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx',
-  'css', 'wasm', 'php', 'jsp', 'asp', 'aspx', 'swf', 'hta', 'xml', 'exe', 'bat', 'cmd', 'sh',
-  'ps1', 'msi', 'apk', 'jar', 'vbs', 'scr', 'com'
+  'css', 'wasm', 'php', 'jsp', 'asp', 'aspx', 'swf', 'hta', 'xml', 'bat', 'cmd', 'sh',
+  'ps1', 'jar', 'vbs', 'scr', 'com'
 ]);
-const DENY_MIME = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|(application|text)\/(x-)?javascript|application\/ecmascript|text\/css|application\/wasm|application\/x-msdownload|application\/x-sh)\b/i;
+const DENY_MIME = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|(application|text)\/(x-)?javascript|application\/ecmascript|text\/css|application\/wasm|application\/x-sh)\b/i;
+const PROGRAM_MIME = /^application\/(x-msdownload|x-ms-dos-executable|vnd\.microsoft\.portable-executable)\b/i;
+
+/** Which preview the viewer offers for an extension, or null. */
+export function previewFor(ext) {
+  if (ext === 'pdf') return 'pdf';
+  if (ext === 'md' || ext === 'markdown') return 'md';
+  return PLAIN_TEXT_PREVIEW.has(ext) ? 'txt' : null;
+}
 
 export function extensionOf(name) {
   const match = /\.([a-z0-9]{1,10})$/i.exec(String(name || ''));
@@ -68,17 +82,20 @@ export function classifyFile(name, mime = '') {
   if (DENY_EXT.has(ext) || DENY_MIME.test(String(mime || ''))) {
     return { ok: false, message: 'Web-executable files (html, svg, js and similar) cannot be attached because they could run code. Attach a zip archive instead.' };
   }
+  if (PROGRAM_MIME.test(String(mime || '')) && !PROGRAM.includes(ext)) {
+    return { ok: false, message: 'This file is a program, but its name ends in .' + ext + '. Give it its real extension and try again.' };
+  }
   if (AUDIO.includes(ext)) return { ok: true, kind: 'audio', service: 'AUDIO', ext, preview: null };
   if (VIDEO.includes(ext)) return { ok: true, kind: 'video', service: 'VIDEO', ext, preview: null };
-  if (TEXT.includes(ext)) return { ok: true, kind: 'text', service: 'FILE', ext, preview: ext === 'pdf' ? 'pdf' : (ext === 'txt' ? 'txt' : 'md') };
+  if (TEXT.includes(ext)) return { ok: true, kind: 'text', service: 'FILE', ext, preview: previewFor(ext) };
   if (ARCHIVE.includes(ext)) return { ok: true, kind: 'archive', service: 'FILE', ext, preview: null };
-  if (DOCUMENT.includes(ext)) return { ok: true, kind: 'document', service: 'FILE', ext, preview: null };
-  return { ok: false, message: 'The file type .' + ext + ' is not supported. Allowed: text (txt, md, pdf), audio, video, archives (zip, 7z, rar, tar, gz, tgz, bz2, xz) and documents (doc, docx, xls, xlsx, odt, csv, json).' };
+  if (DOCUMENT.includes(ext)) return { ok: true, kind: 'document', service: 'FILE', ext, preview: previewFor(ext) };
+  if (PROGRAM.includes(ext)) return { ok: true, kind: 'program', service: 'FILE', ext, preview: null };
+  return { ok: false, message: 'The file type .' + ext + ' is not supported. Allowed: text (txt, md, pdf), audio, video, archives (zip, 7z, rar, tar, gz, tgz, bz2, xz), documents (doc, docx, xls, xlsx, odt, csv, json) and programs (deb, rpm, AppImage, exe, msi, dmg, pkg, apk, iso).' };
 }
 
-export function sizeLimitFor(kind, options = {}) {
-  const base = kind === 'audio' || kind === 'video' ? MAX_AV_BYTES : MAX_OTHER_BYTES;
-  return options.publicNode ? Math.min(base, MAX_PUBLIC_NODE_BYTES) : base;
+export function attachmentSizeLimit(options = {}) {
+  return options.publicNode ? MAX_PUBLIC_NODE_BYTES : MAX_FILE_BYTES;
 }
 
 /** Full pre-signing validation. Returns { ok, kind, service, limit } or { ok:false, message }. */
@@ -88,15 +105,14 @@ export function validateAttachment(file, options = {}) {
   if (!type.ok) return type;
   const size = Number(file.size) || 0;
   if (size <= 0) return { ok: false, message: 'The file "' + safeFileName(file.name) + '" is empty.' };
-  const limit = sizeLimitFor(type.kind, options);
+  const limit = attachmentSizeLimit(options);
   if (size > limit) {
-    const av = type.kind === 'audio' || type.kind === 'video';
     return {
       ok: false,
       message: 'The file "' + safeFileName(file.name) + '" is ' + formatBytes(size) + '. '
-        + (options.publicNode && limit === MAX_PUBLIC_NODE_BYTES
-          ? 'The public node accepts at most 500 MB per file.'
-          : av ? 'Audio and video can be at most 2000 MB (the Qortal Hub limit).' : 'Other files can be at most 50 MB.')
+        + (options.publicNode
+          ? 'The public node accepts at most 500 MB per file. Larger files need your own Qortal node.'
+          : 'A file can be at most 2000 MB (the Qortal Hub limit).')
     };
   }
   return { ...type, limit, size };
@@ -108,7 +124,7 @@ export function attachmentIdentifier(sha256) {
   return (ATTACHMENT_ID_PREFIX + clean.slice(0, 32)).slice(0, 64);
 }
 
-const KINDS = new Set(['audio', 'video', 'text', 'archive', 'document']);
+const KINDS = new Set(['audio', 'video', 'text', 'archive', 'document', 'program']);
 const SERVICES = new Set(['AUDIO', 'VIDEO', 'FILE']);
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const NAME_RE = /^[A-Za-z0-9 _.\-]{1,40}$/;
@@ -144,7 +160,7 @@ export function normalizeAttachmentMeta(raw) {
     size: Number.isSafeInteger(size) && size >= 0 ? size : 0,
     sha256: /^[a-f0-9]{64}$/i.test(String(raw.sha256 || '')) ? String(raw.sha256).toLowerCase() : '',
     poster,
-    preview: kind === 'text' ? (ext === 'txt' ? 'txt' : ext === 'pdf' ? 'pdf' : (ext === 'md' || ext === 'markdown') ? 'md' : null) : null
+    preview: kind === 'text' || kind === 'document' ? previewFor(ext) : null
   };
 }
 

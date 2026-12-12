@@ -1,4 +1,5 @@
-import { Node, mergeAttributes } from '@tiptap/react';
+import { Node, ReactNodeViewRenderer, mergeAttributes } from '@tiptap/react';
+import { AttachmentCard } from './AttachmentCard';
 import { attributesFromMeta, metaFromElement, normalizeAttachmentMeta } from '../../../lib/attachments.js';
 
 declare module '@tiptap/react' {
@@ -39,6 +40,7 @@ export const AttachmentNode = Node.create({
     if (!meta) return ['div', { class: 'qms-attachment' }, ''];
     return ['div', mergeAttributes({ class: 'qms-attachment ' + 'qms-attachment--' + meta.kind }, attributesFromMeta(meta)), meta.title];
   },
+  addNodeView() { return ReactNodeViewRenderer(AttachmentCard); },
   addCommands() {
     return {
       insertAttachment: (meta) => ({ commands }) => {

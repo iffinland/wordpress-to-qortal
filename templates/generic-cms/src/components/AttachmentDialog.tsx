@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 const FOCUSABLE = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /** Accessible modal sheet: focus trap, Escape, scroll lock, focus returns to the opener. */
-export function AttachmentDialog(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function AttachmentDialog(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement | null>(null);
   const latest = useRef(props.onClose);
@@ -38,7 +38,7 @@ export function AttachmentDialog(props: { title: string; onClose: () => void; ch
 
   return (
     <div className="attachment-dialog__backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) props.onClose(); }}>
-      <div ref={ref} className="attachment-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <div ref={ref} className={'attachment-dialog' + (props.wide ? ' attachment-dialog--wide' : '')} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="attachment-dialog__header">
           <h2 id={titleId}>{props.title}</h2>
           <button type="button" className="button button--ghost" onClick={props.onClose}>Close</button>

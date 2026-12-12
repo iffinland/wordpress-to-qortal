@@ -129,6 +129,8 @@ export function EditorPage(props: {
   const [overlayRevision, setOverlayRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showMedia, setShowMedia] = useState(false);
+  const [mediaFiles, setMediaFiles] = useState<File[]>([]);
+  const mediaTarget = useRef<((media: InsertedMedia) => void) | null>(null);
   const [showFeaturedPicker, setShowFeaturedPicker] = useState(false);
   const [featuredFile, setFeaturedFile] = useState<File | null>(null);
   const [featuredBytes, setFeaturedBytes] = useState<Uint8Array | null>(null);
@@ -486,8 +488,7 @@ export function EditorPage(props: {
   const update = (key: string, value: unknown) => persist({ ...draft, [key]: value });
 
   const insertMedia = (media: InsertedMedia) => {
-    const html = (draft.html || '') + '<p><img src="' + media.url + '" alt="' + media.alt.replace(/"/g, '&quot;') + '" /></p>';
-    persist({ ...draft, html });
+    mediaTarget.current?.(media);
     setShowMedia(false);
   };
 
@@ -1232,7 +1233,7 @@ export function EditorPage(props: {
                 </p>
               ) : null}
               <div className="wpa-editor-area">
-                <RichTextEditor key={(scope?.key || '') + ':' + draft.id} value={draft.html} onChange={(html) => persist({ ...draft, html })} onInsertMedia={() => setShowMedia(true)} qdnName={props.name} attachmentStore={attachmentStore} publicNode={isPublicGatewayUrl(getTrustedNodeUrl())} />
+                <RichTextEditor key={(scope?.key || '') + ':' + draft.id} value={draft.html} onChange={(html) => persist({ ...draft, html })} onInsertMedia={(files) => { setMediaFiles(files || []); setShowMedia(true); }} mediaTarget={mediaTarget} qdnName={props.name} attachmentStore={attachmentStore} publicNode={isPublicGatewayUrl(getTrustedNodeUrl())} />
               </div>
               {box('excerpt', 'Excerpt', <EditorFields {...fieldProps!} part="excerpt" />)}
               {box('crosspublish', 'Share to other Qortal apps', (
@@ -1318,6 +1319,7 @@ export function EditorPage(props: {
           scope={scope}
           catalogMedia={props.dataset ? props.dataset.media : []}
           galleries={props.galleries}
+          initialFiles={mediaFiles}
           onInsert={insertMedia}
           onClose={() => setShowMedia(false)}
         />

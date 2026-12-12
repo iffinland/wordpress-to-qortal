@@ -45,9 +45,12 @@ export function ColorPicker(props: {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="color-picker-panel"
+        aria-label="Color"
+        title="Color"
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen((value) => !value)}
       >
-        Color
+        <span className={'color-picker__letter' + (props.active ? ' qms-swatch-' + props.active : '')} aria-hidden="true">A</span>
       </button>
       {open ? (
         <div id="color-picker-panel" className="color-picker__panel" role="group" aria-label="Text color" onKeyDown={onGridKey}>

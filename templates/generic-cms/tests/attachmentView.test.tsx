@@ -121,7 +121,7 @@ describe('ContentHtml hydration', () => {
       + html({ kind: 'video', service: 'FILE', name: 'QortalDemo', identifier: base.identifier, filename: 'x.mp4', title: 'Bad' });
     const { container } = render(<ContentHtml html={content} />);
     expect(container.querySelector('audio')).toBeTruthy();
-    expect(container.querySelector('a[download]')!.getAttribute('download')).toBe('x.zip');
+    expect(Array.from(container.querySelectorAll('a[download]')).map((link) => link.getAttribute('download'))).toEqual(['a.mp3', 'x.zip']);
     expect(container.textContent).not.toContain('Bad');
   });
 });
@@ -148,5 +148,44 @@ describe('pdf preview (lazy extraction)', () => {
     expect((await screen.findAllByRole('alert'))[0].textContent).toMatch(/scanned images/);
     expect(screen.getByRole('link', { name: /Download full file/ })).toBeTruthy();
     vi.doUnmock('../src/lib/pdfText.js');
+  });
+});
+
+describe('downloads, checksums and the larger video', () => {
+  const program = { ...base, kind: 'program', service: 'FILE', preview: null, filename: 'QMS.deb', sha256: 'c'.repeat(64) };
+  it('shows the real extension, a warning and a checksum for a program', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const { container } = render(<AttachmentView meta={program} />);
+    expect(container.querySelector('.file-type')!.textContent).toBe('DEB');
+    expect(screen.getByText(/only if you trust the publisher/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy SHA-256' }));
+    await screen.findByText('Checksum copied.');
+    expect(writeText).toHaveBeenCalledWith('c'.repeat(64));
+  });
+
+  it('saves through Qortal Hub when it is there, and reports a refusal', async () => {
+    const bridge = vi.fn(async (): Promise<unknown> => true);
+    vi.stubGlobal('qortalRequest', bridge);
+    render(<AttachmentView meta={program} />);
+    fireEvent.click(screen.getByRole('link', { name: 'Download QMS.deb' }));
+    await screen.findByText('Saved by Qortal Hub.');
+    expect(bridge).toHaveBeenCalledWith({ action: 'SAVE_FILE', location: { service: 'FILE', name: 'QortalDemo', identifier: base.identifier }, filename: 'QMS.deb' });
+    bridge.mockRejectedValueOnce(new Error('User declined'));
+    fireEvent.click(screen.getByRole('link', { name: 'Download QMS.deb' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('User declined');
+  });
+
+  it('opens a larger video and pauses the small one', () => {
+    const pause = vi.fn();
+    (HTMLMediaElement.prototype as any).pause = pause;
+    render(<AttachmentView meta={{ ...base, kind: 'video', service: 'VIDEO', preview: null, filename: 'v.mp4', title: 'Clip' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play video: Clip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Larger view' }));
+    expect(pause).toHaveBeenCalled();
+    expect(screen.getByRole('dialog').querySelector('video')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Full screen' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

@@ -4,8 +4,8 @@ import StarterKit from '@tiptap/starter-kit';
 import { AttachmentNode } from '../src/pages/admin/editor/AttachmentNode';
 import { sanitizeHtml } from '../src/lib/sanitize.js';
 import {
-  MAX_AV_BYTES, MAX_OTHER_BYTES, MAX_PUBLIC_NODE_BYTES, MIB, attachmentIdentifier, attachmentsInHtml,
-  classifyFile, normalizeAttachmentMeta, safeFileName, validateAttachment
+  ATTACHMENT_ACCEPT, MAX_FILE_BYTES, MAX_PUBLIC_NODE_BYTES, MIB, attachmentIdentifier, attachmentsInHtml,
+  classifyFile, normalizeAttachmentMeta, previewFor, safeFileName, validateAttachment
 } from '../src/lib/attachments.js';
 import { Sha256, hashBlobStreaming } from '../src/lib/sha256Stream.js';
 import { sha256Hex } from '../src/lib/qortal.js';
@@ -17,10 +17,10 @@ const make = (content = '<p>x</p>') => { const e = new Editor({ extensions: [Sta
 const meta = { kind: 'video', service: 'VIDEO', name: 'QortalDemo', identifier: 'qms-cms-att-' + 'a'.repeat(32), filename: 'clip.mp4', title: 'My clip', mime: 'video/mp4', size: 1234, poster: 'qms-cms-media-' + 'b'.repeat(32) };
 
 describe('attachment type allowlist and denylist', () => {
-  it.each(['a.txt', 'a.md', 'a.pdf', 'a.mp3', 'a.m4a', 'a.mp4', 'a.webm', 'a.zip', 'a.7z', 'a.rar', 'a.tar', 'a.gz', 'a.tgz', 'a.bz2', 'a.xz', 'a.doc', 'a.docx', 'a.xls', 'a.xlsx', 'a.odt', 'a.csv', 'a.json'])('allows %s', (name) => {
+  it.each(['a.txt', 'a.md', 'a.pdf', 'a.mp3', 'a.m4a', 'a.mp4', 'a.webm', 'a.zip', 'a.7z', 'a.rar', 'a.tar', 'a.gz', 'a.tgz', 'a.bz2', 'a.xz', 'a.doc', 'a.docx', 'a.xls', 'a.xlsx', 'a.odt', 'a.csv', 'a.json', 'a.deb', 'a.rpm', 'QMS.AppImage', 'a.exe', 'a.msi', 'a.dmg', 'a.apk'])('allows %s', (name) => {
     expect(classifyFile(name).ok).toBe(true);
   });
-  it.each(['a.html', 'a.htm', 'a.svg', 'a.js', 'a.mjs', 'a.xhtml', 'a.exe', 'A.HTML', 'a.SVG'])('blocks %s with a clear message', (name) => {
+  it.each(['a.html', 'a.htm', 'a.svg', 'a.js', 'a.mjs', 'a.xhtml', 'a.sh', 'a.bat', 'A.HTML', 'a.SVG'])('blocks %s with a clear message', (name) => {
     const r: any = classifyFile(name);
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/cannot be attached/);
@@ -30,6 +30,19 @@ describe('attachment type allowlist and denylist', () => {
     expect(classifyFile('a.png', 'image/svg+xml').ok).toBe(false);
     expect(classifyFile('a.bin').ok).toBe(false);
     expect(classifyFile('noext').ok).toBe(false);
+  });
+  it('treats installers as downloads only and refuses a program under another extension', () => {
+    expect(classifyFile('QMS.exe', 'application/x-msdownload')).toMatchObject({ ok: true, kind: 'program', service: 'FILE', preview: null });
+    const disguised: any = classifyFile('readme.txt', 'application/x-msdownload');
+    expect(disguised.ok).toBe(false);
+    expect(disguised.message).toMatch(/is a program/);
+  });
+  it('offers a text preview for every plain text type', () => {
+    expect(['txt', 'log', 'csv', 'json', 'sha256', 'yml'].map((ext) => previewFor(ext))).toEqual(Array(6).fill('txt'));
+    expect([previewFor('md'), previewFor('pdf'), previewFor('docx'), previewFor('zip')]).toEqual(['md', 'pdf', null, null]);
+  });
+  it('lets the file picker offer exactly the allowed types', () => {
+    for (const ext of ATTACHMENT_ACCEPT.split(',')) expect(classifyFile('a' + ext).ok).toBe(true);
   });
   it('maps types to QDN services', () => {
     expect((classifyFile('a.mp3') as any).service).toBe('AUDIO');
@@ -41,19 +54,18 @@ describe('attachment type allowlist and denylist', () => {
 
 describe('attachment size limits', () => {
   it('uses the verified Hub limits', () => {
-    expect(MAX_AV_BYTES).toBe(2000 * MIB);
-    expect(MAX_OTHER_BYTES).toBe(50 * MIB);
+    expect(MAX_FILE_BYTES).toBe(2000 * MIB);
     expect(MAX_PUBLIC_NODE_BYTES).toBe(500 * MIB);
   });
   it('rejects oversized files with specific messages before any signing', () => {
-    const other: any = validateAttachment({ name: 'a.zip', size: 50 * MIB + 1, type: '' });
+    const other: any = validateAttachment({ name: 'a.zip', size: 2000 * MIB + 1, type: '' });
     expect(other.ok).toBe(false);
-    expect(other.message).toMatch(/at most 50 MB/);
+    expect(other.message).toMatch(/at most 2000 MB/);
     const av: any = validateAttachment({ name: 'a.mp4', size: 2000 * MIB + 1, type: '' });
     expect(av.ok).toBe(false);
     expect(av.message).toMatch(/at most 2000 MB/);
     expect(validateAttachment({ name: 'a.mp4', size: 2000 * MIB, type: '' }).ok).toBe(true);
-    expect(validateAttachment({ name: 'a.zip', size: 50 * MIB, type: '' }).ok).toBe(true);
+    expect(validateAttachment({ name: 'a.exe', size: 2000 * MIB, type: '' }).ok).toBe(true);
     const pub: any = validateAttachment({ name: 'a.mp4', size: 600 * MIB, type: '' }, { publicNode: true });
     expect(pub.ok).toBe(false);
     expect(pub.message).toMatch(/public node accepts at most 500 MB/);

@@ -11,6 +11,9 @@ export interface InsertedMedia {
   service: string;
   identifier: string;
   mimeType?: string | null;
+  name?: string;
+  filename?: string;
+  size?: number;
 }
 
 export function MediaPicker(props: {
@@ -19,10 +22,12 @@ export function MediaPicker(props: {
   scope?: any;
   catalogMedia: CmsMediaRef[];
   galleries: Gallery[];
+  /** Images dropped or pasted into the text. */
+  initialFiles?: File[];
   onInsert: (media: InsertedMedia) => void;
   onClose: () => void;
 }) {
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(() => (props.initialFiles || []).slice(0, 10));
   const [state, setState] = useState<'idle' | 'publishing' | 'failed'>('idle');
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
@@ -88,6 +93,9 @@ export function MediaPicker(props: {
         url,
         alt: file.name.replace(/\.[^.]+$/, ''),
         service: result.ref.service,
+        name: result.ref.name,
+        filename: file.name,
+        size: file.size,
         identifier: result.ref.identifier,
         mimeType: result.ref.mimeType
       });
@@ -146,6 +154,7 @@ export function MediaPicker(props: {
                   url: createQdnResourceUrl(item.service, item.name, item.identifier),
                   alt: item.label,
                   service: item.service,
+                  name: item.name,
                   identifier: item.identifier,
                   mimeType: item.mimeType
                 })}

@@ -8,7 +8,7 @@ import {
 /**
  * Capture a picked file at pick time (Android Hub can revoke the content URI
  * right after the picker returns). Files up to 50 MB are copied into an
- * in-memory Blob; larger audio/video files are probed and hashed in slices
+ * in-memory Blob; larger files are probed and hashed in slices
  * while the reference is still valid and then kept as the original File so the
  * whole file is never base64-encoded into memory.
  */
