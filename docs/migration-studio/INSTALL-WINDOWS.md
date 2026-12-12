@@ -13,15 +13,15 @@ Git or other tools. It is the same application as the Linux package.
 
 ## 1. Download
 
-The current version is Desktop **0.8.0-beta.9** in the GitHub bundle release
-[**v0.8.0-beta.8**](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.8).
+The current version is Desktop **0.8.0-beta.10** in the GitHub bundle release
+[**v0.8.0-beta.9**](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.9).
 It is unsigned. Download two files:
 
-- [`qortal-migration-studio-0.8.0-beta.9-setup-x64.exe`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.8/qortal-migration-studio-0.8.0-beta.9-setup-x64.exe): the installer.
-- [`SHA256SUMS`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.8/SHA256SUMS): the list of checksums.
+- [`qortal-migration-studio-0.8.0-beta.10-setup-x64.exe`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.9/qortal-migration-studio-0.8.0-beta.10-setup-x64.exe): the installer.
+- [`SHA256SUMS`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.9/SHA256SUMS): the list of checksums.
 
 A portable ZIP,
-[`qortal-migration-studio-0.8.0-beta.9-win-x64.zip`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.8/qortal-migration-studio-0.8.0-beta.9-win-x64.zip),
+[`qortal-migration-studio-0.8.0-beta.10-win-x64.zip`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.9/qortal-migration-studio-0.8.0-beta.10-win-x64.zip),
 is also available. It runs without installing: extract it and start
 `qortal-migration-studio.exe`.
 
@@ -30,7 +30,7 @@ is also available. It runs without installing: extract it and start
 Open **PowerShell** in your Downloads folder and run:
 
 ~~~powershell
-Get-FileHash .\qortal-migration-studio-0.8.0-beta.9-setup-x64.exe -Algorithm SHA256
+Get-FileHash .\qortal-migration-studio-0.8.0-beta.10-setup-x64.exe -Algorithm SHA256
 ~~~
 
 Compare the result with the line for the same file in `SHA256SUMS`. The two

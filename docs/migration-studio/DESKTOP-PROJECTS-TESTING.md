@@ -1,11 +1,22 @@
-# QMS Desktop 0.8.0-beta.9 — guided project management
+# QMS Desktop 0.8.0-beta.10 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.9_amd64.deb` (Linux) or
-`qortal-migration-studio-0.8.0-beta.9-setup-x64.exe` (Windows) from the bundle
-prerelease [v0.8.0-beta.8](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.8). It is an unsigned public
+Download `qortal-migration-studio_0.8.0-beta.10_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.10-setup-x64.exe` (Windows) from the bundle
+prerelease [v0.8.0-beta.9](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.9). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
 (see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)). Generic CMS 0.9.0-beta.8 and
 Migration Publisher 0.8.0-beta.3 are in the same release.
+
+## New in beta.10
+
+- **Podcast audio.** If the website publishes a podcast, the audio file of each
+  selected post is imported with it. A player and a download link appear at the
+  top of the post. Select and prepare posts again to add audio to posts that you
+  imported earlier.
+- **Websites that limit downloads.** Desktop waits when a website answers with
+  HTTP 429, shows which website it is waiting for, and continues by itself. If
+  the website still limits downloads after several waits, preparation pauses and
+  tells you how long to wait before **Continue saved work**.
 
 ## New in beta.9
 
@@ -120,7 +131,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.9_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.10_amd64.deb
 qortal-migration-studio
 ```
 
