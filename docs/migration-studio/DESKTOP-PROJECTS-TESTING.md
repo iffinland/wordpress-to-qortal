@@ -1,11 +1,21 @@
-# QMS Desktop 0.8.0-beta.11 — guided project management
+# QMS Desktop 0.8.0-beta.12 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.11_amd64.deb` (Linux) or
-`qortal-migration-studio-0.8.0-beta.11-setup-x64.exe` (Windows) from the bundle
-prerelease [v0.8.0-beta.10](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.10). It is an unsigned public
+Download `qortal-migration-studio_0.8.0-beta.12_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.12-setup-x64.exe` (Windows) or
+`qortal-migration-studio-0.8.0-beta.12-mac-arm64.dmg` (Mac with Apple Silicon) from the bundle
+prerelease [v0.8.0-beta.11](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.11). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
-(see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)). Generic CMS 0.9.0-beta.8 and
+(see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)) and the macOS app is not
+notarized by Apple (see [INSTALL-MACOS.md](INSTALL-MACOS.md)). Generic CMS 0.9.0-beta.8 and
 Migration Publisher 0.8.0-beta.3 are in the same release.
+
+## New in beta.12
+
+- **macOS version.** The same app for Macs with Apple Silicon (M1 or newer), as
+  a DMG and as a ZIP. It is a first test version. macOS blocks the first start;
+  [INSTALL-MACOS.md](INSTALL-MACOS.md) shows how to allow the app.
+- **Remembered WordPress passwords on a Mac** are encrypted, and the key is in
+  the macOS Keychain.
 
 ## New in beta.11
 
@@ -139,7 +149,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.11_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.12_amd64.deb
 qortal-migration-studio
 ```
 

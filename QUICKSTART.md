@@ -1,10 +1,12 @@
 # Quick Start
 
-**Bundle v0.8.0-beta.10:** Desktop **0.8.0-beta.11** for Linux and Windows, Migration Publisher **0.8.0-beta.3** and Generic CMS **0.9.0-beta.8** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.10). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.10.md).
+**Bundle v0.8.0-beta.11:** Desktop **0.8.0-beta.12** for Linux, Windows and macOS (Apple Silicon), Migration Publisher **0.8.0-beta.3** and Generic CMS **0.9.0-beta.8** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.11). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.11.md).
 
-**Fedora, openSUSE, Arch Linux and other systems without .deb packages:** download [qortal-migration-studio-0.8.0-beta.11-x86_64.AppImage](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.10/qortal-migration-studio-0.8.0-beta.11-x86_64.AppImage) and follow [INSTALL-LINUX.md](docs/migration-studio/INSTALL-LINUX.md).
+**Fedora, openSUSE, Arch Linux and other systems without .deb packages:** download [qortal-migration-studio-0.8.0-beta.12-x86_64.AppImage](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/qortal-migration-studio-0.8.0-beta.12-x86_64.AppImage) and follow [INSTALL-LINUX.md](docs/migration-studio/INSTALL-LINUX.md).
 
-**Windows:** download [qortal-migration-studio-0.8.0-beta.11-setup-x64.exe](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.10/qortal-migration-studio-0.8.0-beta.11-setup-x64.exe) and follow [INSTALL-WINDOWS.md](docs/migration-studio/INSTALL-WINDOWS.md). The Windows files are **not code-signed**: check the SHA-256, then choose **More info → Run anyway** in SmartScreen.
+**Windows:** download [qortal-migration-studio-0.8.0-beta.12-setup-x64.exe](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/qortal-migration-studio-0.8.0-beta.12-setup-x64.exe) and follow [INSTALL-WINDOWS.md](docs/migration-studio/INSTALL-WINDOWS.md). The Windows files are **not code-signed**: check the SHA-256, then choose **More info → Run anyway** in SmartScreen.
+
+**Mac with Apple Silicon (M1 or newer):** download [qortal-migration-studio-0.8.0-beta.12-mac-arm64.dmg](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/qortal-migration-studio-0.8.0-beta.12-mac-arm64.dmg) and follow [INSTALL-MACOS.md](docs/migration-studio/INSTALL-MACOS.md). The app is **not notarized by Apple**: try to open it once, then choose **System Settings → Privacy & Security → Open Anyway**.
 
 ## Beginner path — Qortal Migration Studio desktop app
 
@@ -12,13 +14,13 @@ This path needs **no Node.js, npm, Git, compiler or manual build**. Do not clone
 the repository and do not run npm.
 
 1. Download
-   [qortal-migration-studio_0.8.0-beta.11_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.10/qortal-migration-studio_0.8.0-beta.11_amd64.deb)
-   and [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.10/SHA256SUMS).
+   [qortal-migration-studio_0.8.0-beta.12_amd64.deb](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/qortal-migration-studio_0.8.0-beta.12_amd64.deb)
+   and [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/SHA256SUMS).
 2. Verify and install:
 
    ~~~bash
    sha256sum -c SHA256SUMS --ignore-missing
-   sudo apt install ./qortal-migration-studio_0.8.0-beta.11_amd64.deb
+   sudo apt install ./qortal-migration-studio_0.8.0-beta.12_amd64.deb
    qortal-migration-studio
    ~~~
 
@@ -239,4 +241,4 @@ Open the project and choose **Recovery** (header or project card).
 
 ## Update the CMS without updating Desktop
 
-Download [Generic CMS 0.9.0-beta.8](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.10/qortal-migration-generic-cms-v0.9.0-beta.8.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.10/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.11 embeds CMS 0.9.0-beta.8 for new sites; update sites made with an older Desktop with this ZIP.
+Download [Generic CMS 0.9.0-beta.8](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/qortal-migration-generic-cms-v0.9.0-beta.8.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.12 embeds CMS 0.9.0-beta.8 for new sites; update sites made with an older Desktop with this ZIP.

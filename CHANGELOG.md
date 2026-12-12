@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0-beta.11 — 2026-12-12
+
+Bundle **v0.8.0-beta.11** adds a first macOS version of the Desktop app. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.11.md).
+
+### Desktop 0.8.0-beta.12
+
+- macOS app for Macs with Apple Silicon (M1 or newer), as a DMG and a ZIP. It is not notarized by Apple, so the user allows it once in System Settings → Privacy & Security → Open Anyway. There is no version for Intel Macs.
+- On macOS, remembered WordPress passwords are encrypted files whose key is in the macOS Keychain.
+- On macOS, the sign-in window's actions are in the menu bar at the top of the screen.
+- Linux and Windows: no functional changes. Embeds Generic CMS 0.9.0-beta.8.
+
+### Generic CMS 0.9.0-beta.8 and Migration Publisher 0.8.0-beta.3
+
+- Unchanged; the published bytes are reused.
+
 ## 0.8.0-beta.10 — 2026-12-12
 
 Bundle **v0.8.0-beta.10** adds an AppImage for Linux systems without .deb packages. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.10.md).
