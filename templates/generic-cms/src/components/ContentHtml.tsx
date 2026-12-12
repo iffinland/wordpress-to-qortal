@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { sanitizeHtml } from '../lib/sanitize.js';
 import { copyText } from '../lib/clipboard.js';
@@ -6,7 +6,13 @@ import { openQortalLink } from '../lib/qortal.js';
 import { parseQortalLink } from '../lib/links.js';
 import { createPortal } from 'react-dom';
 import { AttachmentView, type AttachmentMeta } from './AttachmentView';
+import { ListenPlayer } from './ListenPlayer';
+import { ReadAloud } from './ReadAloud';
+import { DownloadList } from './DownloadList';
+import { SiteContext } from './SiteContext';
 import { metaFromElement } from '../lib/attachments.js';
+import { downloadBlockFromElement } from '../lib/downloads.js';
+import type { DownloadBlock } from '../types';
 import { highlightTextParts, normalizeSearchText } from '../lib/search.js';
 
 const COPY_TITLE = 'Copy this link to the clipboard';
@@ -107,18 +113,20 @@ function useSearchHighlights(rootRef: React.RefObject<HTMLDivElement | null>, te
   }, [rootRef, terms.join('\u0000')]);
 }
 
-export function ContentHtml(props: { html: string; className?: string; highlightTerms?: string[] }) {
+export function ContentHtml(props: { html: string; className?: string; highlightTerms?: string[]; listen?: boolean }) {
+  const site = useContext(SiteContext);
   const ref = useRef<HTMLDivElement | null>(null);
   const clean = useMemo(() => sanitizeHtml(props.html || ''), [props.html]);
   const preparedHtml = useMemo(() => prepareContentLinks(clean), [clean]);
   const [badge, setBadge] = useState<Badge | null>(null);
   const [slots, setSlots] = useState<Array<{ element: HTMLElement; meta: AttachmentMeta }>>([]);
+  const [downloadSlots, setDownloadSlots] = useState<Array<{ element: HTMLElement; block: DownloadBlock }>>([]);
   useSearchHighlights(ref, props.highlightTerms || []);
 
   // Hydrate sanitized attachment blocks into players and download cards.
   useEffect(() => {
     const root = ref.current;
-    if (!root) { setSlots([]); return; }
+    if (!root) { setSlots([]); setDownloadSlots([]); return; }
     const next: Array<{ element: HTMLElement; meta: AttachmentMeta }> = [];
     for (const element of Array.from(root.querySelectorAll<HTMLElement>('div[data-qms-attachment]'))) {
       const meta = metaFromElement(element);
@@ -127,6 +135,14 @@ export function ContentHtml(props: { html: string; className?: string; highlight
       next.push({ element, meta: meta as AttachmentMeta });
     }
     setSlots(next);
+    const downloads: Array<{ element: HTMLElement; block: DownloadBlock }> = [];
+    for (const element of Array.from(root.querySelectorAll<HTMLElement>('div[data-qms-downloads]'))) {
+      const block = downloadBlockFromElement(element);
+      if (!block) continue;
+      element.textContent = '';
+      downloads.push({ element, block: block as DownloadBlock });
+    }
+    setDownloadSlots(downloads);
   }, [preparedHtml]);
 
   useEffect(() => {
@@ -197,6 +213,7 @@ export function ContentHtml(props: { html: string; className?: string; highlight
 
   return (
     <>
+      {props.listen && site.readAloud && !slots.some((slot) => slot.meta.narration) ? <ReadAloud key={preparedHtml} articleRef={ref} /> : null}
       <div
         ref={ref}
         className={'content-html' + (props.className ? ' ' + props.className : '')}
@@ -204,7 +221,8 @@ export function ContentHtml(props: { html: string; className?: string; highlight
         onKeyDown={handleKeyDown}
         dangerouslySetInnerHTML={{ __html: preparedHtml }}
       />
-      {slots.map((slot) => createPortal(<AttachmentView meta={slot.meta} />, slot.element))}
+      {slots.map((slot) => createPortal(slot.meta.narration ? <ListenPlayer meta={slot.meta} /> : <AttachmentView meta={slot.meta} />, slot.element))}
+      {downloadSlots.map((slot) => createPortal(<DownloadList block={slot.block} />, slot.element))}
       {badge ? (
         <span
           key={badge.id}

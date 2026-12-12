@@ -76,10 +76,10 @@ export const EMPTY_CROSS_PUBLISH_SELECTIONS = Object.freeze({
  * because Hub builds differ in how much of the fragment they preserve.
  */
 /**
- * @param {{ deployment?: any, name?: string, slug?: string }} [options]
+ * @param {{ deployment?: any, name?: string, slug?: string, section?: 'posts' | 'videos' }} [options]
  */
 export function buildSitePostUrl(options = {}) {
-  const { deployment = null, name = '', slug = '' } = options;
+  const { deployment = null, name = '', slug = '', section = 'posts' } = options;
   const service = deployment && deployment.service === 'WEBSITE' ? 'WEBSITE' : 'APP';
   const siteName = (deployment && deployment.name) || name;
   if (!siteName) throw new Error('The CMS site name is unknown, so a public post link cannot be built.');
@@ -88,7 +88,7 @@ export function buildSitePostUrl(options = {}) {
     : '';
   const base = 'qortal://' + service + '/' + encodeURIComponent(siteName) + '/';
   const query = identifier ? '?identifier=' + encodeURIComponent(identifier) : '';
-  return base + query + '#/posts/' + encodeURIComponent(String(slug || ''));
+  return base + query + '#/' + section + '/' + encodeURIComponent(String(slug || ''));
 }
 
 function defaultReadRemote(service, name, identifier) {

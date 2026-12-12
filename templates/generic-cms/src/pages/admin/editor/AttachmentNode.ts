@@ -24,7 +24,7 @@ export const AttachmentNode = Node.create({
   draggable: true,
   addAttributes() {
     const keys = ['kind', 'service', 'name', 'identifier', 'filename', 'title', 'mime', 'size', 'sha256', 'poster'];
-    return Object.fromEntries(keys.map((key) => [key, { default: key === 'size' ? 0 : '' }]));
+    return { ...Object.fromEntries(keys.map((key) => [key, { default: key === 'size' ? 0 : '' }])), narration: { default: false } };
   },
   parseHTML() {
     return [{

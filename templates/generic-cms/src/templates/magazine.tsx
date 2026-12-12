@@ -309,7 +309,7 @@ export function MagazinePost(props: TemplatePostProps) {
       </header>
 
       <div className="magazine-article__body">
-        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
+        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml listen html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
         <ArticleTerms dataset={props.dataset} item={item} />
         {props.previous || props.next ? (
           <nav className="magazine-article__nav" aria-label="Story navigation">

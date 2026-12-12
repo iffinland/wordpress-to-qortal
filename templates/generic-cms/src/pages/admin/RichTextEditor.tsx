@@ -9,6 +9,7 @@ import TableRow from '@tiptap/extension-table-row';
 import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
 import { AttachmentNode } from './editor/AttachmentNode';
+import { DownloadsNode } from './editor/DownloadsNode';
 import { AttachmentEditorContext } from './editor/AttachmentCard';
 import { useAttachFiles, type AttachmentStore } from './editor/AttachmentTools';
 import { ColorMark } from './editor/ColorMark';
@@ -68,6 +69,8 @@ export function RichTextEditor(props: {
   /** Until the user has placed the cursor, new content goes to the end, not above the first line. */
   const cursorPlaced = useRef(false);
   const filePlace = useRef<Anchor | null>(null);
+  /** The next picked file is the spoken version of the text. */
+  const narration = useRef(false);
   const mediaPlace = useRef<Anchor | null>(null);
   const keyHandler = useRef<(event: KeyboardEvent) => boolean>(() => false);
   const filesHandler = useRef<(files: File[], pos: number) => void>(() => undefined);
@@ -85,6 +88,7 @@ export function RichTextEditor(props: {
       TableCell,
       ColorMark,
       AttachmentNode,
+      DownloadsNode,
       Placeholder.configure({ placeholder: 'Write the post… Type / to insert a table, file, image and more.' })
     ],
     content: props.value || '',
@@ -143,7 +147,12 @@ export function RichTextEditor(props: {
     place.current = trackPosition(editor, pos);
   };
 
-  const openFiles = () => { remember(filePlace, cursor()); fileInput.current?.click(); };
+  const openFiles = (spoken = false) => {
+    narration.current = spoken;
+    // A spoken version belongs above the text.
+    remember(filePlace, spoken ? 0 : cursor());
+    fileInput.current?.click();
+  };
   const openMedia = (files?: File[], pos = cursor()) => { remember(mediaPlace, pos); props.onInsertMedia(files); };
 
   filesHandler.current = (files, pos) => {
@@ -200,8 +209,10 @@ export function RichTextEditor(props: {
     { key: 'h2', label: 'Heading', hint: 'Large section title', icon: 'h2', words: 'h2 title', run: () => editor.chain().focus().setHeading({ level: 2 }).run() },
     { key: 'h3', label: 'Small heading', hint: 'Title inside a section', icon: 'h3', words: 'h3 subtitle', run: () => editor.chain().focus().setHeading({ level: 3 }).run() },
     { key: 'image', label: 'Image', hint: 'From this device or QDN', icon: 'image', words: 'picture photo', run: () => openMedia() },
-    { key: 'file', label: 'File, audio or video', hint: 'Player or download card', icon: 'attach', words: 'attachment download mp3 mp4 zip pdf program', run: openFiles },
+    { key: 'file', label: 'File, audio or video', hint: 'Player or download card', icon: 'attach', words: 'attachment download mp3 mp4 zip pdf program', run: () => openFiles() },
+    { key: 'spoken', label: 'Spoken version', hint: 'Your recording of this text', icon: 'audio', words: 'listen read aloud narration voice audio podcast', run: () => openFiles(true) },
     { key: 'table', label: 'Table', hint: 'Three columns with a heading row', icon: 'table', words: 'grid rows columns', run: insertTable },
+    { key: 'downloadlist', label: 'Download list', hint: 'Always shows the newest version', icon: 'down', words: 'release program version github files', run: () => { insertBlockAt(editor, editor.state.selection.to, editor.schema.nodes.downloads.create()); } },
     { key: 'downloads', label: 'Download table', hint: 'Windows, macOS and Linux files', icon: 'table', words: 'table release files', run: () => { editor.chain().focus().insertContent(DOWNLOAD_TABLE).run(); lineBelow(); } },
     { key: 'bullets', label: 'Bullet list', hint: '', icon: 'bullets', words: 'unordered', run: () => editor.chain().focus().toggleBulletList().run() },
     { key: 'numbers', label: 'Numbered list', hint: '', icon: 'numbers', words: 'ordered steps', run: () => editor.chain().focus().toggleOrderedList().run() },
@@ -282,7 +293,7 @@ export function RichTextEditor(props: {
         </span>
         <span className="editor-toolbar__group">
           {button('image', 'Image', () => openMedia())}
-          {button('attach', 'Attach file', openFiles)}
+          {button('attach', 'Attach file', () => openFiles())}
           {button('table', 'Table', insertTable, undefined, editor.isActive('table'))}
           {button('divider', 'Divider', () => editor.chain().focus().setHorizontalRule().run())}
         </span>
@@ -302,7 +313,7 @@ export function RichTextEditor(props: {
             // Copy the list first: Android can revoke it after this event.
             const files = Array.from(event.target.files || []);
             event.target.value = '';
-            void attachFiles(files, filePlace.current ? filePlace.current.pos : cursor());
+            void attachFiles(files, filePlace.current ? filePlace.current.pos : cursor(), { narration: narration.current });
           }}
         />
       </div>

@@ -203,6 +203,23 @@ export function SettingsPanel(props: {
       </fieldset>
 
       <fieldset className="admin-fieldset">
+        <legend>Listening</legend>
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={!(draft.appearance && draft.appearance.readAloud === false)}
+            onChange={(event) => {
+              const readAloud = event.target.checked;
+              setDirty(true);
+              setDraft((current: any) => ({ ...current, appearance: { ...(current.appearance || {}), readAloud } }));
+            }}
+          />
+          Let visitors listen to posts
+        </label>
+        <p className="muted">A voice of the visitor's own device reads the text. The button appears only on devices that have such a voice. A post with your own recording always shows the recording instead.</p>
+      </fieldset>
+
+      <fieldset className="admin-fieldset">
         <legend>Branding colors</legend>
         <div className="color-grid">
           {['accent', 'background', 'surface', 'text'].map((key) => (

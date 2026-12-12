@@ -315,7 +315,7 @@ function GalleryTerms(props: { dataset: CmsDataset; item: CmsContentItem }) {
   );
 }
 
-function GalleryReading(props: { html: string; highlightTerms?: string[]; onOpen: (src: string, alt: string) => void }) {
+function GalleryReading(props: { html: string; listen?: boolean; highlightTerms?: string[]; onOpen: (src: string, alt: string) => void }) {
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     if (target && target.tagName === 'IMG') {
@@ -328,7 +328,7 @@ function GalleryReading(props: { html: string; highlightTerms?: string[]; onOpen
   };
   return (
     <div className="gallery-reading" onClick={onClick}>
-      <ContentHtml html={props.html} highlightTerms={props.highlightTerms} />
+      <ContentHtml html={props.html} highlightTerms={props.highlightTerms} listen={props.listen} />
       <p className="gallery-reading__hint">Click any image to view it full size.</p>
     </div>
   );
@@ -401,7 +401,7 @@ export function GalleryPost(props: TemplatePostProps) {
       </div>
 
       <div className="gallery-article__body">
-        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><GalleryReading html={content.html} highlightTerms={props.highlightTerms} onOpen={lightbox.open} /></PostQuickActions>
+        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><GalleryReading listen html={content.html} highlightTerms={props.highlightTerms} onOpen={lightbox.open} /></PostQuickActions>
         <GalleryTerms dataset={props.dataset} item={item} />
         {props.previous || props.next ? (
           <nav className="gallery-article__nav" aria-label="Photograph navigation">

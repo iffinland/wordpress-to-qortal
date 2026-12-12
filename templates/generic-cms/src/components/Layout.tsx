@@ -15,21 +15,24 @@ function isActive(href: string, route: AppRoute) {
   if (href.indexOf('#/archive') === 0 && route.kind === 'archive') return true;
   if (href.indexOf('#/search') === 0 && route.kind === 'search') return true;
   if (href.indexOf('#/gallery') === 0 && route.kind === 'gallery') return true;
+  if (href.indexOf('#/videos') === 0 && route.kind === 'videos') return true;
   if (href.indexOf('#/admin') === 0 && route.kind === 'admin') return true;
   if (href.indexOf('#/category') === 0 && route.kind === 'category') return true;
   if (href.indexOf('#/tag') === 0 && route.kind === 'tag') return true;
   return false;
 }
 
-function publicNavigation(config: CmsTemplateConfig, owner: boolean, hasGalleries: boolean) {
+function publicNavigation(config: CmsTemplateConfig, owner: boolean, hasGalleries: boolean, hasVideos: boolean) {
   const items = config.navigation.filter((item) => {
     const isAdmin = String(item.href || '').replace(/\/+$/, '') === '#/admin' || item.adminOnly;
     return isAdmin ? owner : true;
   });
-  if (hasGalleries && !items.some((item) => String(item.href || '').indexOf('#/gallery') === 0)) {
-    return [...items, { label: 'Gallery', href: '#/gallery' }];
-  }
-  return items;
+  const linked = (prefix: string) => items.some((item) => String(item.href || '').indexOf(prefix) === 0);
+  return [
+    ...items,
+    ...(hasGalleries && !linked('#/gallery') ? [{ label: 'Gallery', href: '#/gallery' }] : []),
+    ...(hasVideos && !linked('#/videos') ? [{ label: 'Videos', href: '#/videos' }] : [])
+  ];
 }
 
 function withCoreLinks(items: Array<{ label: string; href: string; adminOnly?: boolean }>) {
@@ -51,6 +54,7 @@ export function Layout(props: {
   resolvedTheme?: 'light' | 'dark';
   onThemeChange?: (mode: 'light' | 'dark' | 'system') => void;
   hasGalleries?: boolean;
+  hasVideos?: boolean;
   templateId?: string;
   updateBadge?: ReactNode;
   onCheckUpdates?: () => void;
@@ -59,7 +63,7 @@ export function Layout(props: {
 }) {
   // The verified owner and approved coauthors reach Admin.
   const owner = canEditContent(props.viewer);
-  const navigation = withCoreLinks(publicNavigation(props.config, owner, Boolean(props.hasGalleries)));
+  const navigation = withCoreLinks(publicNavigation(props.config, owner, Boolean(props.hasGalleries), Boolean(props.hasVideos)));
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatFallback, setChatFallback] = useState<{ link: string; message: string } | null>(null);
   const [chatNotice, setChatNotice] = useState('');

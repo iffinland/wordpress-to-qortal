@@ -312,7 +312,7 @@ export function PortfolioPost(props: TemplatePostProps) {
       </header>
 
       <div className="portfolio-project__body">
-        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
+        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml listen html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
         <ProjectTerms dataset={props.dataset} item={item} />
         {props.previous || props.next ? (
           <nav className="portfolio-project__nav" aria-label="Project navigation">

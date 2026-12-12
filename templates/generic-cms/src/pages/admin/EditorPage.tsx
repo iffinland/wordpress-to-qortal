@@ -5,6 +5,7 @@ import { preparePostAttachments } from '../../lib/attachmentPublication.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CmsContentItem, CmsDataset, Gallery, LoadedContent, SectionsDocument, ViewerIdentity } from '../../types';
 import { RichTextEditor } from './RichTextEditor';
+import { DOWNLOAD_PAGE_HTML } from '../../lib/downloads.js';
 import { MediaPicker, type InsertedMedia } from './MediaPicker';
 import { FeaturedImagePicker, type FeaturedImageChoice } from './FeaturedImagePicker';
 import { PostsListTable } from './editor/PostsListTable';
@@ -1231,6 +1232,9 @@ export function EditorPage(props: {
                   {draft.sourceOldUrl ? ' · original URL ' + draft.sourceOldUrl : ''}. Imported content ref:{' '}
                   <code>{draft.sourceRef ? draft.sourceRef.identifier : '(none)'}</code>.
                 </p>
+              ) : null}
+              {isPage && !String(draft.html || '').replace(/<p>\s*<\/p>/g, '').trim() ? (
+                <p className="wpa-muted">Empty page. <button type="button" className="wpa-button-secondary" onClick={() => persist({ ...draft, title: draft.title || 'Downloads', html: DOWNLOAD_PAGE_HTML })}>Start with a download page</button></p>
               ) : null}
               <div className="wpa-editor-area">
                 <RichTextEditor key={(scope?.key || '') + ':' + draft.id} value={draft.html} onChange={(html) => persist({ ...draft, html })} onInsertMedia={(files) => { setMediaFiles(files || []); setShowMedia(true); }} mediaTarget={mediaTarget} qdnName={props.name} attachmentStore={attachmentStore} publicNode={isPublicGatewayUrl(getTrustedNodeUrl())} />

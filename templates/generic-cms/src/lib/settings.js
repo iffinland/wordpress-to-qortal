@@ -33,7 +33,8 @@ export function defaultSettingsDraft(config) {
     navigation: (config.navigation || []).map((item) => ({ label: item.label, href: item.href })),
     colors: { ...config.theme.colors },
     appearance: {
-      template: normalizeTemplateId(config.appearance && config.appearance.template)
+      template: normalizeTemplateId(config.appearance && config.appearance.template),
+      readAloud: !(config.appearance && config.appearance.readAloud === false)
     }
   };
 }
@@ -169,7 +170,8 @@ export async function buildSettingsDocument({ draft, baseRevision = 0, identity,
     },
     navigation: draft.navigation.map((item) => ({ label: item.label.trim(), href: safeHref(item.href) })),
     appearance: {
-      template: normalizeTemplateId(draft.appearance && draft.appearance.template)
+      template: normalizeTemplateId(draft.appearance && draft.appearance.template),
+      ...(draft.appearance && draft.appearance.readAloud === false ? { readAloud: false } : {})
     },
     theme: {
       colors: Object.fromEntries(Object.entries(draft.colors).filter(([key, value]) => COLOR_KEYS.includes(key) && value))

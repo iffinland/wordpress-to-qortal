@@ -12,6 +12,7 @@ const PRESETS: NavItemDraft[] = [
   { label: 'Archive', href: '#/archive' },
   { label: 'Search', href: '#/search' },
   { label: 'Gallery', href: '#/gallery' },
+  { label: 'Videos', href: '#/videos' },
   { label: 'Community chat', href: QORTAL_COMMUNITY_CHAT_LINK },
   { label: 'Admin', href: '#/admin' }
 ];

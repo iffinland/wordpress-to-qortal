@@ -33,7 +33,9 @@ export function adminMenu(identity: ViewerIdentity): MenuItem[] {
     ] },
     { id: 'media', label: 'Media', icon: ICONS.media, section: 'media', children: [
       { section: 'media', label: 'Library' },
-      { section: 'galleries', label: 'Galleries' }
+      { section: 'galleries', label: 'Galleries' },
+      { section: 'videos', label: 'Videos' },
+      { section: 'downloads', label: 'Downloads' }
     ] },
     { id: 'pages', label: 'Pages', icon: ICONS.pages, section: 'pages', children: [
       { section: 'pages', label: 'All Pages' },
@@ -105,6 +107,8 @@ export function AdminShell(props: {
               <li><a href={adminHref('post-new')}>Post</a></li>
               <li><a href={adminHref('page-new')}>Page</a></li>
               <li><a href={adminHref('media')}>Media</a></li>
+              <li><a href={adminHref('videos')}>Video</a></li>
+              <li><a href={adminHref('downloads')}>Download</a></li>
             </ul>
           ) : null}
         </div>

@@ -17,7 +17,7 @@ const SNIPPET_LINES = 4;
 
 export interface AttachmentMeta {
   kind: string; service: string; identifier: string; name: string; filename: string; title: string;
-  mime: string; size: number; poster: string; preview: 'txt' | 'md' | 'pdf' | null; sha256?: string;
+  mime: string; size: number; poster: string; preview: 'txt' | 'md' | 'pdf' | null; sha256?: string; narration?: boolean;
 }
 
 /** Read at most `cap` bytes of a response as text. */
@@ -152,7 +152,7 @@ function TextSnippet(props: { url: string }) {
  * Download through Qortal Hub when it is there: Hub streams the file from its
  * own node and keeps the file name. In a browser the link works by itself.
  */
-function DownloadLink(props: { meta: AttachmentMeta; url: string; label: string; local: boolean }) {
+export function DownloadLink(props: { meta: AttachmentMeta; url: string; label: string; local: boolean }) {
   const { meta, url, label } = props;
   const [status, setStatus] = useState<{ text: string; error: boolean } | null>(null);
   const busy = useRef(false);
@@ -174,7 +174,7 @@ function DownloadLink(props: { meta: AttachmentMeta; url: string; label: string;
   );
 }
 
-function ChecksumButton(props: { sha256: string }) {
+export function ChecksumButton(props: { sha256: string }) {
   const [copied, setCopied] = useState<boolean | null>(null);
   useEffect(() => {
     if (copied === null) return undefined;

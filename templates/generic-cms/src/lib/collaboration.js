@@ -4,7 +4,7 @@ export const TEAM_ID = 'qms-cms-coauthors';
 export const TEAM_SCHEMA = 'qms-cms-coauthors@1';
 export const EDITOR_IMPORTS_ID = 'qms-cms-imports';
 export const IMPORTS_SCHEMA = 'qms-cms-imports@1';
-export const EDITOR_DOCUMENTS = new Set(['qms-cms-native-index','qms-cms-edit-overlay','qms-cms-search-index','qms-cms-galleries','qms-cms-sections','qms-cms-site-settings',EDITOR_IMPORTS_ID]);
+export const EDITOR_DOCUMENTS = new Set(['qms-cms-native-index','qms-cms-edit-overlay','qms-cms-search-index','qms-cms-galleries','qms-cms-videos','qms-cms-downloads','qms-cms-sections','qms-cms-site-settings',EDITOR_IMPORTS_ID]);
 export const sameName = (a, b) => String(a || '').normalize('NFKC').trim().toLowerCase() === String(b || '').normalize('NFKC').trim().toLowerCase();
 export function emptyTeam(siteName, ownerAddress = '') { return {schema: TEAM_SCHEMA, version: 1, canonical_site_name: siteName, owner_address: ownerAddress, revision: 0, authors: []}; }
 export async function editorIdentifier(identifier, siteName) {

@@ -358,7 +358,7 @@ export function DocsPost(props: TemplatePostProps) {
         </header>
 
         <div className="docs-article__body">
-        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
+        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml listen html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
           <DocsTerms dataset={props.dataset} item={item} />
           <nav className="docs-article__nav" aria-label="Guide navigation">
             {props.previous ? (

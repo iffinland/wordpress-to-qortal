@@ -183,6 +183,8 @@ function renderNode(node, context) {
         const attachment = attachmentMarkdown(node);
         return attachment ? attachment + '\n\n' : '';
       }
+      // A download list works only on the site itself.
+      if (node.hasAttribute && node.hasAttribute('data-qms-downloads')) return '';
       const inner = renderChildren(node, context).trim();
       return inner ? inner + '\n\n' : '';
     }

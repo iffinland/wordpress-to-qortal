@@ -103,6 +103,30 @@ In **Galleries**, **New gallery** begins a gallery and **Edit / add batch** open
 Use **Publish gallery…** only after reviewing the gallery and then confirm the owner flow in Hub. **← All galleries** returns without publishing. A gallery becomes public only through this explicit confirmed owner publication.
 
 
+### Videos page
+
+1. Open **Admin → Media → Videos** and choose **Add New Video**.
+2. Upload a video file, or paste a Q-Tube link to use a video that is already on Qortal.
+3. Give it a title. A description, playlist and cover image are optional.
+4. Choose **Publish**. The file and the video list go out in one Hub approval.
+
+The first video adds **Videos** to the site menu. Visitors can search, sort, choose a playlist, like, comment and share. Removing a video takes it off the page; the file stays on QDN.
+
+### Download page
+
+1. Open **Admin → Media → Downloads** and choose **Add New Download**. Enter the name and version, then add the files. The system (Windows, macOS, Linux) is read from the file name and can be changed.
+2. Open **Pages → Add New Page** and choose **Start with a download page**, then publish the page.
+3. For a new version, choose **Add version** in Downloads. The page shows it without being edited, with older versions folded below.
+
+To put a list into any other text, type `/download` in the editor. Under **Edit** the list can show one program only, or follow a release list that somebody publishes on QDN (format `qms-update-registry@1`). This is optional.
+
+A Q-App cannot read GitHub. A GitHub file can be added by hand as a web link; visitors copy that link and open it in their web browser.
+
+### Listening to a post
+
+- **Your own recording:** type `/spoken` in the editor and choose an audio file. Readers see **Listen to this article**.
+- **Device voice:** without a recording, a voice of the reader's own device can read the post. The button appears only on devices that have a voice. Turn it off under **Settings → Listening**.
+
 ## Templates
 
 Generic CMS separates presentation from content and publishing. The owner selects

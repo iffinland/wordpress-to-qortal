@@ -12,6 +12,7 @@ import { createQdnResourceUrl, discoverHostedQdnResource, fetchQdnResource, safe
 import { rewriteMediaUrls } from './media.js';
 import { mergeNativeCatalog, readNativeIndex, NATIVE_INDEX_IDENTIFIER } from './nativeCatalog.js';
 import { readSearchIndex, SEARCH_INDEX_IDENTIFIER } from './search.js';
+import { isPublished, readCatalog } from './siteCatalog.js';
 import { readGalleryCatalog, GALLERY_CATALOG_IDENTIFIER } from './gallery.js';
 import { readSections, SECTIONS_IDENTIFIER } from './sections.js';
 import { mergeOverlayCatalog, readOverlay, OVERLAY_IDENTIFIER } from './overlay.js';
@@ -509,6 +510,17 @@ export function createBaseCmsRepository(config, options = {}) {
         return readGalleryCatalog(raw);
       } catch {
         return { ok: true, catalog: { schema: 'qms-cms-gallery@1', version: 1, revision: 0, galleries: [] }, errors: [] };
+      }
+    },
+    /** Videos or downloads of this site; an absent list is empty, an unreadable one fails. */
+    async loadCatalogItems(kind) {
+      if (source === 'fixture') return [];
+      try {
+        return readCatalog(kind, await fetchQdnResource({ service: 'DOCUMENT', name: manifestName, identifier: kind.identifier }, OPTIONAL_TIMEOUT_MS)).items;
+      } catch (error) {
+        // "Could not be read" must not look like "there is nothing".
+        if (await isPublished('DOCUMENT', manifestName, kind.identifier).catch(() => false)) throw error;
+        return [];
       }
     },
     async loadSections() {

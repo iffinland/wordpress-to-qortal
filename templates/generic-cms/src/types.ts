@@ -231,7 +231,7 @@ export type ArchiveRoute = {
   page: number;
 };
 
-export type AdminSection = 'authors' | 'imports' | 'overview' | 'settings' | 'editor' | 'post-new' | 'pages' | 'page-new' | 'galleries' | 'taxonomy' | 'categories' | 'tags' | 'media' | 'menus';
+export type AdminSection = 'authors' | 'imports' | 'overview' | 'settings' | 'editor' | 'post-new' | 'pages' | 'page-new' | 'galleries' | 'videos' | 'downloads' | 'taxonomy' | 'categories' | 'tags' | 'media' | 'menus';
 
 export type AppRoute =
   | { kind: 'home' }
@@ -243,8 +243,30 @@ export type AppRoute =
   | ArchiveRoute
   | { kind: 'search'; query: string }
   | { kind: 'gallery'; slug?: string }
+  | { kind: 'videos'; slug?: string }
   | { kind: 'admin'; section?: AdminSection; id?: string }
   | { kind: 'not-found' };
+
+export interface QdnResourceRef { service: string; name: string; identifier: string }
+
+export interface SiteVideo {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  playlist: string;
+  date: string;
+  video: QdnResourceRef & { filename: string; size: number; mime: string; sha256: string };
+  poster: QdnResourceRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A file on QDN (service, name, identifier), on the web (url), or both. */
+export interface DownloadFile extends QdnResourceRef { url: string; filename: string; system: string; size: number; mime: string; sha256: string }
+export interface DownloadRelease { id: string; version: string; date: string; notes: string; files: DownloadFile[] }
+export interface DownloadProject { id: string; slug: string; title: string; description: string; releases: DownloadRelease[]; updatedAt: string }
+export interface DownloadBlock { source: 'site' | 'qdn'; item: string; name: string; identifier: string }
 
 export interface GalleryImage {
   service: string;

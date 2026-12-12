@@ -8,6 +8,8 @@ import type { AdminSection, CmsDataset, SectionsDocument, ViewerIdentity } from 
 import { SettingsPanel } from './admin/SettingsPanel';
 import { EditorPage } from './admin/EditorPage';
 import { GalleryAdmin } from './admin/GalleryAdmin';
+import { VideosAdmin } from './admin/VideosAdmin';
+import { DownloadsAdmin } from './admin/DownloadsAdmin';
 import { TaxonomyAdmin } from './admin/TaxonomyAdmin';
 import { AdminShell } from './admin/AdminShell';
 import { AdminDashboard } from './admin/AdminDashboard';
@@ -91,6 +93,10 @@ function EditorialAdmin(props: {
       onRefresh={props.onRefresh}
     />
   );
+  else if (section === 'videos' || section === 'downloads') {
+    const Screen = section === 'videos' ? VideosAdmin : DownloadsAdmin;
+    screen = <Screen key={section} identity={props.identity} name={props.qdnName} siteId={props.siteId} deployment={props.settingsConfig ? props.settingsConfig.deployment : undefined} onRefresh={props.onRefresh} />;
+  }
   else if (section === 'media') screen = <MediaLibrary identity={props.identity} name={props.qdnName} siteId={props.siteId} deployment={props.settingsConfig ? props.settingsConfig.deployment : undefined} dataset={props.dataset} galleries={props.galleries} onRefresh={props.onRefresh} />;
   else screen = <AdminDashboard dataset={props.dataset} loading={props.loading} identity={props.identity} onRefresh={props.onRefresh} />;
 

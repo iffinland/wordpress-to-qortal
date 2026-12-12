@@ -1,6 +1,7 @@
 import createDOMPurify from 'dompurify';
 import { sanitizeQortalHref } from './links.js';
-import { ATTACHMENT_DATA_ATTRIBUTES, metaFromElement } from './attachments.js';
+import { ATTACHMENT_DATA_ATTRIBUTES, attributesFromMeta, metaFromElement } from './attachments.js';
+import { DOWNLOAD_BLOCK_DATA_ATTRIBUTES, downloadBlockAttributes, downloadBlockFromElement } from './downloads.js';
 
 const ALLOWED_TAGS = [
   'a', 'abbr', 'b', 'blockquote', 'br', 'caption', 'cite', 'code', 'col', 'colgroup',
@@ -18,8 +19,8 @@ const ALLOWED_ATTR = [
   'label', 'loading', 'decoding', 'rel', 'target', 'role', 'aria-label',
   'aria-labelledby', 'aria-describedby', 'aria-hidden',
   // Attachment block metadata; postProcess keeps these only on a validated
-  // div[data-qms-attachment] and strips every other data-* attribute.
-  ...ATTACHMENT_DATA_ATTRIBUTES
+  // div[data-qms-attachment] or div[data-qms-downloads] and strips every other data-* attribute.
+  ...new Set([...ATTACHMENT_DATA_ATTRIBUTES, ...DOWNLOAD_BLOCK_DATA_ATTRIBUTES])
 ];
 
 const FORBID_TAGS = [
@@ -89,18 +90,16 @@ function postProcess(html, windowLike) {
       // Rebuild from validated metadata so nothing unexpected survives.
       for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
       element.setAttribute('class', 'qms-attachment qms-attachment--' + meta.kind);
-      element.setAttribute('data-qms-attachment', '1');
-      element.setAttribute('data-kind', meta.kind);
-      element.setAttribute('data-service', meta.service);
-      element.setAttribute('data-name', meta.name);
-      element.setAttribute('data-identifier', meta.identifier);
-      element.setAttribute('data-filename', meta.filename);
-      element.setAttribute('data-title', meta.title);
-      if (meta.mime) element.setAttribute('data-mime', meta.mime);
-      if (meta.size) element.setAttribute('data-size', String(meta.size));
-      if (meta.sha256) element.setAttribute('data-sha256', meta.sha256);
-      if (meta.poster) element.setAttribute('data-poster', meta.poster);
+      for (const [name, value] of Object.entries(attributesFromMeta(meta))) element.setAttribute(name, value);
       element.textContent = meta.title;
+      continue;
+    }
+    if (element.tagName.toLowerCase() === 'div' && element.hasAttribute('data-qms-downloads')) {
+      const block = downloadBlockFromElement(element);
+      if (!block) { element.remove(); continue; }
+      for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
+      for (const [name, value] of Object.entries(downloadBlockAttributes(block))) element.setAttribute(name, value);
+      element.textContent = 'Downloads';
       continue;
     }
     for (const attribute of Array.from(element.attributes)) {

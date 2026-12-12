@@ -160,13 +160,15 @@ export function normalizeAttachmentMeta(raw) {
     size: Number.isSafeInteger(size) && size >= 0 ? size : 0,
     sha256: /^[a-f0-9]{64}$/i.test(String(raw.sha256 || '')) ? String(raw.sha256).toLowerCase() : '',
     poster,
+    // The spoken version of the text: shown as "Listen to this article".
+    narration: kind === 'audio' && (raw.narration === true || raw.narration === '1'),
     preview: kind === 'text' || kind === 'document' ? previewFor(ext) : null
   };
 }
 
 export const ATTACHMENT_DATA_ATTRIBUTES = [
   'data-qms-attachment', 'data-kind', 'data-service', 'data-name', 'data-identifier',
-  'data-filename', 'data-title', 'data-mime', 'data-size', 'data-sha256', 'data-poster'
+  'data-filename', 'data-title', 'data-mime', 'data-size', 'data-sha256', 'data-poster', 'data-narration'
 ];
 
 export function metaFromElement(element) {
@@ -174,7 +176,7 @@ export function metaFromElement(element) {
   return normalizeAttachmentMeta({
     kind: get('kind'), service: get('service'), name: get('name'), identifier: get('identifier'),
     filename: get('filename'), title: get('title'), mime: get('mime'), size: get('size'),
-    sha256: get('sha256'), poster: get('poster')
+    sha256: get('sha256'), poster: get('poster'), narration: get('narration')
   });
 }
 
@@ -188,6 +190,7 @@ export function attributesFromMeta(meta) {
   if (meta.size) attrs['data-size'] = String(meta.size);
   if (meta.sha256) attrs['data-sha256'] = meta.sha256;
   if (meta.poster) attrs['data-poster'] = meta.poster;
+  if (meta.narration) attrs['data-narration'] = '1';
   return attrs;
 }
 

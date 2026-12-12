@@ -47,6 +47,7 @@ const state = vi.hoisted(() => {
     repo: {
       loadDataset: async () => api.dataset,
       loadGalleries: async () => ({ ok: true, catalog: { schema: 'qms-cms-gallery@1', version: 1, revision: 0, galleries: [] }, errors: [] }),
+      loadCatalogItems: async () => [],
       findPost: async (slug: string) => api.dataset.posts.find((item: any) => item.slug === slug) || null,
       findPage: async (slug: string) => api.dataset.pages.find((item: any) => item.slug === slug) || null,
       loadContent: async (item: any) => ({ title: item.title, html: '<p>' + item.title + ' body</p>', excerptHtml: '', media: [], modifiedAt: null, author: 'Owner' }),

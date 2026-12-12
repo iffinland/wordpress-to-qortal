@@ -70,6 +70,16 @@ describe('versioned site settings', () => {
     expect(readSettingsDocument({ ...document, version: 99 }).ok).toBe(false);
   });
 
+  it('keeps the listening switch when it is turned off', async () => {
+    const draft = defaultSettingsDraft(cmsConfig);
+    expect(draft.appearance.readAloud).toBe(true);
+    draft.appearance.readAloud = false;
+    const document = await buildSettingsDocument({ draft, baseRevision: 0, identity });
+    const merged = mergeSettingsIntoConfig(cmsConfig, readSettingsDocument(document).settings, {});
+    expect((merged.appearance as any).readAloud).toBe(false);
+    expect(defaultSettingsDraft(merged).appearance.readAloud).toBe(false);
+  });
+
   it('merges published settings over the build config while preserving admin/content fields', async () => {
     const draft = defaultSettingsDraft(cmsConfig);
     draft.site.title = 'Owner title';

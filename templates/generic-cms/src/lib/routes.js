@@ -44,6 +44,7 @@ export function parseHashRoute(hash = '') {
   }
   if (parts[0] === 'search') return { kind: 'search', query: query.get('q') || '' };
   if (parts[0] === 'gallery') return parts[1] ? { kind: 'gallery', slug: parts[1] } : { kind: 'gallery' };
+  if (parts[0] === 'videos') return parts[1] ? { kind: 'videos', slug: parts[1] } : { kind: 'videos' };
   if (parts[0] === 'admin') {
     if (!parts[1]) return { kind: 'admin' };
     const section = ADMIN_SECTIONS.includes(parts[1]) ? parts[1] : 'overview';
@@ -53,7 +54,7 @@ export function parseHashRoute(hash = '') {
 }
 
 /** Every administration screen; `taxonomy` is the former combined terms screen. */
-export const ADMIN_SECTIONS = ['authors', 'imports', 'settings', 'editor', 'post-new', 'pages', 'page-new', 'galleries', 'taxonomy', 'categories', 'tags', 'media', 'menus'];
+export const ADMIN_SECTIONS = ['authors', 'imports', 'settings', 'editor', 'post-new', 'pages', 'page-new', 'galleries', 'videos', 'downloads', 'taxonomy', 'categories', 'tags', 'media', 'menus'];
 
 function encode(value) {
   return encodeURIComponent(String(value));
@@ -97,6 +98,10 @@ export function galleryHref(slug = '') {
   return slug ? '#/gallery/' + encode(slug) : '#/gallery';
 }
 
+export function videoHref(slug = '') {
+  return slug ? '#/videos/' + encode(slug) : '#/videos';
+}
+
 export function routeKey(route) {
   if (!route) return 'none';
   if (route.kind === 'post' || route.kind === 'page') return route.kind + ':' + route.slug + (route.q ? ':' + route.q : '') + (route.kind === 'page' && route.page ? ':p' + route.page : '');
@@ -105,6 +110,7 @@ export function routeKey(route) {
   if (route.kind === 'search') return 'search:' + route.query;
   if (route.kind === 'posts') return 'posts:' + route.page;
   if (route.kind === 'gallery') return 'gallery:' + (route.slug || '');
+  if (route.kind === 'videos') return 'videos:' + (route.slug || '');
   if (route.kind === 'admin') return route.section && route.section !== 'overview' ? 'admin:' + route.section + ':' + (route.id || '') : 'admin';
   return route.kind;
 }

@@ -621,6 +621,7 @@ export async function loadGalleryCatalog(name) {
 export async function publishGalleryDraft({ identity, name, siteId, gallery, newImageCount, baseRevision, storage, now, extraResources = /** @type {any[]} */ ([]) }) {
   const remote = await loadGalleryCatalog(name);
   if (!remote.ok) return { ok: false, state: 'invalid-remote', message: 'Published galleries are invalid and were not overwritten: ' + remote.errors.join(' ') };
+  if (Number(baseRevision) > 0 && !Number(remote.catalog.revision)) return { ok: false, state: 'invalid-remote', message: 'The published galleries could not be read right now, so nothing was published. Try again in a moment.' };
   const validation = validateGalleryDraft(gallery, { newImages: new Array(Number(newImageCount) || 0) });
   if (!validation.ok) return { ok: false, state: 'invalid', message: validation.errors.join(' ') };
   const updated = upsertGallery(remote.catalog, gallery, { baseRevision, siteId, identity, now: now || Date.now() });

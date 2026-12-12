@@ -8,13 +8,14 @@ import { mergeOverlayCatalog, readOverlay } from './overlay.js';
 import { readSearchIndex } from './search.js';
 import { readSettingsDocument } from './settings.js';
 import { readGalleryCatalog } from './gallery.js';
+import { readCatalog } from './siteCatalog.js';
 import { readSections, applyAssignment } from './sections.js';
 import { readUnindexedPublisherContent, enrichCatalogPublisherItems } from './publisherContent.js';
 import { rewriteMediaUrls } from './media.js';
 import { createQdnResourceUrl } from './qortal.js';
 import { createSourceDenylist } from './excludedSources.js';
 
-const docIds = ['qms-cms-native-index','qms-cms-edit-overlay','qms-cms-search-index','qms-cms-galleries','qms-cms-sections',EDITOR_IMPORTS_ID];
+const docIds = ['qms-cms-native-index','qms-cms-edit-overlay','qms-cms-search-index','qms-cms-galleries','qms-cms-videos','qms-cms-downloads','qms-cms-sections',EDITOR_IMPORTS_ID];
 const stamp = (value) => Date.parse(value || '') || 0;
 function newest(a,b) { return stamp(a.time)-stamp(b.time) || a.name.localeCompare(b.name); }
 // Optional editorial documents may not hold back the first page for long.
@@ -339,6 +340,15 @@ export function withCollaboration(base,config,options,createBase) {
       await ensureStarted().members.promise;const own=await base.loadGalleries();const values=new Map((own.catalog?.galleries||[]).map(gallery=>[gallery.id,{gallery,time:gallery.updatedAt,name:siteName}]));
       for(const bundle of documents){const raw=bundle.docs['qms-cms-galleries'];if(!raw)continue;const read=readGalleryCatalog(raw);if(!read.ok)continue;for(const gallery of read.catalog.galleries){const value={gallery,time:gallery.updatedAt,name:bundle.name};if(!values.has(gallery.id)||newest(values.get(gallery.id),value)<0)values.set(gallery.id,value);}}
       return {...own,catalog:{...own.catalog,galleries:[...values.values()].map(v=>v.gallery)}};
+    },
+    /** One list from the owner and all coauthors; the newest form of an entry wins. */
+    async loadCatalogItems(kind){
+      const own=await base.loadCatalogItems(kind);
+      if(base.source==='fixture')return own;
+      await ensureStarted().members.promise;
+      const values=new Map(own.map(item=>[item.id,item]));
+      for(const bundle of documents)for(const item of readCatalog(kind,bundle.docs[kind.identifier]).items)if(!values.has(item.id)||stamp(item.updatedAt)>stamp(values.get(item.id).updatedAt))values.set(item.id,item);
+      return [...values.values()];
     },
     async loadSections(){
       await ensureStarted().members.promise;const own=await base.loadSections();let doc=own.doc;

@@ -11,7 +11,7 @@ export async function postSocialTarget(config, item) {
   if (!deployment.name) throw new Error('The published site identity is unavailable.');
   // A title/slug edit keeps engagement; another deployment or post never shares it.
   const key = await digest(JSON.stringify([deployment.service, deployment.name, deployment.identifier || 'default', config.site.id, item.id]));
-  return { key, url: buildSitePostUrl({ deployment, slug: item.slug }) };
+  return { key, url: buildSitePostUrl({ deployment, slug: item.slug, section: item.section || 'posts' }) };
 }
 
 function checked(result) {

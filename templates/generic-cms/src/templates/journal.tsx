@@ -331,7 +331,7 @@ export function JournalPost(props: TemplatePostProps) {
         {content.author ? <p className="journal-article__byline">By {content.author}</p> : null}
       </header>
       <div className="journal-article__body">
-        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
+        <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml listen html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
       </div>
       <JournalTerms dataset={props.dataset} item={item} />
       {props.previous || props.next ? (

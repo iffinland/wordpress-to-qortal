@@ -9,7 +9,7 @@ function Icon({ kind }: { kind: 'heart' | 'share' | 'comment' }) {
   </svg>;
 }
 
-export function PostQuickActions({ config, item, children }: { config: CmsTemplateConfig; item: CmsContentItem; children?: ReactNode }) {
+export function PostQuickActions({ config, item, noun = 'post', children }: { config: CmsTemplateConfig; item: CmsContentItem; noun?: 'post' | 'video'; children?: ReactNode }) {
   const [target, setTarget] = useState<{ key: string; url: string } | null>(null);
   const [likes, setLikes] = useState<number | null>(null);
   const [moreLikes, setMoreLikes] = useState(false);
@@ -75,13 +75,13 @@ export function PostQuickActions({ config, item, children }: { config: CmsTempla
     } catch (error) { if (active.current) setNotice(error instanceof Error ? error.message : 'The action failed.'); }
     finally { if (active.current) setBusy(false); }
   }
-  return <section className="post-social" aria-label="Post quick actions">
-    <div className="post-social__bar" role="group" aria-label="Post actions">
-      <button type="button" title="Like" aria-label="Like post" aria-pressed={liked} disabled={!bridge || !target || busy || liked} onClick={() => mutate('like')}><Icon kind="heart"/><span>{likes === null ? 'Like' : `${likes}${moreLikes ? '+' : ''}`}</span></button>
-      <button type="button" title="Share" aria-label="Share post" disabled={!target} onClick={async () => {
+  return <section className="post-social" aria-label={(noun === 'post' ? 'Post' : 'Video') + ' quick actions'}>
+    <div className="post-social__bar" role="group" aria-label={(noun === 'post' ? 'Post' : 'Video') + ' actions'}>
+      <button type="button" title="Like" aria-label={'Like ' + noun} aria-pressed={liked} disabled={!bridge || !target || busy || liked} onClick={() => mutate('like')}><Icon kind="heart"/><span>{likes === null ? 'Like' : `${likes}${moreLikes ? '+' : ''}`}</span></button>
+      <button type="button" title="Share" aria-label={'Share ' + noun} disabled={!target} onClick={async () => {
         if (!target) return;
-        try { await navigator.clipboard.writeText(target.url); setNotice('Post link copied.'); }
-        catch { setNotice('Copy this post link: ' + target.url); }
+        try { await navigator.clipboard.writeText(target.url); setNotice((noun === 'post' ? 'Post' : 'Video') + ' link copied.'); }
+        catch { setNotice('Copy this ' + noun + ' link: ' + target.url); }
       }}><Icon kind="share"/><span className="visually-hidden">Share</span></button>
       <button type="button" title="Comments" aria-label="Comments" aria-expanded={expanded} disabled={!target} onClick={() => { setExpanded(true); if (!expanded && bridge) void loadComments(); requestAnimationFrame(() => { panel.current?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); panel.current?.focus(); }); }}><Icon kind="comment"/><span className="visually-hidden">Comments</span></button>
     </div>
@@ -92,9 +92,9 @@ export function PostQuickActions({ config, item, children }: { config: CmsTempla
       catch { /* Keep the retry available. */ }
     }}>Retry likes</button></p>}
     {children}
-    {!bridge && <p className="muted">Open this post in Qortal Hub to like it or read and publish comments.</p>}
+    {!bridge && <p className="muted">Open this {noun} in Qortal Hub to like it or read and publish comments.</p>}
     {readError && <p role="alert">{readError} <button type="button" disabled={!bridge || loading} onClick={() => loadComments(offset)}>Retry comments</button></p>}
-    {expanded && <section ref={panel} tabIndex={-1} className="post-social__comments" aria-label="Post comments">
+    {expanded && <section ref={panel} tabIndex={-1} className="post-social__comments" aria-label={(noun === 'post' ? 'Post' : 'Video') + ' comments'}>
       <h2>Comments</h2>
       {loading && <p role="status">Loading comments…</p>}
       {bridge && !loading && !readError && !comments.length && <p>No comments found.</p>}

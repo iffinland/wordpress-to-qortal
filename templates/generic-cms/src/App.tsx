@@ -9,6 +9,10 @@ import { useCmsUpdate } from './lib/useCmsUpdate';
 // visitors never download it.
 const AdminPage = lazy(() => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })));
 import { GalleryPage } from './pages/GalleryPage';
+import { VideosPage } from './pages/VideosPage';
+import { SiteContext } from './components/SiteContext';
+import { VIDEOS } from './lib/videos.js';
+import { DOWNLOADS } from './lib/downloads.js';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { baseCmsConfig, loadRuntimeCmsConfig, templateVersion } from './config/cmsConfig';
 import { getSiteTemplate } from './templates/registry';
@@ -23,7 +27,7 @@ import { applyThemeToDocument, readStoredTheme, resolveThemeMode, writeStoredThe
 import { loadPublishedSettings, applyPublishedSettings } from './lib/authoring.js';
 import { removeTemplatePlaceholders } from './lib/settings.js';
 import { ownerCatalogNotices } from './lib/catalogNotices.js';
-import type { AppRoute, CmsContentItem, CmsDataset, Gallery, LoadedContent, SectionsDocument, ViewerIdentity } from './types';
+import type { AppRoute, CmsContentItem, CmsDataset, DownloadProject, Gallery, LoadedContent, SectionsDocument, SiteVideo, ViewerIdentity } from './types';
 
 function titleForRoute(route: AppRoute): string {
   if (route.kind === 'home') return '';
@@ -35,6 +39,7 @@ function titleForRoute(route: AppRoute): string {
   if (route.kind === 'archive') return 'Archive';
   if (route.kind === 'search') return 'Search';
   if (route.kind === 'gallery') return 'Galleries';
+  if (route.kind === 'videos') return 'Videos';
   if (route.kind === 'admin') return 'Admin';
   return 'Page not found';
 }
@@ -61,6 +66,8 @@ export function App() {
   const [reloadToken, setReloadToken] = useState(0);
   const [galleries, setGalleries] = useState<Gallery[]>([]);
   const [galleriesLoading, setGalleriesLoading] = useState(true);
+  const [videos, setVideos] = useState<SiteVideo[]>([]);
+  const [videosLoading, setVideosLoading] = useState(true);
   const [sections, setSections] = useState<SectionsDocument | null>(null);
   const [detailItem, setDetailItem] = useState<CmsContentItem | null>(null);
   const [detailContent, setDetailContent] = useState<LoadedContent | null>(null);
@@ -172,6 +179,33 @@ export function App() {
     }).catch(() => { if (!cancelled) { setGalleries([]); setGalleriesLoading(false); } });
     return () => { cancelled = true; };
   }, [repository, reloadToken, configReady]);
+
+  useEffect(() => {
+    if (!configReady) return;
+    let cancelled = false;
+    setVideosLoading(true);
+    Promise.resolve(repository.loadCatalogItems(VIDEOS)).then((items: SiteVideo[]) => { if (!cancelled) setVideos(items); })
+      .catch(() => { if (!cancelled) setVideos([]); })
+      .finally(() => { if (!cancelled) setVideosLoading(false); });
+    return () => { cancelled = true; };
+  }, [repository, reloadToken, configReady]);
+
+  // The downloads catalog is read once, and only when a page shows a download list.
+  const readAloud = !(effectiveConfig.appearance && (effectiveConfig.appearance as any).readAloud === false);
+  const siteContext = useMemo(() => {
+    let reading: Promise<DownloadProject[]> | null = null;
+    return {
+      siteName: hostedName,
+      readAloud,
+      loadDownloads: () => {
+        if (!reading) {
+          reading = Promise.resolve(repository.loadCatalogItems(DOWNLOADS)) as Promise<DownloadProject[]>;
+          reading.catch(() => { reading = null; });
+        }
+        return reading;
+      }
+    };
+  }, [hostedName, readAloud, repository, reloadToken]);
 
   useEffect(() => {
     if (!configReady) return;
@@ -296,6 +330,7 @@ export function App() {
     if (route.kind === 'archive') return <template.Archive dataset={dataset} year={route.year} month={route.month} page={route.page} />;
     if (route.kind === 'search') return <template.Search dataset={dataset} query={route.query} loadSearchIndex={() => repository.loadSearchIndex(false)} />;
     if (route.kind === 'gallery') return <GalleryPage galleries={galleries} catalogLoading={galleriesLoading} slug={route.slug} />;
+    if (route.kind === 'videos') return <VideosPage videos={videos} loading={videosLoading} slug={route.slug} config={effectiveConfig} />;
     if (route.kind === 'post') {
       const item = resolveBySlug(dataset.posts, route.slug);
       const related = previousAndNext(dataset.posts, item ? item.slug : route.slug);
@@ -338,7 +373,7 @@ export function App() {
   if (adminRequested) {
     // Administration is a full-screen workspace without the public header and footer.
     return (
-      <>
+      <SiteContext.Provider value={siteContext}>
       <Suspense fallback={<div className="page" aria-busy="true"><StateNotice state="loading" title="Loading administration..." /></div>}>
         <AdminPage
           dataset={dataset}
@@ -370,12 +405,12 @@ export function App() {
         />
       </Suspense>
       {updateDialog}
-      </>
+      </SiteContext.Provider>
     );
   }
 
   return (
-    <>
+    <SiteContext.Provider value={siteContext}>
     <Layout
       config={effectiveConfig}
       route={route}
@@ -386,6 +421,7 @@ export function App() {
       resolvedTheme={resolvedTheme}
       onThemeChange={(mode) => setThemeMode(mode)}
       hasGalleries={galleries.length > 0}
+      hasVideos={videos.length > 0}
       templateId={template.id}
       onConnectOwner={connectOwner}
       onRetryIdentity={retryIdentity}
@@ -417,7 +453,7 @@ export function App() {
       )}
     </Layout>
     {updateDialog}
-    </>
+    </SiteContext.Provider>
   );
 }
 

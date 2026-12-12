@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { NodeViewProps } from '@tiptap/react';
 import { AttachmentView, type AttachmentMeta } from '../../../components/AttachmentView';
+import { ListenPlayer } from '../../../components/ListenPlayer';
 import { normalizeAttachmentMeta } from '../../../lib/attachments.js';
 import { readFileBytes } from '../../../lib/mediaBytes.js';
 import { sha256Hex } from '../../../lib/qortal.js';
@@ -74,6 +75,12 @@ export function AttachmentCard(view: NodeViewProps) {
           <label>Display title
             <input value={String(view.node.attrs.title || '')} maxLength={120} placeholder={meta.title} onChange={(event) => view.updateAttributes({ title: event.target.value })} />
           </label>
+          {meta.kind === 'audio' ? (
+            <label className="checkbox-label">
+              <input type="checkbox" checked={meta.narration} onChange={(event) => view.updateAttributes({ narration: event.target.checked })} />
+              This is the spoken version of the text. Readers see "Listen to this article".
+            </label>
+          ) : null}
           {meta.kind === 'video' ? (
             <label>Poster image (optional, otherwise a frame from the video is used)
               <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={(event) => { void setPoster(event.target.files ? event.target.files[0] : undefined); event.target.value = ''; }} />
@@ -83,7 +90,9 @@ export function AttachmentCard(view: NodeViewProps) {
         </>
       )}
     >
-      <AttachmentView meta={meta as AttachmentMeta} localUrl={localUrl || undefined} localPosterUrl={localPosterUrl || undefined} />
+      {meta.narration
+        ? <ListenPlayer meta={meta as AttachmentMeta} localUrl={localUrl || undefined} />
+        : <AttachmentView meta={meta as AttachmentMeta} localUrl={localUrl || undefined} localPosterUrl={localPosterUrl || undefined} />}
     </BlockFrame>
   );
 }

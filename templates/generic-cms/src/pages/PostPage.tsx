@@ -78,7 +78,7 @@ export function PostPage(props: {
       </p>
 
       {image ? <img className="article-image" src={image} alt={item.title} loading="lazy" decoding="async" /> : null}
-      <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
+      <PostQuickActions key={item.id} config={props.config || cmsConfig} item={item}><ContentHtml listen html={content.html} highlightTerms={props.highlightTerms} /></PostQuickActions>
       {terms.categories.length > 0 || terms.tags.length > 0 ? (
         <footer className="article-terms">
           {terms.categories.length > 0 ? (
