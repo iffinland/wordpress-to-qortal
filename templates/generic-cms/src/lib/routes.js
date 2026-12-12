@@ -53,6 +53,12 @@ export function parseHashRoute(hash = '') {
   return { kind: 'not-found' };
 }
 
+/** "#/posts/my-post" from an address such as "index.html?identifier=x&go=posts/my-post", else "". */
+export function linkedRoute(search = '', hash = '') {
+  const go = new URLSearchParams(search).get('go') || '';
+  return go && !String(hash).startsWith('#/') ? '#/' + go.replace(/^[#/]+/, '') : '';
+}
+
 /** Every administration screen; `taxonomy` is the former combined terms screen. */
 export const ADMIN_SECTIONS = ['authors', 'imports', 'settings', 'editor', 'post-new', 'pages', 'page-new', 'galleries', 'videos', 'downloads', 'taxonomy', 'categories', 'tags', 'media', 'menus'];
 

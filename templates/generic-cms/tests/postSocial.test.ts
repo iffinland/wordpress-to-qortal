@@ -14,7 +14,7 @@ it('keeps engagement across slug edits, isolates deployments and uses a public Q
  expect((await postSocialTarget(config, { ...item, slug: 'renamed' })).key).toBe(original.key);
  for (const changed of [{ ...config, deployment: { ...config.deployment, name: 'Other Site' } }, { ...config, deployment: { ...config.deployment, identifier: 'other' } }, { ...config, site: { ...config.site, id: 'other' } }]) expect((await postSocialTarget(changed, item)).key).not.toBe(original.key);
  expect((await postSocialTarget(config, { ...item, id: 'post-43' })).key).not.toBe(original.key);
- expect(original.url).toBe('qortal://APP/My%20Site/?identifier=edition-2#/posts/hello%20world');
+ expect(original.url).toBe('qortal://APP/My%20Site/index.html?identifier=edition-2&go=posts%2Fhello%2520world');
 });
 it('requires a registered name owned by the connected account', async () => {
  request.mockResolvedValueOnce({ address: 'Q123', name: 'spoofed' }).mockResolvedValueOnce([{ name: 'Real Name' }]);

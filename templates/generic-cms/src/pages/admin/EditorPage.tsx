@@ -60,7 +60,7 @@ import {
   type CrossPublishSelections
 } from './editor/CrossPublishPanel';
 import type { CrossPublishPlanView, CrossPublishResultView } from './editor/ConfirmPublishPanel';
-import { buildCrossPublishPlan, buildSitePostUrl } from '../../lib/crossPublish/plan.js';
+import { buildCrossPublishPlan, buildSitePostUrl, buildSiteUrl } from '../../lib/crossPublish/plan.js';
 import { isQTubeEligibleVideo, QTUBE_PLAYABLE_EXTENSIONS } from '../../lib/crossPublish/qtube.js';
 import { resolveSubwireCover } from '../../lib/crossPublish/subwire.js';
 import { buildQuitterAnnouncement, QUITTER_TEXT_LIMIT } from '../../lib/crossPublish/quitter.js';
@@ -236,7 +236,8 @@ export function EditorPage(props: {
         postUrl: buildSitePostUrl({
           deployment: siteConfig.deployment,
           name: props.name,
-          slug: finalizeSlug(draft.slug || draft.title || '')
+          slug: finalizeSlug(draft.slug || draft.title || ''),
+          section: draft.type === 'page' ? 'pages' : 'posts'
         }),
         limit: QUITTER_TEXT_LIMIT
       }));
@@ -244,7 +245,7 @@ export function EditorPage(props: {
       setQuitterText('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft && draft.title, draft && draft.excerpt, draft && draft.slug, crossSelections.quitter, quitterTouched, props.name]);
+  }, [draft && draft.title, draft && draft.excerpt, draft && draft.slug, draft && draft.type, crossSelections.quitter, quitterTouched, props.name]);
 
   // Detect changed WordPress sources for every local edit. This is a read-only
   // comparison; it never publishes and never renames anything.
@@ -674,7 +675,8 @@ export function EditorPage(props: {
       siteId: props.siteId,
       siteTitle: siteConfig.site.title,
       publisherName: props.name,
-      postUrl: buildSitePostUrl({ deployment: siteConfig.deployment, name: props.name, slug: finalSlug }),
+      postUrl: buildSitePostUrl({ deployment: siteConfig.deployment, name: props.name, slug: finalSlug, section: draft.type === 'page' ? 'pages' : 'posts' }),
+      siteUrl: (route: string) => buildSiteUrl({ deployment: siteConfig.deployment, name: props.name, route }),
       video: videos[0] || null,
       videos,
       cover,

@@ -111,8 +111,8 @@ describe('optional cross-publication destinations in the post editor', () => {
 
     const textarea = await screen.findByLabelText('Quitter announcement text') as HTMLTextAreaElement;
     await waitFor(() => expect(textarea.value).toContain('New publication:'));
-    expect(textarea.value).toContain('qortal://APP/QortalDemo/#/posts/cms-existing');
-    fireEvent.change(textarea, { target: { value: 'My custom announcement with a link qortal://APP/QortalDemo/#/posts/cms-existing' } });
+    expect(textarea.value).toContain('qortal://APP/QortalDemo/index.html#/posts/cms-existing');
+    fireEvent.change(textarea, { target: { value: 'My custom announcement with a link qortal://APP/QortalDemo/index.html#/posts/cms-existing' } });
 
     const dialog = await openDialog();
     expect(within(dialog).getByText('Also publishing')).toBeTruthy();
@@ -131,7 +131,7 @@ describe('optional cross-publication destinations in the post editor', () => {
     expect(publishNative).toHaveBeenCalledTimes(1);
     const extra = publishNative.mock.calls[0][0].extraResources;
     expect(extra.map((entry: any) => entry.stage)).toEqual(['subwire', 'quitter', 'crosspost-record']);
-    expect(extra[1].document.text).toBe('My custom announcement with a link qortal://APP/QortalDemo/#/posts/cms-existing');
+    expect(extra[1].document.text).toBe('My custom announcement with a link qortal://APP/QortalDemo/index.html#/posts/cms-existing');
   });
 
   it('builds the announcement link from the effective runtime deployment', async () => {
@@ -142,7 +142,7 @@ describe('optional cross-publication destinations in the post editor', () => {
     });
     fireEvent.click(screen.getByLabelText('Publish to Quitter'));
     const textarea = await screen.findByLabelText('Quitter announcement text') as HTMLTextAreaElement;
-    await waitFor(() => expect(textarea.value).toContain('qortal://APP/QortalDemo/?identifier=qms-site#/posts/cms-existing'));
+    await waitFor(() => expect(textarea.value).toContain('qortal://APP/QortalDemo/index.html?identifier=qms-site&go=posts%2Fcms-existing'));
   });
 
   it('reports a failed destination separately while keeping the CMS post published', async () => {

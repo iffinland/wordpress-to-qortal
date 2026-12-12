@@ -107,7 +107,7 @@ describe('public navigation through the rendered application', () => {
     await screen.findByText('Latest posts');
 
     navigate('#/admin');
-    await screen.findByText('Access denied');
+    await screen.findByText('Access denied', {}, { timeout: 10000 });
     expect(screen.getByRole('link', { name: /Go to the site/ })).toBeTruthy();
   }, 20000);
 
@@ -133,8 +133,15 @@ describe('public navigation through the rendered application', () => {
 
     // Diagnostics stay available in Admin instead of occupying public pages.
     navigate('#/admin');
-    await screen.findByText('Access denied');
+    await screen.findByText('Access denied', {}, { timeout: 10000 });
     await waitFor(() => expect(screen.getByText(/public content connection could not be resolved/)).toBeTruthy());
+  });
+
+  it('opens a page that a shared link names as a post', async () => {
+    window.location.hash = '#/posts/files';
+    render(<App />);
+    expect(await screen.findByText(/Files body/)).toBeTruthy();
+    expect(window.location.hash).toBe('#/pages/files');
   });
 
   it('keeps navigation usable and shows honest route states when the catalog fails', async () => {

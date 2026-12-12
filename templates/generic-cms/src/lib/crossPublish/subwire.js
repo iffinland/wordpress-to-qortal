@@ -164,7 +164,9 @@ function renderNode(node, context) {
       return out ? out + '\n' : '';
     }
     case 'a': {
-      const href = safeUrl(node.getAttribute('href') || '');
+      const raw = node.getAttribute('href') || '';
+      // A link inside this site needs its full address in another app.
+      const href = safeUrl(raw.startsWith('#/') && context.siteUrl ? context.siteUrl(raw) : raw);
       const label = renderChildren(node, context).trim() || href;
       return href ? '[' + escapeLinkLabel(label) + '](' + href + ')' : label;
     }
@@ -209,7 +211,7 @@ export function markdownFromHtml(html, options = {}) {
     markdown = source.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   } else {
     const doc = new Parser.DOMParser().parseFromString('<body>' + source + '</body>', 'text/html');
-    markdown = renderChildren(doc.body, { preserve: false });
+    markdown = renderChildren(doc.body, { preserve: false, siteUrl: options.siteUrl });
   }
   const result = markdown
     .replace(/[ \t]+\n/g, '\n')
@@ -217,7 +219,7 @@ export function markdownFromHtml(html, options = {}) {
     .trim();
   const postUrl = safeUrl(options.postUrl);
   if (!postUrl) return result;
-  const backlink = '[Read this post on the original site](' + postUrl + ')';
+  const backlink = '[Read this ' + (options.noun || 'post') + ' on the original site](' + postUrl + ')';
   return (result ? result + '\n\n---\n\n' : '') + backlink;
 }
 

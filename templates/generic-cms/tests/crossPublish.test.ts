@@ -1,3 +1,4 @@
+import { linkedRoute } from '../src/lib/routes.js';
 import { describe, expect, it } from 'vitest';
 import {
   buildQappIdentifier,
@@ -33,7 +34,8 @@ import {
 } from '../src/lib/crossPublish/quitter.js';
 import {
   buildCrossPublishPlan,
-  buildSitePostUrl
+  buildSitePostUrl,
+  buildSiteUrl
 } from '../src/lib/crossPublish/plan.js';
 
 const SUBWIRE_PREFIX = '7l1NGsWiY0SgPb-FJVWQM-T60ZadsfPsbLTh-';
@@ -320,12 +322,36 @@ describe('cross-publication planning', () => {
     }))).rejects.toThrow(/characters/);
   });
 
-  it('builds a best-effort post deep link for APP and WEBSITE deployments', () => {
+  it('builds links that open in Subwire, Quitter and Hub for APP and WEBSITE deployments', () => {
     expect(buildSitePostUrl({ deployment: { service: 'APP', name: 'Some Owner', identifier: 'qms-site' }, name: 'x', slug: 'my-post' }))
-      .toBe('qortal://APP/Some%20Owner/?identifier=qms-site#/posts/my-post');
+      .toBe('qortal://APP/Some%20Owner/index.html?identifier=qms-site&go=posts%2Fmy-post');
     expect(buildSitePostUrl({ deployment: { service: 'WEBSITE', name: 'Owner', identifier: 'default' }, name: 'x', slug: 'my-post' }))
-      .toBe('qortal://WEBSITE/Owner/#/posts/my-post');
+      .toBe('qortal://WEBSITE/Owner/index.html#/posts/my-post');
     expect(buildSitePostUrl({ name: 'QortalDemo', slug: 'my-post' }))
-      .toBe('qortal://APP/QortalDemo/#/posts/my-post');
+      .toBe('qortal://APP/QortalDemo/index.html#/posts/my-post');
+    expect(buildSitePostUrl({ name: 'QortalDemo', slug: 'downloads', section: 'pages' }))
+      .toBe('qortal://APP/QortalDemo/index.html#/pages/downloads');
+    // The node's q-apps.js takes the part after the name for an identifier when it
+    // is empty once "#" and "?" are cut off.
+    for (const identifier of ['default', 'qms-site']) {
+      const part = buildSitePostUrl({ deployment: { service: 'APP', name: 'Owner', identifier }, slug: 'x' }).split('/')[4];
+      expect(part.split(/[#?]/)[0]).toBe('index.html');
+    }
+  });
+
+  it('finds the route of a link to a site with its own identifier', () => {
+    expect(linkedRoute('?go=posts%2Fmy-post&theme=dark&identifier=qms-site', '')).toBe('#/posts/my-post');
+    expect(linkedRoute('?go=posts%2Fmy-post', '#/archive')).toBe('');
+    expect(linkedRoute('?theme=dark', '')).toBe('');
+  });
+
+  it('gives links inside the text their full address and names a page a page', () => {
+    const markdown = markdownFromHtml('<p><a href="#/pages/files">Files</a></p>', {
+      postUrl: 'qortal://APP/Demo/index.html#/pages/news',
+      noun: 'page',
+      siteUrl: (route: string) => buildSiteUrl({ name: 'Demo', route })
+    });
+    expect(markdown).toContain('[Files](qortal://APP/Demo/index.html#/pages/files)');
+    expect(markdown).toContain('[Read this page on the original site](qortal://APP/Demo/index.html#/pages/news)');
   });
 });

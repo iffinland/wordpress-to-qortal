@@ -19,7 +19,7 @@ import { getSiteTemplate } from './templates/registry';
 import { useHashRoute } from './hooks/useHashRoute';
 import { previousAndNext } from './lib/archive.js';
 import { createCmsRepository } from './lib/repository.js';
-import { routeKey } from './lib/routes.js';
+import { pageHref, postHref, routeKey } from './lib/routes.js';
 import { tokenizeQuery } from './lib/search.js';
 import { resolveBySlug } from './lib/slug.js';
 import { clearCatalogReadCache, connectOwnerAccount, discoverHostedQdnName, revalidateViewerIdentity, resolveViewerIdentity } from './lib/qortal.js';
@@ -258,6 +258,15 @@ export function App() {
     })();
     return () => { cancelled = true; };
   }, [dataset, route.kind, route.kind === 'post' || route.kind === 'page' ? route.slug : '', detailRetry, repository, configReady]);
+
+  // Links already shared in other apps may name a page as a post.
+  useEffect(() => {
+    if (!dataset || dataset.loadingMore || (route.kind !== 'post' && route.kind !== 'page')) return;
+    const [own, other, href] = route.kind === 'post' ? [dataset.posts, dataset.pages, pageHref] as const : [dataset.pages, dataset.posts, postHref] as const;
+    if (resolveBySlug(own, route.slug)) return;
+    const found = resolveBySlug(other, route.slug);
+    if (found) window.location.replace(href(found.slug));
+  }, [dataset, route]);
 
   useEffect(() => {
     const label = titleForRoute(route);

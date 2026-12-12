@@ -67,28 +67,36 @@ export const EMPTY_CROSS_PUBLISH_SELECTIONS = Object.freeze({
 });
 
 /**
- * Best-effort deep link to a CMS post inside Qortal Hub.
+ * Full qortal:// address of a route of this site, for use in other apps.
  *
- * The CMS uses hash routing, so the post route is a fragment after the app
- * coordinate. Hub opens `qortal://APP/<name>/#/posts/<slug>` as the app root
- * with that fragment. A non-default app identifier is passed as the launcher's
- * `?identifier=` query. The generated Quitter text is editable precisely
- * because Hub builds differ in how much of the fragment they preserve.
+ * The part after the site name starts with "index.html", never with "#" or
+ * "?". An ordinary link in a Q-App goes through the node's q-apps.js, which
+ * asks whether the first part is a resource identifier. "#" is lost from that
+ * question, the node answers for the site itself, and the link then opens
+ * "?identifier=#" (404).
+ *
+ * With a non-default identifier the route goes into `go` (see
+ * openLinkedRoute): Hub reads everything after "?identifier=" as its value,
+ * and a fragment before it would hide the identifier from the node.
+ * @param {{ deployment?: any, name?: string, route?: string }} [options] route: "#/posts/my-post"
  */
-/**
- * @param {{ deployment?: any, name?: string, slug?: string, section?: 'posts' | 'videos' }} [options]
- */
-export function buildSitePostUrl(options = {}) {
-  const { deployment = null, name = '', slug = '', section = 'posts' } = options;
+export function buildSiteUrl({ deployment = null, name = '', route = '#/' } = {}) {
   const service = deployment && deployment.service === 'WEBSITE' ? 'WEBSITE' : 'APP';
   const siteName = (deployment && deployment.name) || name;
-  if (!siteName) throw new Error('The CMS site name is unknown, so a public post link cannot be built.');
-  const identifier = deployment && deployment.identifier && deployment.identifier !== 'default'
-    ? String(deployment.identifier)
-    : '';
-  const base = 'qortal://' + service + '/' + encodeURIComponent(siteName) + '/';
-  const query = identifier ? '?identifier=' + encodeURIComponent(identifier) : '';
-  return base + query + '#/' + section + '/' + encodeURIComponent(String(slug || ''));
+  if (!siteName) throw new Error('The CMS site name is unknown, so a public link cannot be built.');
+  const identifier = deployment && deployment.identifier && deployment.identifier !== 'default' ? String(deployment.identifier) : '';
+  const base = 'qortal://' + service + '/' + encodeURIComponent(siteName) + '/index.html';
+  return identifier
+    ? base + '?identifier=' + encodeURIComponent(identifier) + '&go=' + encodeURIComponent(route.replace(/^#\//, ''))
+    : base + route;
+}
+
+/**
+ * Address of one post, page or video of this site.
+ * @param {{ deployment?: any, name?: string, slug?: string, section?: 'posts' | 'pages' | 'videos' }} [options]
+ */
+export function buildSitePostUrl({ deployment = null, name = '', slug = '', section = 'posts' } = {}) {
+  return buildSiteUrl({ deployment, name, route: '#/' + section + '/' + encodeURIComponent(String(slug || '')) });
 }
 
 function defaultReadRemote(service, name, identifier) {
@@ -129,6 +137,7 @@ async function destinationReused({ service, name, identifier, document, readRemo
  * @param {string} input.siteTitle       site title (fallback cover)
  * @param {string} input.publisherName   QDN name written into Subwire/Quitter payloads
  * @param {string} input.postUrl         public CMS post URL for the announcement
+ * @param {(route: string) => string} [input.siteUrl] full address of a "#/" link inside the text
  * @param {any} input.video              { service, name, identifier, filename, mime, size }
  * @param {any[]} [input.videos]         every eligible video; overrides input.video when non-empty
  * @param {any} input.cover              Subwire cover { name, src, kind }
@@ -147,6 +156,7 @@ export async function buildCrossPublishPlan(input) {
     siteTitle = '',
     publisherName = '',
     postUrl = '',
+    siteUrl = undefined,
     video = null,
     videos: suppliedVideos = [],
     cover = null,
@@ -218,7 +228,7 @@ export async function buildCrossPublishPlan(input) {
   }
 
   if (selections.subwire) {
-    const markdown = markdownFromHtml(html, { postUrl });
+    const markdown = markdownFromHtml(html, { postUrl, siteUrl, noun: draft.type === 'page' ? 'page' : 'post' });
     if (!markdown) throw new Error('Subwire publication needs a non-empty post body.');
     const token = await stableToken(seedBase + '|subwire');
     const identifier = await subwireArticleIdentifier(token);
