@@ -27,6 +27,9 @@ async function start(t, { external = false } = {}) {
 
 test('preparation waits for a website that limits downloads and finishes by itself', async (t) => {
   const { e, workflow } = await start(t);
+  // The refusals count once when they arrive together and one by one on a slow
+  // machine, so allow a wait for each of the three.
+  e.handle.media.rateLimit = { ...FAST, maxWaits: 3 };
   const messages = [];
   const save = workflow.save.bind(workflow);
   workflow.save = (patch) => { if (patch.message) messages.push(patch.message); return save(patch); };
