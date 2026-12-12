@@ -164,7 +164,7 @@ Q-Tube, SubWire and Quitter content is public and permanent. SubWire Markdown dr
 
 ## Post quick actions — CMS 0.9.0-beta.3
 
-Every post in all eight presentation templates now has a compact Like, Share and Comments bar. Static pages and post lists do not get the bar.
+Every post in all eight presentation templates now has a compact Like, Share and Comments bar. Static pages and lists have only the Share button; likes and comments belong to posts and videos.
 
 - **Like:** connect an account with a registered Qortal name and approve the public DOCUMENT publication in Hub. Each name has one deterministic like resource per post; repeating the action cannot create an additional counted like for that name. The displayed count comes from readable QDN resources, not an optimistic increment. A `+` indicates a bounded lower count rather than a complete total.
 - **Share:** copies the complete Qortal post link, including a non-default APP/WEBSITE identifier. If clipboard access is unavailable, the link is displayed for manual copying.
