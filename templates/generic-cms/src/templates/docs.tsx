@@ -21,6 +21,7 @@ import type {
   TemplateSearchProps,
   TemplateArchiveProps
 } from './types';
+import { ShareLink } from '../components/ShareLink';
 
 interface GuideGroup {
   term: { id: string; name: string; slug: string; count?: number };
@@ -131,6 +132,7 @@ function GuideList(props: { dataset: CmsDataset; items: CmsContentItem[] }) {
               </p>
               <h3 className="docs-list__title"><a href={postHref(item.slug)}>{item.title}</a></h3>
               {item.excerpt ? <p className="docs-list__excerpt">{item.excerpt}</p> : null}
+              <ShareLink compact route={postHref(item.slug)} target={'“' + item.title + '”'} />
             </div>
           </li>
         );
@@ -426,6 +428,7 @@ export function DocsPage(props: TemplatePageProps) {
           <p className="docs-eyebrow">Page</p>
           <h1>{content.title || item.title}</h1>
           {content.modifiedAt ? <p className="docs-meta">Updated <time dateTime={content.modifiedAt}>{formatDate(content.modifiedAt)}</time></p> : null}
+          <ShareLink route={pageHref(item.slug)} target="this page" />
         </header>
         <div className="docs-article__body">
           <ContentHtml html={content.html} highlightTerms={props.highlightTerms} />

@@ -9,6 +9,7 @@ import { postsForSection } from '../lib/sections.js';
 import { pageHref } from '../lib/routes.js';
 import { cmsConfig } from '../config/cmsConfig';
 import type { CmsContentItem, CmsDataset, LoadedContent, SectionsDocument } from '../types';
+import { ShareLink } from '../components/ShareLink';
 
 export function PageView(props: {
   dataset: CmsDataset;
@@ -59,6 +60,7 @@ export function PageView(props: {
       <p className="eyebrow">Page</p>
       <h1>{props.content.title || props.item.title}</h1>
       {props.content.modifiedAt ? <p className="article-meta">Updated <time dateTime={props.content.modifiedAt}>{formatDate(props.content.modifiedAt)}</time></p> : null}
+      <ShareLink route={pageHref(props.item.slug)} target="this page" />
       <ContentHtml html={props.content.html} highlightTerms={props.highlightTerms} />
       {assigned.totalItems > 0 ? (
         <section className="section" aria-labelledby="page-posts-title">

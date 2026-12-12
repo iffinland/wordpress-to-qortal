@@ -109,3 +109,14 @@ select {
 .post-social__comments li { margin-block: 1rem; overflow-wrap: anywhere; }
 .post-social__text { white-space: pre-wrap; }
 .post-social__comments textarea { display: block; width: 100%; box-sizing: border-box; margin-block: .5rem; }
+
+/* Copy the address of a page, post, video or gallery. */
+.share-link { margin: .75rem 0; }
+.share-link button { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .6rem .9rem; color: var(--qms-text); background: var(--qms-surface); border: 1px solid var(--qms-border); border-radius: 999px; font: inherit; font-size: var(--qms-text-md); cursor: pointer; }
+.share-link button:hover { color: var(--qms-accent); border-color: currentColor; }
+.share-link--compact { margin: .35rem 0 0; }
+.share-link--compact button { gap: .35rem; min-height: 36px; padding: .3rem .7rem; font-size: var(--qms-text-sm); }
+.share-link--compact svg { width: 16px; height: 16px; }
+.share-link__manual { display: block; margin-top: .5rem; font-size: var(--qms-text-sm); }
+.share-link__manual input { display: block; width: 100%; box-sizing: border-box; }
+.site-share { display: flex; justify-content: center; padding: 0 1rem; }

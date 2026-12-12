@@ -23,7 +23,7 @@ const project: any = DOWNLOADS.normalize({ id: 'tool', title: 'Tool', releases: 
   { id: 'r1', version: '1.0.0', date: '2026-01-01', files: [{ service: 'FILE', name: 'Demo', identifier: 'old', filename: 'tool-1.deb' }] },
   { id: 'r2', version: '2.0.0', date: '2026-02-01', files: [{ service: 'FILE', name: 'Demo', identifier: 'new', filename: 'tool-2.deb', sha256: 'b'.repeat(64) }, { url: 'https://example.org/tool.dmg' }] }
 ] });
-const site = (more = {}) => ({ siteName: 'Demo', readAloud: true, loadDownloads: vi.fn(async () => [project]), ...more });
+const site = (more = {}) => ({ siteName: 'Demo', readAloud: true, loadDownloads: vi.fn(async () => [project]), shareUrl: () => '', ...more });
 const admin = { identity: { ...ownerIdentity, owner: true } as any, name: 'Demo', siteId: 'site', onRefresh: vi.fn() };
 
 beforeEach(() => {

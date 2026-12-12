@@ -10,9 +10,10 @@ import {
   searchIndexHref,
   SEARCH_REBUILD_HINT
 } from '../lib/search.js';
-import { searchHref } from '../lib/routes.js';
+import { pageHref, postHref, searchHref } from '../lib/routes.js';
 import { featuredImageUrlForItem } from '../lib/featuredImage.js';
 import type { CmsDataset } from '../types';
+import { ShareLink } from '../components/ShareLink';
 
 export type SearchIndexLoadResult = {
   ok: boolean;
@@ -166,6 +167,7 @@ export function SearchPage(props: {
                   </h2>
                   {entry.excerpt ? <p className="search-result__excerpt"><Highlight text={entry.excerpt} terms={terms} /></p> : null}
                   {snippet && snippet !== entry.excerpt ? <p className="search-result__snippet"><Highlight text={snippet} terms={terms} /></p> : null}
+                  <ShareLink compact route={entry.type === 'page' ? pageHref(entry.slug) : postHref(entry.slug)} target={'“' + entry.title + '”'} />
                 </li>
                 );
               })}

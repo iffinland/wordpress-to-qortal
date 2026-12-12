@@ -10,6 +10,7 @@ import { GroupChatPanel } from './GroupChatPanel';
 import { ThemeToggle } from './ThemeToggle';
 import { SiteFooter } from './SiteFooter';
 import { BackToTop } from './BackToTop';
+import { ShareLink } from './ShareLink';
 
 function isActive(href: string, route: AppRoute) {
   if (href === '#/' && route.kind === 'home') return true;
@@ -136,6 +137,9 @@ export function Layout(props: {
       <main id="main-content" className="site-main" tabIndex={-1}>
         {props.children}
       </main>
+      <div className="site-share">
+        <ShareLink key={routeKey} route={typeof window === 'undefined' ? '#/' : window.location.hash} target="this page" label="Share this page" />
+      </div>
       <SiteFooter config={props.config} />
       <BackToTop />
     </div>

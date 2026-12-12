@@ -11,6 +11,7 @@ import { formatDate } from '../lib/text.js';
 import { cmsConfig } from '../config/cmsConfig';
 import type { CmsContentItem, CmsDataset, CmsTerm } from '../types';
 import type { SiteTemplate, TemplateHomeProps, TemplatePostsProps, TemplateTermProps, TemplatePostProps, TemplatePageProps } from './types';
+import { ShareLink } from '../components/ShareLink';
 
 function categoryFor(dataset: CmsDataset, item: CmsContentItem): CmsTerm | null {
   if (!item.categoryIds || !item.categoryIds.length) return null;
@@ -51,6 +52,7 @@ export function PortfolioCard(props: { dataset: CmsDataset; item: CmsContentItem
         <ProjectMeta dataset={props.dataset} item={props.item} />
         <h3 className="portfolio-card__title"><a href={href}>{props.item.title}</a></h3>
         {props.item.excerpt ? <p className="portfolio-card__excerpt">{props.item.excerpt}</p> : null}
+        <ShareLink compact route={href} target={'“' + props.item.title + '”'} />
       </div>
     </article>
   );
@@ -379,6 +381,7 @@ export function PortfolioPage(props: TemplatePageProps) {
         <p className="portfolio-eyebrow">Page</p>
         <h1>{content.title || item.title}</h1>
         {content.modifiedAt ? <p className="portfolio-page__meta">Updated <time dateTime={content.modifiedAt}>{formatDate(content.modifiedAt)}</time></p> : null}
+        <ShareLink route={pageHref(item.slug)} target="this page" />
       </header>
       <div className="portfolio-page__body">
         <ContentHtml html={content.html} highlightTerms={props.highlightTerms} />

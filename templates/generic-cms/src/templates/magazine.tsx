@@ -11,6 +11,7 @@ import { formatDate } from '../lib/text.js';
 import { cmsConfig } from '../config/cmsConfig';
 import type { CmsContentItem, CmsDataset, CmsTerm } from '../types';
 import type { SiteTemplate, TemplateHomeProps, TemplatePostsProps, TemplateTermProps, TemplatePostProps, TemplatePageProps } from './types';
+import { ShareLink } from '../components/ShareLink';
 
 function itemHref(item: CmsContentItem): string {
   return item.type === 'page' ? pageHref(item.slug) : postHref(item.slug);
@@ -46,6 +47,7 @@ export function MagazineCard(props: { dataset: CmsDataset; item: CmsContentItem 
         <ItemMeta dataset={props.dataset} item={props.item} />
         <h3 className="magazine-card__title"><a href={href}>{props.item.title}</a></h3>
         {props.item.excerpt ? <p className="magazine-card__excerpt">{props.item.excerpt}</p> : null}
+        <ShareLink compact route={href} target={'“' + props.item.title + '”'} />
       </div>
     </article>
   );
@@ -68,6 +70,7 @@ export function MagazineHero(props: { dataset: CmsDataset; item: CmsContentItem 
         <h2 className="magazine-hero__title"><a href={href}>{props.item.title}</a></h2>
         {props.item.excerpt ? <p className="magazine-hero__excerpt">{props.item.excerpt}</p> : null}
         <a className="magazine-hero__cta" href={href}>Read the story</a>
+        <ShareLink compact route={href} target={'“' + props.item.title + '”'} />
       </div>
     </article>
   );
@@ -376,6 +379,7 @@ export function MagazinePage(props: TemplatePageProps) {
         <p className="magazine-kicker">Page</p>
         <h1>{content.title || item.title}</h1>
         {content.modifiedAt ? <p className="magazine-page__meta">Updated <time dateTime={content.modifiedAt}>{formatDate(content.modifiedAt)}</time></p> : null}
+        <ShareLink route={pageHref(item.slug)} target="this page" />
       </header>
       <div className="magazine-article__body magazine-page__body">
         <ContentHtml html={content.html} highlightTerms={props.highlightTerms} />

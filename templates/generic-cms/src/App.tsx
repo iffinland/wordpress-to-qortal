@@ -28,6 +28,7 @@ import { loadPublishedSettings, applyPublishedSettings } from './lib/authoring.j
 import { removeTemplatePlaceholders } from './lib/settings.js';
 import { ownerCatalogNotices } from './lib/catalogNotices.js';
 import type { AppRoute, CmsContentItem, CmsDataset, DownloadProject, Gallery, LoadedContent, SectionsDocument, SiteVideo, ViewerIdentity } from './types';
+import { siteShareUrl } from './lib/shareLink.js';
 
 function titleForRoute(route: AppRoute): string {
   if (route.kind === 'home') return '';
@@ -197,6 +198,7 @@ export function App() {
     return {
       siteName: hostedName,
       readAloud,
+      shareUrl: (route: string) => siteShareUrl(effectiveConfig, route),
       loadDownloads: () => {
         if (!reading) {
           reading = Promise.resolve(repository.loadCatalogItems(DOWNLOADS)) as Promise<DownloadProject[]>;

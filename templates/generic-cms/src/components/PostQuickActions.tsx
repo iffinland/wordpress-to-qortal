@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CmsContentItem, CmsTemplateConfig } from '../types';
+import { copyText } from '../lib/clipboard.js';
+import { ShareIcon } from './ShareLink';
 import { hasQortalBridge } from '../lib/qortal.js';
 import { countPostLikes, newCommentIdentifier, postSocialTarget, publishPostSocial, readSocialPage, socialAccount } from '../lib/postSocial.js';
 
-function Icon({ kind }: { kind: 'heart' | 'share' | 'comment' }) {
+function Icon({ kind }: { kind: 'heart' | 'comment' }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-    {kind === 'heart' ? <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /> : kind === 'comment' ? <path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-4.8A9 9 0 1 1 21 11.5Z" /> : <><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></>}
+    {kind === 'heart' ? <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" /> : <path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-4.8A9 9 0 1 1 21 11.5Z" />}
   </svg>;
 }
 
@@ -80,9 +82,8 @@ export function PostQuickActions({ config, item, noun = 'post', children }: { co
       <button type="button" title="Like" aria-label={'Like ' + noun} aria-pressed={liked} disabled={!bridge || !target || busy || liked} onClick={() => mutate('like')}><Icon kind="heart"/><span>{likes === null ? 'Like' : `${likes}${moreLikes ? '+' : ''}`}</span></button>
       <button type="button" title="Share" aria-label={'Share ' + noun} disabled={!target} onClick={async () => {
         if (!target) return;
-        try { await navigator.clipboard.writeText(target.url); setNotice((noun === 'post' ? 'Post' : 'Video') + ' link copied.'); }
-        catch { setNotice('Copy this ' + noun + ' link: ' + target.url); }
-      }}><Icon kind="share"/><span className="visually-hidden">Share</span></button>
+        setNotice(await copyText(target.url) ? (noun === 'post' ? 'Post' : 'Video') + ' link copied.' : 'Copy this ' + noun + ' link: ' + target.url);
+      }}><ShareIcon/><span>Share</span></button>
       <button type="button" title="Comments" aria-label="Comments" aria-expanded={expanded} disabled={!target} onClick={() => { setExpanded(true); if (!expanded && bridge) void loadComments(); requestAnimationFrame(() => { panel.current?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); panel.current?.focus(); }); }}><Icon kind="comment"/><span className="visually-hidden">Comments</span></button>
     </div>
     {notice && <p role="status" className="post-social__notice">{notice}</p>}

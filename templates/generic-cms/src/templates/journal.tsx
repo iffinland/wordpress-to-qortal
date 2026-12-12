@@ -12,6 +12,7 @@ import { formatDate, formatMonth } from '../lib/text.js';
 import { cmsConfig } from '../config/cmsConfig';
 import type { CmsContentItem, CmsDataset, CmsTerm } from '../types';
 import type { TemplateHomeProps, TemplatePostsProps, TemplateTermProps, TemplatePostProps, TemplatePageProps, TemplateArchiveProps } from './types';
+import { ShareLink } from '../components/ShareLink';
 
 function entryDate(item: CmsContentItem): string {
   return item.publishedAt || item.createdAt || '';
@@ -75,6 +76,7 @@ function JournalTimeline(props: { dataset: CmsDataset; items: CmsContentItem[] }
                       <EntryMeta dataset={props.dataset} item={item} />
                       <h5 className="journal-entry__title"><a href={postHref(item.slug)}>{item.title}</a></h5>
                       {item.excerpt ? <p className="journal-entry__excerpt">{item.excerpt}</p> : null}
+                      <ShareLink compact route={postHref(item.slug)} target={'“' + item.title + '”'} />
                     </div>
                   </li>
                 ))}
@@ -101,6 +103,7 @@ function RecentEntry(props: { dataset: CmsDataset; item: CmsContentItem }) {
         <h3><a href={postHref(props.item.slug)}>{props.item.title}</a></h3>
         {props.item.excerpt ? <p>{props.item.excerpt}</p> : null}
         <a className="journal-read-more" href={postHref(props.item.slug)}>Continue reading →</a>
+        <ShareLink compact route={postHref(props.item.slug)} target={'“' + props.item.title + '”'} />
       </div>
     </article>
   );
@@ -399,6 +402,7 @@ export function JournalPage(props: TemplatePageProps) {
         <p className="journal-eyebrow">Page</p>
         <h1>{content.title || item.title}</h1>
         {content.modifiedAt ? <p className="journal-meta">Updated <time dateTime={content.modifiedAt}>{formatDate(content.modifiedAt)}</time></p> : null}
+        <ShareLink route={pageHref(item.slug)} target="this page" />
       </header>
       <div className="journal-article__body">
         <ContentHtml html={content.html} highlightTerms={props.highlightTerms} />

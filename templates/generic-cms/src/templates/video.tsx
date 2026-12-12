@@ -13,6 +13,7 @@ import { createQdnResourceUrl } from '../lib/qortal.js';
 import { cmsConfig } from '../config/cmsConfig';
 import type { CmsContentItem, CmsDataset, CmsTerm } from '../types';
 import type { TemplateHomeProps, TemplatePostsProps, TemplateTermProps, TemplatePostProps, TemplatePageProps } from './types';
+import { ShareLink } from '../components/ShareLink';
 
 function categoryFor(dataset: CmsDataset, item: CmsContentItem): CmsTerm | null {
   if (!item.categoryIds || !item.categoryIds.length) return null;
@@ -41,6 +42,7 @@ function VideoCard(props: { dataset: CmsDataset; item: CmsContentItem }) {
         <h3 className="video-card__title"><a href={href}>{props.item.title}</a></h3>
         {props.item.excerpt ? <p className="video-card__excerpt">{props.item.excerpt}</p> : null}
         <span className="video-card__watch">Watch video →</span>
+        <ShareLink compact route={href} target={'“' + props.item.title + '”'} />
       </div>
     </article>
   );
@@ -397,6 +399,7 @@ export function VideoPage(props: TemplatePageProps) {
         <p className="video-eyebrow">Page</p>
         <h1>{content.title || item.title}</h1>
         {content.modifiedAt ? <p className="video-meta">Updated <time dateTime={content.modifiedAt}>{formatDate(content.modifiedAt)}</time></p> : null}
+        <ShareLink route={pageHref(item.slug)} target="this page" />
       </header>
       <div className="video-detail__body video-page__body">
         <ContentHtml html={content.html} highlightTerms={props.highlightTerms} />

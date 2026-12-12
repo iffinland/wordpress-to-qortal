@@ -13,6 +13,7 @@ import { formatDate } from '../lib/text.js';
 import { cmsConfig } from '../config/cmsConfig';
 import type { CmsContentItem, CmsDataset, CmsTerm } from '../types';
 import type { TemplateHomeProps, TemplatePostsProps, TemplateTermProps, TemplatePostProps, TemplatePageProps } from './types';
+import { ShareLink } from '../components/ShareLink';
 
 type LightboxImage = { src: string; alt: string } | null;
 
@@ -98,6 +99,7 @@ function GalleryCard(props: { dataset: CmsDataset; item: CmsContentItem; onOpen:
           {props.item.publishedAt ? <time dateTime={props.item.publishedAt}>{formatDate(props.item.publishedAt)}</time> : null}
         </p>
         <h3 className="gallery-card__title"><a href={href}>{props.item.title}</a></h3>
+        <ShareLink compact route={href} target={'“' + props.item.title + '”'} />
       </figcaption>
     </figure>
   );
@@ -471,6 +473,7 @@ export function GalleryPage(props: TemplatePageProps) {
         <p className="gallery-eyebrow">Page</p>
         <h1>{content.title || item.title}</h1>
         {content.modifiedAt ? <p className="gallery-meta">Updated <time dateTime={content.modifiedAt}>{formatDate(content.modifiedAt)}</time></p> : null}
+        <ShareLink route={pageHref(item.slug)} target="this page" />
       </header>
       <div className="gallery-article__body">
         <GalleryReading html={content.html} highlightTerms={props.highlightTerms} onOpen={lightbox.open} />

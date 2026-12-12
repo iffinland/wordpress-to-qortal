@@ -11,6 +11,7 @@ import { formatDate } from '../lib/text.js';
 import { cmsConfig } from '../config/cmsConfig';
 import type { CmsContentItem, CmsDataset, CmsTerm } from '../types';
 import type { TemplateHomeProps, TemplatePostsProps, TemplateTermProps, TemplatePostProps, TemplatePageProps } from './types';
+import { ShareLink } from '../components/ShareLink';
 
 interface ServiceEntry {
   key: string;
@@ -73,6 +74,7 @@ function BusinessProjectCard(props: { dataset: CmsDataset; item: CmsContentItem 
         </p>
         <h3><a href={postHref(props.item.slug)}>{props.item.title}</a></h3>
         {props.item.excerpt ? <p>{props.item.excerpt}</p> : null}
+        <ShareLink compact route={postHref(props.item.slug)} target={'“' + props.item.title + '”'} />
       </div>
     </article>
   );
@@ -413,6 +415,7 @@ export function BusinessPage(props: TemplatePageProps) {
         <h1>{content.title || item.title}</h1>
         {item.excerpt ? <p className="business-page__lead">{item.excerpt}</p> : null}
         {content.modifiedAt ? <p className="business-meta">Updated <time dateTime={content.modifiedAt}>{formatDate(content.modifiedAt)}</time></p> : null}
+        <ShareLink route={pageHref(item.slug)} target="this page" />
       </header>
 
       <div className={'business-page__layout' + (showContact ? ' business-page__layout--with-aside' : '')}>

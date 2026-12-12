@@ -3,6 +3,7 @@ import { formatDate } from '../lib/text.js';
 import type { CmsContentItem } from '../types';
 import { featuredImageUrlForItem } from '../lib/featuredImage.js';
 import type { CmsDataset } from '../types';
+import { ShareLink } from './ShareLink';
 
 export function PostCard(props: { item: CmsContentItem; dataset: CmsDataset; headingLevel?: 2 | 3 }) {
   const item = props.item;
@@ -23,6 +24,7 @@ export function PostCard(props: { item: CmsContentItem; dataset: CmsDataset; hea
           <p className="post-card__date"><time dateTime={item.publishedAt}>{formatDate(item.publishedAt)}</time></p>
         ) : null}
         {item.excerpt ? <p className="post-card__excerpt">{item.excerpt}</p> : null}
+        <ShareLink compact route={href} target={'“' + item.title + '”'} />
       </div>
     </article>
   );

@@ -3,6 +3,9 @@ import type { KeyboardEvent as ReactKeyboardEvent, TouchEvent as ReactTouchEvent
 import type { Gallery, GalleryImage } from '../types';
 import { createQdnResourceUrl } from '../lib/qortal.js';
 import { StateNotice } from '../components/StateNotice';
+import { ShareLink } from '../components/ShareLink';
+
+const galleryHref = (slug: string) => '#/gallery/' + encodeURIComponent(slug);
 
 function imageUrl(image: GalleryImage) {
   return createQdnResourceUrl(image.service, image.name, image.identifier);
@@ -218,6 +221,7 @@ export function GalleryPage(props: { galleries: Gallery[]; catalogLoading?: bool
         <p className="qms-gallery-back"><a href="#/gallery">← All galleries</a></p>
         <h1>{gallery.title}</h1>
         {gallery.description ? <p className="muted">{gallery.description}</p> : null}
+        <ShareLink route={galleryHref(gallery.slug)} target="this gallery" />
         <GallerySlider key={gallery.id} gallery={gallery} />
       </div>
     );
@@ -233,13 +237,14 @@ export function GalleryPage(props: { galleries: Gallery[]; catalogLoading?: bool
           const cover = gallery.images[0];
           return (
             <li key={gallery.id} className="qms-gallery-list__item">
-              <a className="qms-gallery-list__link" href={'#/gallery/' + encodeURIComponent(gallery.slug)}>
+              <a className="qms-gallery-list__link" href={galleryHref(gallery.slug)}>
                 <span className="qms-gallery-list__thumb">
                   {cover ? <img src={imageUrl(cover)} alt="" loading="lazy" /> : <span className="qms-gallery-list__empty" aria-hidden="true">▦</span>}
                 </span>
                 <span className="qms-gallery-list__title">{gallery.title}</span>
                 <span className="qms-gallery-list__count muted">{gallery.images.length} {gallery.images.length === 1 ? 'image' : 'images'}</span>
               </a>
+              <ShareLink compact route={galleryHref(gallery.slug)} target={'“' + gallery.title + '”'} />
             </li>
           );
         })}

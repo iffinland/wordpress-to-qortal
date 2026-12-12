@@ -10,6 +10,7 @@ import { descriptionHtml, filterVideos, playlistsOf } from '../lib/videos.js';
 import { videoHref } from '../lib/routes.js';
 import { refUrl } from '../lib/siteCatalog.js';
 import { formatDate } from '../lib/text.js';
+import { ShareLink } from '../components/ShareLink';
 
 const PAGE_SIZE = 12;
 
@@ -27,6 +28,7 @@ function VideoTile(props: { video: SiteVideo }) {
       </a>
       <p className="video-tile__meta">{[video.date ? formatDate(video.date) : '', video.playlist].filter(Boolean).join(' · ')}</p>
       {video.description ? <p className="video-tile__text">{video.description}</p> : null}
+      <ShareLink compact route={videoHref(video.slug)} target={'“' + video.title + '”'} />
     </li>
   );
 }
