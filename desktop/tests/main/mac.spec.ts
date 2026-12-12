@@ -75,7 +75,7 @@ describe('macOS credential storage', () => {
 
 describe('macOS paths, menu, updates and packaging', () => {
   it('keeps internal data in Application Support', () => {
-    const expected = path.join(os.homedir(), 'Library/Application Support/qortal-migration-studio');
+    const expected = path.posix.join(os.homedir(), 'Library/Application Support/qortal-migration-studio');
     expect(defaultDataRoot('darwin', {})).toBe(expected);
   });
 
@@ -99,6 +99,6 @@ describe('macOS paths, menu, updates and packaging', () => {
     const builder = await readFile(path.join(root, 'electron-builder.yml'), 'utf8');
     expect(builder).toContain('target: dmg');
     expect(builder).toContain('qortal-migration-studio-${version}-mac-arm64.${ext}');
-    expect(builder).toMatch(/identity: "-"\n\s+hardenedRuntime: false/);
+    expect(builder).toMatch(/identity: "-"\r?\n\s+hardenedRuntime: false/);
   });
 });
