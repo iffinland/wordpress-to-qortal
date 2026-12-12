@@ -64,7 +64,7 @@ export function registryFixture({ sequence = 3, versions = {}, components = ['de
   }
   return {
     schema: 'qms-update-registry@1',
-    registry: { service: 'DOCUMENT', name: 'developer iffi', identifier: 'qms-update-registry' },
+    registry: { service: 'DOCUMENT', name: 'QortalMigrationStudio', identifier: 'qms-update-registry' },
     product: 'Qortal Migration Studio',
     generatedAt,
     sequence,

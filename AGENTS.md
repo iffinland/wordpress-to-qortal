@@ -78,7 +78,7 @@ Temporary development worktrees are cleaned automatically only through
 
 ## QDN update registry
 
-- Existing identity: `DOCUMENT / developer iffi / qms-update-registry`, schema `qms-update-registry@1`.
+- Identity: `DOCUMENT / QortalMigrationStudio / qms-update-registry`, schema `qms-update-registry@1` (owner decision 2026-12-12). Until bundle v0.8.0-beta.11 the name was `developer iffi`; the first release with the new name is also announced once under the old one (docs/migration-studio/UPDATE-REGISTRY.md).
 - Never invent a second registry. Read the published registry before generating the next sequence.
 - Generated handoffs are owner-approval artifacts. Publishing to QDN and signing transactions are allowed only within the owner authorization in `/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/Claude/CLAUDE.md` section 2 (scope, spend limit, write log in `/home/iffi/ARENDUS-dAPPs/0.-DEVELOPMENT/reports/qdn-writes.md`); never modify Qortal settings.
 - Advertise only versions backed by verified GitHub release artifacts.

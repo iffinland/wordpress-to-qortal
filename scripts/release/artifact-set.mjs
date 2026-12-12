@@ -3,7 +3,6 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { artifactName } from './lib.mjs';
-import { stripPinnedRegistryIdentity } from './identity-scrub.mjs';
 
 /**
  * The three production artifacts every QMS release must ship. The names are
@@ -211,10 +210,9 @@ function inspectEntries(entries, kind, version) {
   const scripts = names.filter((name) => name.endsWith('.js'));
   if (scripts.length === 0) fail(errors, 'ZIP contains no JavaScript bundle.');
   const text = [html, ...scripts.map((name) => decodeText(entries[name]))].join('\n');
-  const scanText = stripPinnedRegistryIdentity(text);
 
   for (const rule of FORBIDDEN_CONTENT_MARKERS) {
-    if (rule.pattern.test(scanText)) fail(errors, 'Bundle contains ' + rule.message + '.');
+    if (rule.pattern.test(text)) fail(errors, 'Bundle contains ' + rule.message + '.');
   }
   if (!text.includes(version)) fail(errors, 'Bundle does not carry the release version ' + version + '.');
   if (kind === 'publisher') {

@@ -2,12 +2,13 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   createUpdateChecker,
+  REGISTRY_IDENTITY,
   parseRegistryDocument,
   type UpdateChecker,
   type UpdateCheckerState
 } from '../../../lib/update/registry.js';
 
-export const REGISTRY_PATH = '/arbitrary/DOCUMENT/developer%20iffi/qms-update-registry';
+export const REGISTRY_PATH = '/arbitrary/' + [REGISTRY_IDENTITY.service, REGISTRY_IDENTITY.name, REGISTRY_IDENTITY.identifier].map(encodeURIComponent).join('/');
 export const DEFAULT_UPDATE_NODE = 'http://localhost:12391';
 const CACHE_MAX_AGE_MS = 30 * 60 * 1000;
 const CACHE_STALE_MS = 7 * 24 * 60 * 60 * 1000;

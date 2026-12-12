@@ -226,7 +226,7 @@ npm run release:registry -- --tag=v<version> \
 ```
 
 The step verifies all public assets (exact size and SHA-256), validates the
-currently published `DOCUMENT/developer iffi/qms-update-registry`, changes only
+currently published `DOCUMENT/QortalMigrationStudio/qms-update-registry`, changes only
 components whose version increased, and writes
 `release/qms-update-registry.json`, `release/registry-diff.json` and
 `release/registry-publication.json`. If a registry change is needed it also

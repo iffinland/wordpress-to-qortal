@@ -177,7 +177,7 @@ export function Updates() {
             )}
 
             <h3>Update source</h3>
-            <p className="muted small">Qortal node serving DOCUMENT/developer iffi/qms-update-registry. HTTPS is required except for a loopback node.</p>
+            <p className="muted small">Qortal node serving DOCUMENT/QortalMigrationStudio/qms-update-registry. HTTPS is required except for a loopback node.</p>
             <div className="row wrap gap">
               <input className="update-link" value={nodeUrl} onChange={(event) => setNodeUrl(event.target.value)} aria-label="Update node URL" placeholder="https://node.example:12391" />
               <button type="button" className="ghost" disabled={busy || nodeUrl.trim() === savedNode} onClick={() => void saveNode()}>Save and check</button>

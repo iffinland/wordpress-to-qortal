@@ -7,9 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { zipSync } from 'fflate';
 import {
+  PREVIOUS_REGISTRY_IDENTITY,
   artifactRecordsFromManifest,
   buildRegistryDocument,
   buildRegistryHandoff,
+  parseRegistryFor,
   readPublishedRegistry,
   verifyPublicArtifacts
 } from '../../scripts/release/update-registry.mjs';
@@ -164,6 +166,36 @@ function withWindows(manifest, version) {
   }));
   return { ...manifest, artifacts: [manifest.artifacts[0], ...windows, ...manifest.artifacts.slice(1)] };
 }
+
+test('the first registry under the new name continues the old one, and the old name can be announced to older apps', async () => {
+  const release = releaseFixture();
+  const manifest = manifestFixture(release);
+  const artifacts = artifactRecordsFromManifest(release, manifest);
+  const at = new Date(COMMIT_TIME * 1000).toISOString();
+  const options = { release, manifest, artifacts, generatedAt: at, releaseDate: at, summary: 'Transition.' };
+  const old = buildRegistryDocument({ ...options, identity: PREVIOUS_REGISTRY_IDENTITY }).document;
+  assert.equal(old.registry.name, 'developer iffi');
+  old.sequence = 13;
+
+  // The apps trust only the new name; the release tool can still read the old one.
+  assert.equal(parseRegistryDocument(old).ok, false);
+  const current = parseRegistryFor(PREVIOUS_REGISTRY_IDENTITY, old);
+  assert.equal(current.ok, true, current.errors.join('; '));
+  assert.equal(parseRegistryFor(PREVIOUS_REGISTRY_IDENTITY, { ...old, registry: { ...old.registry, name: 'other name' } }).ok, false);
+
+  const next = buildRegistryDocument({ ...options, current: current.registry, continuesPreviousName: true });
+  assert.equal(next.changed, true);
+  assert.equal(next.document.sequence, 14);
+  assert.deepEqual(next.document.registry, { service: 'DOCUMENT', name: 'QortalMigrationStudio', identifier: 'qms-update-registry' });
+  assert.deepEqual(next.document.components, old.components);
+  assert.equal(parseRegistryDocument(next.document).ok, true);
+
+  for (const [identity, name] of [[undefined, 'QortalMigrationStudio'], [PREVIOUS_REGISTRY_IDENTITY, 'developer iffi']]) {
+    const handoff = buildRegistryHandoff({ documentBytes: Buffer.from('{}'), feePerResource: 0.01, createdAt: at, identity });
+    assert.equal(handoff.target.qdnName, name);
+    assert.equal(handoff.resources[0].name, name);
+  }
+});
 
 test('a macOS release announces the ZIP for mac-arm64 and how to allow the app, not the .dmg', () => {
   const first = build();

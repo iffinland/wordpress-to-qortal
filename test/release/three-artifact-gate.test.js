@@ -248,14 +248,14 @@ test('version mismatch between a ZIP bundle and the release descriptor fails', a
 test('the pinned public update-registry identity is allowed but an owner identity is not', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'qms-zip-'));
   const allied = qappFiles({ kind: 'cms' });
-  allied['assets/app.js'] += 'const REGISTRY={service:"DOCUMENT",name:"developer iffi",identifier:"qms-update-registry"};';
+  allied['assets/app.js'] += 'const REGISTRY={service:"DOCUMENT",name:"QortalMigrationStudio",identifier:"qms-update-registry"};';
   const allowedFile = path.join(root, 'allowed.zip');
   await writeZip(allowedFile, allied);
   const allowed = await inspectQappZip(allowedFile, { kind: 'cms', version: VERSION });
   assert.equal(allowed.ok, true, allowed.errors.join('; '));
 
   const owner = qappFiles({ kind: 'cms' });
-  owner['assets/app.js'] += 'const owner="developer iffi";';
+  owner['assets/app.js'] += 'const REGISTRY={service:"DOCUMENT",name:"developer iffi",identifier:"qms-update-registry"};';
   const blockedFile = path.join(root, 'owner.zip');
   await writeZip(blockedFile, owner);
   const blocked = await inspectQappZip(blockedFile, { kind: 'cms', version: VERSION });

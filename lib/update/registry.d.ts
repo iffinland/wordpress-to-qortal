@@ -4,7 +4,7 @@ export type UpdateStatus = 'idle' | 'checking' | 'up_to_date' | 'update_availabl
 
 export interface RegistryIdentity {
   service: 'DOCUMENT';
-  name: 'developer iffi';
+  name: 'QortalMigrationStudio';
   identifier: 'qms-update-registry';
 }
 

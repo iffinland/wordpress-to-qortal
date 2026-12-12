@@ -2,10 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { DesktopUpdates, validateUpdateNodeUrl } from '../../src/main/updates.js';
+import { REGISTRY_PATH, DesktopUpdates, validateUpdateNodeUrl } from '../../src/main/updates.js';
 import { registryFixture } from '../../../test/update/support/registry-fixture.js';
 
 const NOW = Date.parse('2026-11-05T06:00:00.000Z');
+
+it('reads the registry only from QortalMigrationStudio', () => {
+  expect(REGISTRY_PATH).toBe('/arbitrary/DOCUMENT/QortalMigrationStudio/qms-update-registry');
+});
 
 function registry() {
   return registryFixture({ versions: { desktop: '0.9.0-alpha.1' } });

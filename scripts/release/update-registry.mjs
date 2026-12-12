@@ -16,6 +16,7 @@
  * Usage:
  *   npm run release:registry -- --tag=v0.8.0-alpha.2 --node-url=http://127.0.0.1:12391
  *   npm run release:registry -- --verify-published --node-url=...
+ *   npm run release:registry -- --previous-name --tag=... (see PREVIOUS_REGISTRY_IDENTITY)
  *   npm run release:registry -- --registry-file=release/current-registry.json --skip-public-check
  */
 import { createHash } from 'node:crypto';
@@ -37,6 +38,12 @@ import { componentVersion } from './artifact-set.mjs';
 
 export const REGISTRY_PUBLICATION_SCHEMA = 'qms-update-registry-publication@1';
 export const REGISTRY_DIFF_SCHEMA = 'qms-update-registry-diff@1';
+/**
+ * The name that published the registry until bundle v0.8.0-beta.11. Apps up to
+ * that bundle read only this name, so the first release with the current name
+ * must be announced here too (--previous-name); otherwise they never learn of it.
+ */
+export const PREVIOUS_REGISTRY_IDENTITY = Object.freeze({ ...REGISTRY_IDENTITY, name: 'developer iffi' });
 const REPO = 'iffinland/wordpress-to-qortal';
 const DEFAULT_NODE = 'http://100.116.185.83:12391';
 const ZIP_MTIME = new Date('1980-01-01T00:00:00.000Z');
@@ -176,16 +183,32 @@ export function artifactRecordsFromManifest(release, manifest) {
   return records;
 }
 
+/** Validate a registry of either name. The apps' parser accepts the current name only. */
+export function parseRegistryFor(identity, input) {
+  if (identity.name === REGISTRY_IDENTITY.name) return parseRegistryDocument(input);
+  let raw;
+  try {
+    raw = typeof input === 'string' ? JSON.parse(input) : structuredClone(input);
+  } catch {
+    return parseRegistryDocument(input);
+  }
+  if (raw?.registry?.name !== identity.name) {
+    return { ok: false, errors: ['registry.registry.name must be "' + identity.name + '".'], registry: null };
+  }
+  raw.registry.name = REGISTRY_IDENTITY.name;
+  return parseRegistryDocument(raw);
+}
+
 function sameArtifacts(previous, next) {
   if (previous.length !== next.length) return false;
   return next.every((artifact) => previous.some((entry) => entry.platform === artifact.platform
     && entry.name === artifact.name && entry.bytes === artifact.bytes && entry.sha256 === artifact.sha256));
 }
 
-export function buildRegistryDocument({ release, manifest, artifacts, current = null, generatedAt, releaseDate, summary }) {
+export function buildRegistryDocument({ release, manifest, artifacts, current = null, generatedAt, releaseDate, summary, identity = REGISTRY_IDENTITY, continuesPreviousName = false }) {
   const tag = manifest.tag ?? release.releaseTag;
   const components = {};
-  let changed = false;
+  let changed = continuesPreviousName;
   const diff = {};
   for (const id of COMPONENT_IDS) {
     const version = release.components[id].version;
@@ -237,7 +260,7 @@ export function buildRegistryDocument({ release, manifest, artifacts, current = 
   }
   const document = {
     schema: REGISTRY_SCHEMA,
-    registry: { ...REGISTRY_IDENTITY },
+    registry: { ...identity },
     product: release.product,
     generatedAt,
     sequence: changed ? (current?.sequence ?? 0) + 1 : (current?.sequence ?? 1),
@@ -293,7 +316,7 @@ function handoffIds(payloadHash) {
   };
 }
 
-export function buildRegistryHandoff({ documentBytes, feePerResource, createdAt }) {
+export function buildRegistryHandoff({ documentBytes, feePerResource, createdAt, identity = REGISTRY_IDENTITY }) {
   const payloadHash = sha256Bytes(documentBytes);
   const ids = handoffIds(payloadHash);
   const estimate = {
@@ -314,14 +337,14 @@ export function buildRegistryHandoff({ documentBytes, feePerResource, createdAt 
     siteId: ids.siteId,
     siteNamespace: ids.siteNamespace,
     createdAt,
-    target: { qdnName: REGISTRY_IDENTITY.name, resourcePrefix: 'qms' },
+    target: { qdnName: identity.name, resourcePrefix: 'qms' },
     estimate,
     resources: [{
       id: ids.resourceId,
       kind: 'manifest',
-      service: REGISTRY_IDENTITY.service,
-      name: REGISTRY_IDENTITY.name,
-      identifier: REGISTRY_IDENTITY.identifier,
+      service: identity.service,
+      name: identity.name,
+      identifier: identity.identifier,
       relativePath: 'payload/document/qms-update-registry.json',
       contentType: 'application/json; charset=utf-8',
       bytes: documentBytes.length,
@@ -339,14 +362,14 @@ export function buildRegistryHandoff({ documentBytes, feePerResource, createdAt 
       siteId: ids.siteId,
       siteNamespace: ids.siteNamespace,
       createdAt,
-      target: { qdnName: REGISTRY_IDENTITY.name, resourcePrefix: 'qms' },
+      target: { qdnName: identity.name, resourcePrefix: 'qms' },
       estimate,
       resources: [{
         id: ids.resourceId,
         kind: 'manifest',
-        service: REGISTRY_IDENTITY.service,
-        name: REGISTRY_IDENTITY.name,
-        identifier: REGISTRY_IDENTITY.identifier,
+        service: identity.service,
+        name: identity.name,
+        identifier: identity.identifier,
         relativePath: 'payload/document/qms-update-registry.json',
         contentType: 'application/json; charset=utf-8',
         bytes: documentBytes.length,
@@ -367,10 +390,10 @@ function deterministicZip(files) {
   return Buffer.from(zipSync(entries, { level: 6, mtime: ZIP_MTIME }));
 }
 
-export async function readPublishedRegistry(nodeUrl, { fetchImpl = fetch } = {}) {
+export async function readPublishedRegistry(nodeUrl, { fetchImpl = fetch, identity = REGISTRY_IDENTITY } = {}) {
   const base = String(nodeUrl).replace(/\/+$/, '');
-  const url = base + '/arbitrary/DOCUMENT/' + encodeURIComponent(REGISTRY_IDENTITY.name) + '/' + encodeURIComponent(REGISTRY_IDENTITY.identifier) + '?encoding=base64';
-  const propertiesUrl = base + '/arbitrary/resource/properties/DOCUMENT/' + encodeURIComponent(REGISTRY_IDENTITY.name) + '/' + encodeURIComponent(REGISTRY_IDENTITY.identifier);
+  const url = base + '/arbitrary/DOCUMENT/' + encodeURIComponent(identity.name) + '/' + encodeURIComponent(identity.identifier) + '?encoding=base64';
+  const propertiesUrl = base + '/arbitrary/resource/properties/DOCUMENT/' + encodeURIComponent(identity.name) + '/' + encodeURIComponent(identity.identifier);
   const response = await fetchWithRetry(fetchImpl, url, { attempts: 2, timeoutMs: 15_000 });
   let properties = null;
   try {
@@ -416,6 +439,10 @@ async function run() {
   const skipPublicCheck = argv.includes('--skip-public-check');
   const verifyPublished = argv.includes('--verify-published');
   const outputDir = path.join(REPO_ROOT, 'release');
+  const previousName = argv.includes('--previous-name');
+  const identity = previousName ? PREVIOUS_REGISTRY_IDENTITY : REGISTRY_IDENTITY;
+  // Separate files, so the two handoffs of a transition release cannot be mixed up.
+  const suffix = previousName ? '-previous-name' : '';
 
   const release = await readJson(path.join(REPO_ROOT, 'qms-release.json'));
   if (release.schema !== 'qms-release@2') {
@@ -433,12 +460,12 @@ async function run() {
     const raw = await readFile(path.resolve(registryFile));
     published = { exists: true, bytes: raw, document: raw.toString('utf8'), properties: null, url: 'file:' + registryFile, status: 200 };
   } else {
-    published = await readPublishedRegistry(nodeUrl);
+    published = await readPublishedRegistry(nodeUrl, { identity });
   }
 
   let currentDocument = null;
   if (published.exists) {
-    const parsed = parseRegistryDocument(published.document);
+    const parsed = parseRegistryFor(identity, published.document);
     if (!parsed.ok) {
       if (verifyPublished) throw new Error('Published registry is invalid: ' + parsed.errors.join('; '));
       if (!argv.includes('--replace-invalid')) {
@@ -449,9 +476,21 @@ async function run() {
     }
   }
 
+  // The first registry under the current name continues the one under the
+  // previous name: same records, next sequence, same downgrade checks.
+  let continuesPreviousName = false;
+  if (!published.exists && !previousName && !verifyPublished) {
+    const previous = await readPublishedRegistry(nodeUrl, { identity: PREVIOUS_REGISTRY_IDENTITY });
+    if (!previous.exists) throw new Error('No registry is published under the current or the previous name.');
+    const parsed = parseRegistryFor(PREVIOUS_REGISTRY_IDENTITY, previous.document);
+    if (!parsed.ok) throw new Error('The registry under the previous name is malformed: ' + parsed.errors.join('; '));
+    currentDocument = parsed.registry;
+    continuesPreviousName = true;
+  }
+
   if (verifyPublished) {
     if (!currentDocument) throw new Error('No valid registry is published at ' + published.url);
-    const localPath = option(argv, 'file') ?? path.join(outputDir, 'qms-update-registry.json');
+    const localPath = option(argv, 'file') ?? path.join(outputDir, 'qms-update-registry' + suffix + '.json');
     const localBytes = await readFile(path.resolve(localPath));
     const localSha = sha256Bytes(localBytes);
     const remoteSha = sha256Bytes(published.bytes);
@@ -469,7 +508,7 @@ async function run() {
       components: Object.fromEntries(COMPONENT_IDS.map((id) => [id, currentDocument.components[id]?.version ?? null])),
       verifiedAt: new Date().toISOString()
     };
-    await writeJson(path.join(outputDir, 'registry-verification.json'), report);
+    await writeJson(path.join(outputDir, 'registry-verification' + suffix + '.json'), report);
     console.log(JSON.stringify(report, null, 2));
     if (!report.ok) process.exitCode = 1;
     return;
@@ -499,10 +538,12 @@ async function run() {
     current: currentDocument,
     generatedAt,
     releaseDate: generatedAt,
-    summary
+    summary,
+    identity,
+    continuesPreviousName
   });
   const documentBytes = canonicalBytes(built.document);
-  const parsedNext = parseRegistryDocument(built.document);
+  const parsedNext = parseRegistryFor(identity, built.document);
   if (!parsedNext.ok) throw new Error('Generated registry failed validation: ' + parsedNext.errors.join('; '));
 
   const publishedSha = published.exists ? sha256Bytes(published.bytes) : null;
@@ -512,11 +553,11 @@ async function run() {
   const diff = diffAgainstPublished(currentDocument, built.document, built.diff);
 
   await mkdir(outputDir, { recursive: true });
-  await writeFile(path.join(outputDir, 'qms-update-registry.json'), documentBytes);
-  await writeJson(path.join(outputDir, 'registry-diff.json'), diff);
+  await writeFile(path.join(outputDir, 'qms-update-registry' + suffix + '.json'), documentBytes);
+  await writeJson(path.join(outputDir, 'registry-diff' + suffix + '.json'), diff);
 
   const collision = {
-    resource: 'DOCUMENT/' + REGISTRY_IDENTITY.name + '/' + REGISTRY_IDENTITY.identifier,
+    resource: 'DOCUMENT/' + identity.name + '/' + identity.identifier,
     exists: published.exists,
     status: published.status,
     existingSha256: publishedSha,
@@ -534,7 +575,7 @@ async function run() {
       reason: alreadyPublished ? 'The published registry already matches the generated document.' : 'No component changed; the published registry stays authoritative.',
       tag,
       nodeUrl,
-      registry: { ...REGISTRY_IDENTITY, schema: REGISTRY_SCHEMA },
+      registry: { ...identity, schema: REGISTRY_SCHEMA },
       payload: { bytes: documentBytes.length, sha256: nextSha },
       sequence: built.document.sequence,
       components: Object.fromEntries(COMPONENT_IDS.map((id) => [id, built.document.components[id].version])),
@@ -545,14 +586,14 @@ async function run() {
       signingPerformed: false,
       generatedAt: new Date().toISOString()
     };
-    await assertNoChange(path.join(outputDir, 'registry-publication.json'), report);
+    await assertNoChange(path.join(outputDir, 'registry-publication' + suffix + '.json'), report);
     console.log(JSON.stringify(report, null, 2));
     return;
   }
 
   const fee = await unitFeeQort(nodeUrl);
   const handoff = buildRegistryHandoff({ documentBytes, feePerResource: fee.qort, createdAt: generatedAt });
-  const handoffDir = path.join(outputDir, 'registry-handoff');
+  const handoffDir = path.join(outputDir, 'registry-handoff' + suffix);
   const payloadPath = path.join(handoffDir, 'payload/document/qms-update-registry.json');
   await mkdir(path.dirname(payloadPath), { recursive: true });
   await writeFile(payloadPath, documentBytes);
@@ -563,7 +604,7 @@ async function run() {
     'handoff.json': await readFile(path.join(handoffDir, 'handoff.json')),
     'payload/document/qms-update-registry.json': documentBytes
   });
-  const zipPath = path.join(outputDir, 'qms-update-registry-handoff.zip');
+  const zipPath = path.join(outputDir, 'qms-update-registry-handoff' + suffix + '.zip');
   await writeFile(zipPath, zipBytes);
 
   const report = {
@@ -573,7 +614,7 @@ async function run() {
     alreadyPublished: false,
     tag,
     nodeUrl,
-    registry: { ...REGISTRY_IDENTITY, schema: REGISTRY_SCHEMA },
+    registry: { ...identity, schema: REGISTRY_SCHEMA },
     payload: {
       bytes: documentBytes.length,
       sha256: nextSha,
@@ -606,17 +647,17 @@ async function run() {
       steps: [
         'Download ' + path.relative(REPO_ROOT, zipPath).split(path.sep).join('/') + ' and verify its SHA-256.',
         'Open Qortal Hub and choose the Migration Publisher Q-App.',
-        'Select the handoff ZIP, confirm the target name "' + REGISTRY_IDENTITY.name + '", and review the single DOCUMENT/' + REGISTRY_IDENTITY.identifier + ' resource.',
+        'Select the handoff ZIP, confirm the target name "' + identity.name + '", and review the single DOCUMENT/' + identity.identifier + ' resource.',
         'Approve the publication in Hub. The Publisher verifies the exact read-back afterwards.',
-        'Run: npm run release:registry -- --verify-published --node-url=<node>'
+        'Run: npm run release:registry -- --verify-published' + (previousName ? ' --previous-name' : '') + ' --node-url=<node>'
       ],
       expectedPayloadSha256: nextSha,
       expectedFee: fee.qort + ' QORT',
-      expectedResource: 'DOCUMENT/' + REGISTRY_IDENTITY.name + '/' + REGISTRY_IDENTITY.identifier
+      expectedResource: 'DOCUMENT/' + identity.name + '/' + identity.identifier
     },
     generatedAt: new Date().toISOString()
   };
-  await writeJson(path.join(outputDir, 'registry-publication.json'), report);
+  await writeJson(path.join(outputDir, 'registry-publication' + suffix + '.json'), report);
   console.log(JSON.stringify(report, null, 2));
 }
 

@@ -9,19 +9,37 @@ applications.
 | Field | Value |
 | --- | --- |
 | Service | `DOCUMENT` |
-| Name | `developer iffi` |
+| Name | `QortalMigrationStudio` |
 | Identifier | `qms-update-registry` |
 | Schema | `qms-update-registry@1` |
-| Resource | `DOCUMENT/developer iffi/qms-update-registry` |
+| Resource | `DOCUMENT/QortalMigrationStudio/qms-update-registry` |
 
 The registry is public, read-only data. It contains no keys, credentials,
 wallet data or Qortal ownership claim. Applications pin the service, name,
 identifier and schema before trusting any field.
 
+## Change of the publishing name
+
+Until bundle `v0.8.0-beta.11` the registry was published by `developer iffi`, a
+test identity. Desktop up to 0.8.0-beta.12, Publisher up to 0.8.0-beta.3 and
+Generic CMS up to 0.9.0-beta.8 read only that name. The first release whose apps
+read `QortalMigrationStudio` is therefore announced under both names:
+
+1. `npm run release:registry -- --tag=<tag> --node-url=<node>` continues the old
+   registry under the new name (next sequence number, unchanged records kept).
+2. `npm run release:registry -- --previous-name --tag=<tag> --node-url=<node>`
+   prepares the last update under the old name, so older apps learn about the
+   release. Its files in `release/` have `-previous-name` in their names.
+
+The owner signs each handoff with the account that owns that name. Verify the
+second one with `--verify-published --previous-name`. Later releases use the new
+name only. The old resource stays on QDN. All three components need a new version
+in that release: the gate rejects an app that still contains the old name.
+
 Read-only node URL used by tooling:
 
 ```
-http://100.116.185.83:12391/arbitrary/DOCUMENT/developer%20iffi/qms-update-registry
+http://100.116.185.83:12391/arbitrary/DOCUMENT/QortalMigrationStudio/qms-update-registry
 ```
 
 ## Independent version model
@@ -58,7 +76,7 @@ bytes; if its bytes differ without a version bump, `release:registry` fails.
   "schema": "qms-update-registry@1",
   "registry": {
     "service": "DOCUMENT",
-    "name": "developer iffi",
+    "name": "QortalMigrationStudio",
     "identifier": "qms-update-registry"
   },
   "product": "Qortal Migration Studio",
@@ -182,12 +200,12 @@ and approved manually:
 1. Download `release/qms-update-registry-handoff.zip`; verify the SHA-256 in
    `release/registry-publication.json`.
 2. Open Qortal Hub and the Migration Publisher Q-App.
-3. Select the handoff ZIP. Confirm target name `developer iffi`, one resource:
-   `DOCUMENT/developer iffi/qms-update-registry`.
+3. Select the handoff ZIP. Confirm target name `QortalMigrationStudio`, one resource:
+   `DOCUMENT/QortalMigrationStudio/qms-update-registry`.
 4. Review the payload SHA-256 and the fee shown by Hub. The report records the
    read-only unit fee (currently 0.01 QORT per ARBITRARY resource) and the
    collision status. Hub's approval dialog is authoritative for the final fee.
-5. Approve with the owner account that controls `developer iffi`.
+5. Approve with the owner account that controls `QortalMigrationStudio`.
 6. Wait for the Publisher receipt and exact read-back, then verify:
 
 ```bash
