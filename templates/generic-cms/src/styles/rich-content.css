@@ -84,7 +84,6 @@
 
 .attach-notice { min-height: 1.4em; margin: var(--qms-space-2) 0; }
 .attach-notice--error { color: var(--qms-danger); }
-.publish-progress { margin: var(--qms-space-2) 0; padding-left: var(--qms-space-4); font-size: var(--qms-text-sm); }
 .qms-attachment { border: 1px dashed var(--qms-border); border-radius: var(--qms-radius); padding: var(--qms-space-3); margin: var(--qms-space-3) 0; overflow-wrap: anywhere; }
 
 /* Hydrated attachments (viewer). The card has its own frame. */

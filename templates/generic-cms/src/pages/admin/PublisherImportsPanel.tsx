@@ -4,6 +4,7 @@ import { discoverSiteContent } from '../../lib/contentDiscovery.js';
 import { EDITOR_IMPORTS_ID, IMPORTS_SCHEMA, readEditorDocument } from '../../lib/collaboration.js';
 import { publishJsonResource, quotePublication } from '../../lib/publish.js';
 import { ConfirmPublishDialog, type PublishPhase } from '../../components/ConfirmPublishDialog';
+import type { PublishRow } from '../../components/PublishProgress';
 import { storageScope, createScopedStorage } from '../../lib/storageScope.js';
 import { ScreenTitle } from './AdminShell';
 
@@ -16,6 +17,7 @@ export function PublisherImportsPanel({ identity, siteId, onRefresh }: { identit
   const [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<any>(null);
   const [phase, setPhase] = useState<PublishPhase>('confirm');
+  const [progress, setProgress] = useState<PublishRow[]>([]);
   const [fee, setFee] = useState('');
   const siteName = (identity as any).siteName || identity.qdnName;
 
@@ -46,7 +48,9 @@ export function PublisherImportsPanel({ identity, siteId, onRefresh }: { identit
   };
   const confirm = async () => {
     setPhase('publishing');
+    setProgress([]);
     const result: any = await publishJsonResource({
+      onProgress: setProgress,
       identity, name: identity.qdnName, identifier: EDITOR_IMPORTS_ID, document: plan,
       title: 'CMS Publisher import connections', description: 'Selected imported catalogs for ' + siteName,
       storage: createScopedStorage(localStorage, storageScope({ deployment: { name: siteName, service: 'WEBSITE', identifier: 'default' }, identity, siteId }))
@@ -91,7 +95,7 @@ export function PublisherImportsPanel({ identity, siteId, onRefresh }: { identit
         <button type="button" className="wpa-button-primary" disabled={busy} onClick={() => void review()}>Review import connections</button>
       </div>
       {plan ? (
-        <ConfirmPublishDialog title="Confirm Publisher import connections" phase={phase} statusMessage={message} onCancel={() => setPlan(null)} onClose={() => setPlan(null)} onConfirm={() => void confirm()}>
+        <ConfirmPublishDialog title="Confirm Publisher import connections" phase={phase} progress={progress} statusMessage={message} onCancel={() => setPlan(null)} onClose={() => setPlan(null)} onConfirm={() => void confirm()}>
           <p>Connect {plan.catalogs.length} catalog(s) published by {identity.qdnName}. {fee}</p>
         </ConfirmPublishDialog>
       ) : null}

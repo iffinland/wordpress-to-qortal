@@ -3,6 +3,7 @@ import type { ViewerIdentity } from '../../types';
 import { buildTeamChange, loadTeam, TEAM_ID } from '../../lib/collaboration.js';
 import { publishJsonResource, quotePublication } from '../../lib/publish.js';
 import { ConfirmPublishDialog, type PublishPhase } from '../../components/ConfirmPublishDialog';
+import type { PublishRow } from '../../components/PublishProgress';
 import { createScopedStorage, storageScope } from '../../lib/storageScope.js';
 import { ScreenTitle } from './AdminShell';
 
@@ -21,6 +22,7 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
   const [reset, setReset] = useState(false);
   const [plan, setPlan] = useState<any>(null);
   const [phase, setPhase] = useState<PublishPhase>('confirm');
+  const [progress, setProgress] = useState<PublishRow[]>([]);
   const [fee, setFee] = useState('');
   const siteName = (identity as any).siteName || identity.qdnName;
 
@@ -77,6 +79,7 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
 
   const publish = async () => {
     setPhase('publishing');
+    setProgress([]);
     const fresh: any = await loadTeam(siteName);
     if ((!fresh.ok && !(reset && fresh.resettable)) || (fresh.ok ? fresh.team.revision : fresh.previousRevision) !== current?.revision) {
       setPhase('error');
@@ -84,6 +87,7 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
       return;
     }
     const result: any = await publishJsonResource({
+      onProgress: setProgress,
       identity,
       name: siteName,
       identifier: TEAM_ID,
@@ -173,7 +177,7 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
         </div>
       )}
       {plan ? (
-        <ConfirmPublishDialog title="Confirm coauthor permissions" phase={phase} statusMessage={message} onConfirm={() => void publish()} onCancel={() => setPlan(null)} onClose={() => setPlan(null)}>
+        <ConfirmPublishDialog title="Confirm coauthor permissions" phase={phase} progress={progress} statusMessage={message} onConfirm={() => void publish()} onCancel={() => setPlan(null)} onClose={() => setPlan(null)}>
           <p>Publish revision {plan.revision} under {siteName}. Approved names: {plan.authors.map((author: any) => author.name).join(', ') || 'none'}.</p>
           <ul>{plan.authors.map((author: any) => <li key={author.name}>{author.name} · {author.address}</li>)}</ul>
           <p>{fee}</p>

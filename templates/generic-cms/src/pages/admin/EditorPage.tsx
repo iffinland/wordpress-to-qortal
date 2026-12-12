@@ -19,6 +19,8 @@ import { LeavePrompt } from './editor/LeavePrompt';
 import { ConfirmPublishPanel } from './editor/ConfirmPublishPanel';
 import { DeletePostDialog, type DeletePhase } from '../../components/DeletePostDialog';
 import type { PublishPhase } from '../../components/ConfirmPublishDialog';
+import type { PublishRow } from '../../components/PublishProgress';
+import { beginPublication, continueInBackground, runningPublication, STILL_CHECKING, useFinishedPublications } from '../../lib/publicationActivity';
 import { draftFromItem, fingerprintSource, resolveTerms, termNames, type QdnRefLike } from './editor/editorUtils';
 import {
   createDraft,
@@ -139,7 +141,7 @@ export function EditorPage(props: {
   const [preview, setPreview] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [fee, setFee] = useState('Checking node fee...');
-  const [state, setState] = useState<'idle' | 'publishing' | 'verified' | 'partial' | 'ambiguous' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'publishing' | 'verifying' | 'verified' | 'partial' | 'ambiguous' | 'failed'>('idle');
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
   const [advancedSlug, setAdvancedSlug] = useState(false);
@@ -150,7 +152,7 @@ export function EditorPage(props: {
   const initialAssignmentRef = useRef<{ slugs: string[]; hideFromHome: boolean }>({ slugs: [], hideFromHome: false });
   const attachmentStore = useMemo(() => createAttachmentStore(scope?.key || ''), [scope?.key]);
   const [attachmentPublication, setAttachmentPublication] = useState<any>(null);
-  const [progress, setProgress] = useState<Array<{ stage: string; identifier: string; state: string }>>([]);
+  const [progress, setProgress] = useState<PublishRow[]>([]);
   const [crossSelections, setCrossSelections] = useState<CrossPublishSelections>(() => emptyCrossPublishSelections());
   const [quitterText, setQuitterText] = useState('');
   const [quitterTouched, setQuitterTouched] = useState(false);
@@ -168,6 +170,11 @@ export function EditorPage(props: {
   const openedInitialRef = useRef(false);
 
   useUnsavedGuard(dirty);
+  // Leaving the screen (for example with the Back button) must not hide the outcome.
+  useEffect(() => () => {
+    draftContextRef.current = { id: '', scope: '' };
+    continueInBackground('posts');
+  }, []);
 
   const sectionsChanged = Boolean(draft && draft.type !== 'page' && !sameAssignment(assignment, initialAssignmentRef.current));
   const attachmentPlan = useMemo(() => {
@@ -194,8 +201,8 @@ export function EditorPage(props: {
     + attachmentResourceCount;
   const destinationResourceCount = (effectiveSelections.qtube ? qtubeVideos.length : 0)
     + (effectiveSelections.subwire ? 1 : 0)
-    + (effectiveSelections.quitter ? 1 : 0)
-    + (effectiveSelections.qtube || effectiveSelections.subwire || effectiveSelections.quitter ? 1 : 0);
+    // A new Quitter announcement is remembered in the sharing record.
+    + (effectiveSelections.quitter ? 2 : 0);
   const items = useMemo(() => (props.dataset ? [...props.dataset.posts, ...props.dataset.pages] : []), [props.dataset]);
   const nativePosts = useMemo(() => items.filter((item) => item.native && (!item.collaborationPublisher || item.collaborationPublisher === props.name)), [items]);
   const importedItems = useMemo(() => items.filter((item) => !item.native || (item.collaborationPublisher && item.collaborationPublisher !== props.name)), [items]);
@@ -213,6 +220,27 @@ export function EditorPage(props: {
     }).catch(() => setLoading(false));
     return () => { cancelled = true; };
   }, [props.name]);
+
+  // A check that ended after its window was closed changed the saved drafts
+  // and maybe the published lists, also when another editor started it.
+  const finishedChecks = useFinishedPublications('posts');
+  const seenChecks = useRef(finishedChecks);
+  useEffect(() => {
+    if (seenChecks.current === finishedChecks) return undefined;
+    seenChecks.current = finishedChecks;
+    if (scope) setDraftStore({ key: scope.key, drafts: readDrafts(localStorage, scope) });
+    let cancelled = false;
+    Promise.all([loadNativeIndex(props.name, props.siteId), loadOverlay(props.name)]).then(([native, overlayResult]) => {
+      if (cancelled) return;
+      if (native.ok) setRevision((value) => Math.max(value, Number(native.index.revision) || 0));
+      if (overlayResult.ok && Number(overlayResult.overlay.revision) > overlayRevision) {
+        setOverlay(overlayResult.overlay);
+        setOverlayRevision(Number(overlayResult.overlay.revision));
+      }
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishedChecks]);
 
   // Both publication paths write exactly three resources: content, the native
   // index or edit overlay, and the search index. A new local featured image is
@@ -331,15 +359,22 @@ export function EditorPage(props: {
     openDraftState(next);
   };
 
+  /** The published copy and the saved draft are about to change; opening either now would lose that. */
+  const isBeingChecked = (id: string) => {
+    if (!runningPublication('posts')?.ids.includes(String(id))) return false;
+    setMessage('This item was just published and is still being checked on QDN. You can edit it when the check is finished.');
+    return true;
+  };
+
   const editDraft = (id: string) => {
     const found = drafts.find((item) => item.id === id);
-    if (!found) return;
+    if (!found || isBeingChecked(id)) return;
     openDraftState(found);
   };
 
   const editPublished = async (id: string) => {
     const item = nativePosts.find((entry) => entry.id === id);
-    if (!item) return;
+    if (!item || isBeingChecked(id)) return;
     try {
       const content = await props.loadContent(item);
       const next = draftFromItem(item, content, revision, props.dataset);
@@ -383,7 +418,7 @@ export function EditorPage(props: {
    */
   const editImported = async (id: string) => {
     const item = importedItems.find((entry) => entry.id === id);
-    if (!item) return;
+    if (!item || isBeingChecked(id)) return;
     try {
       const existingEntry = findOverlayEntry(overlay, item);
       const sourceRef = item.sourceContentRef || item.contentRef;
@@ -689,6 +724,7 @@ export function EditorPage(props: {
 
   const requestPublish = async () => {
     if (!scope) { setState('failed'); setMessage('Verify the owner account before publishing.'); return; }
+    if (runningPublication('posts')) { setState('failed'); setMessage(STILL_CHECKING); return; }
     if (draft.featuredImagePending && !featuredBytes) {
       setState('failed');
       setMessage('The selected featured image is not available in this restored draft. Choose the image again, use the automatic image, or choose Publish without a featured image. Nothing was published.');
@@ -871,8 +907,25 @@ export function EditorPage(props: {
     const sectionsPayload = draft.type !== 'page' && !sameAssignment(assignment, initialAssignmentRef.current)
       ? { slugs: assignment.slugs, hideFromHome: assignment.hideFromHome, baseRevision: props.sections ? props.sections.revision : 0 }
       : undefined;
-    const result: any = draft.sourceKind === 'wordpress-overlay'
-      ? await publishOverlayDraft({
+    // From here on the owner may close the window and open something else.
+    // This publication then only touches the saved drafts, not the editor.
+    const job = beginPublication('posts', '“' + draft.title + '”', [draft.id, draft.remoteId, draft.sourceItemId]);
+    const stillOpen = () => draftContextRef.current.id === draft.id && draftContextRef.current.scope === (scope?.key || '');
+    const onProgress = (rows: PublishRow[], info?: { published: boolean }) => {
+      job.update(rows, info?.published);
+      if (!stillOpen()) return;
+      setProgress(rows);
+      if (info?.published) setState('verifying');
+    };
+    const saveOutcome = (next: any) => {
+      if (stillOpen()) { setDraft(next); setDirty(true); }
+      if (!scope) return;
+      const updated = upsertDraft(readDrafts(localStorage, scope), next);
+      if (draftContextRef.current.scope === scope.key) persistDrafts(updated);
+      else writeDrafts(localStorage, scope, updated);
+    };
+    const result: any = await (draft.sourceKind === 'wordpress-overlay'
+      ? publishOverlayDraft({
           identity: props.identity,
           name: props.name,
           siteId: props.siteId,
@@ -886,9 +939,9 @@ export function EditorPage(props: {
           timestamp,
           extraResources: mediaResources,
           sectionsAssignment: sectionsPayload,
-          onProgress: setProgress
+          onProgress
         })
-      : await publishNativePostDraft({
+      : publishNativePostDraft({
           identity: props.identity,
           name: props.name,
           siteId: props.siteId,
@@ -902,8 +955,8 @@ export function EditorPage(props: {
           timestamp,
           extraResources: mediaResources,
           sectionsAssignment: sectionsPayload,
-          onProgress: setProgress
-        });
+          onProgress
+        })).catch((error: unknown) => ({ ok: false, state: 'ambiguous', message: 'The publication ended unexpectedly. It was NOT resent. ' + (error instanceof Error ? error.message : String(error)) }));
     // Per-destination outcomes come from the batch's per-resource states. The
     // CMS post is judged separately: a failed optional destination must never
     // hide a verified CMS publication.
@@ -928,7 +981,8 @@ export function EditorPage(props: {
       ? cmsBatchRows.length > 0 && cmsBatchRows.every((row: any) => row.ok)
       : Boolean(result.ok);
     const destinationProblems = destinationRows.filter((row) => row.state !== 'success' && row.state !== 'reused');
-    if (crossPlan) {
+    const open = stillOpen();
+    if (open && crossPlan) {
       setCrossResults([
         {
           id: 'cms',
@@ -938,16 +992,16 @@ export function EditorPage(props: {
         },
         ...destinationRows
       ]);
-    } else {
+    } else if (open) {
       setCrossResults(null);
     }
 
-    if (cmsVerified && sectionsPayload) initialAssignmentRef.current = { slugs: [...assignment.slugs], hideFromHome: assignment.hideFromHome };
+    if (open && cmsVerified && sectionsPayload) initialAssignmentRef.current = { slugs: [...assignment.slugs], hideFromHome: assignment.hideFromHome };
     if (cmsVerified) {
       for (const meta of attachmentsInHtml(attachmentPublication.sourceHtml) as any[]) attachmentStore.delete(meta.identifier);
       for (const meta of attachmentsInHtml(html) as any[]) attachmentStore.delete(meta.identifier);
     }
-    if (cmsVerified && uploaded) {
+    if (open && cmsVerified && uploaded) {
       setFeaturedFile(null);
       setFeaturedBytes(null);
       setFeaturedMeta(null);
@@ -979,15 +1033,17 @@ export function EditorPage(props: {
         featuredImageSuppressed: featuredResolved.source === 'none',
         featuredImagePending: null
       };
-      persist(published);
-      savedRef.current = savedSnapshot(published);
-      setDirty(false);
+      saveOutcome(published);
+      if (open) {
+        savedRef.current = savedSnapshot(published);
+        setDirty(false);
+      }
       if (result.overlay) {
         setOverlay(result.overlay);
         setOverlayRevision(Number(result.overlay.revision) || 0);
       }
       if (result.index) setRevision(result.index.revision);
-      setState(destinationProblems.length === 0
+      if (open) setState(destinationProblems.length === 0
         ? 'verified'
         : destinationProblems.some((row) => row.state === 'ambiguous') ? 'ambiguous' : 'partial');
       const baseMessage = draft.sourceKind === 'wordpress-overlay'
@@ -997,13 +1053,16 @@ export function EditorPage(props: {
         ? ''
         : ' Destination results — ' + destinationRows.map((row) => row.label + ': ' + row.state).join('; ')
           + '. The CMS post is published; a retry targets the same destination coordinates and will not duplicate publications.';
-      setMessage(baseMessage + destinationMessage);
+      if (open) setMessage(baseMessage + destinationMessage);
+      job.finish(destinationProblems.length === 0, baseMessage + destinationMessage);
       props.onRefresh();
       return;
     }
     const publicationState = publicationStateForResult(result);
+    saveOutcome({ ...draft, publicationState, publicationMessage: result.message || '' });
+    job.finish(false, (result.message || 'Publishing failed.') + ' Open the draft and choose Publish again; what has arrived is not sent twice.');
+    if (!open) return;
     setState(publicationState === 'ambiguous' ? 'ambiguous' : publicationState === 'partial' ? 'partial' : 'failed');
-    persist({ ...draft, publicationState, publicationMessage: result.message || '' });
     setMessage(result.message || 'Publishing failed.');
   };
 
@@ -1043,6 +1102,7 @@ export function EditorPage(props: {
     deleteTimestamp.current = Date.now();
     const target = items.find((item) => String(item.id) === String(id));
     if (!target) return;
+    if (runningPublication('posts')) { setMessage(STILL_CHECKING); return; }
     setDeleteTarget(target);
     setDeletePhase('confirm');
     setDeleteMessage('');
@@ -1068,7 +1128,7 @@ export function EditorPage(props: {
       timestamp: deleteTimestamp.current,
       baseRevision: shared ? overlayRevision : revision,
       storage: createScopedStorage(localStorage, scope),
-      onProgress: setProgress
+      onProgress: (rows: PublishRow[]) => setProgress(rows)
     });
     if (result.index) setRevision(Number(result.index.revision) || revision);
     if (result.overlay) setOverlayRevision(Number(result.overlay.revision) || overlayRevision);
@@ -1105,7 +1165,18 @@ export function EditorPage(props: {
         locked: draft.slugLocked
       })
     : '';
+  // Everything is sent: the check goes on without the window, so leave the
+  // editor. The draft is updated when the check ends.
+  const closePublishWindow = () => {
+    setConfirming(false);
+    if (state !== 'verifying' || !continueInBackground('posts')) return;
+    setDraft(null);
+    setDirty(false);
+    setState('idle');
+    setMessage('');
+  };
   const publishPhase: PublishPhase = state === 'publishing' ? 'publishing'
+    : state === 'verifying' ? 'verifying'
     : state === 'verified' ? 'success'
     : state === 'partial' ? 'partial'
     : state === 'ambiguous' ? 'ambiguous'
@@ -1183,6 +1254,7 @@ export function EditorPage(props: {
 
       {!draft ? (
         <>
+          {message ? <p className="admin-message" role="status" aria-live="polite">{message}</p> : null}
           <PostsListTable
             contentType={props.contentType === 'page' ? 'page' : 'post'}
             dataset={props.dataset}
@@ -1338,7 +1410,7 @@ export function EditorPage(props: {
       {leavePrompt ? (
         <LeavePrompt
           onSaveAndLeave={() => { saveLocalDraft(); setLeavePrompt(false); setDraft(null); }}
-          onDiscard={() => { setLeavePrompt(false); setDraft(null); setDirty(false); }}
+          onDiscard={() => { setLeavePrompt(false); setDraft(null); setDirty(false); setMessage(''); }}
           onStay={() => setLeavePrompt(false)}
         />
       ) : null}
@@ -1348,6 +1420,7 @@ export function EditorPage(props: {
           item={deleteTarget}
           phase={deletePhase}
           message={deleteMessage}
+          progress={progress}
           onConfirm={confirmDelete}
           onClose={() => { if (deletePhase !== 'deleting') setDeleteTarget(null); }}
         />
@@ -1376,7 +1449,7 @@ export function EditorPage(props: {
           statusMessage={publishStatusMessage}
           onConfirm={publish}
           onCancel={() => { setConfirming(false); setCrossPlan(null); setPlanFee(''); }}
-          onClose={() => setConfirming(false)}
+          onClose={closePublishWindow}
         />
       ) : null}
     </section>

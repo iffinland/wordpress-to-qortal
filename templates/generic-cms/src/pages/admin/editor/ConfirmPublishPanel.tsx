@@ -1,4 +1,5 @@
 import { ConfirmPublishDialog, type PublishPhase } from '../../../components/ConfirmPublishDialog';
+import type { PublishRow } from '../../../components/PublishProgress';
 import { formatBytes } from '../../../lib/attachments.js';
 import { finalizeSlug } from '../../../lib/slug.js';
 import type { ViewerIdentity } from '../../../types';
@@ -34,15 +35,6 @@ const RESULT_TEXT: Record<CrossPublishResultView['state'], string> = {
   'not-sent': 'not sent'
 };
 
-const STAGE_TEXT: Record<string, string> = {
-  attachment: 'File', poster: 'Video cover', media: 'Image', content: 'Text', index: 'Post list', overlay: 'Edited post list', search: 'Search',
-  sections: 'Page assignments', qtube: 'Q-Tube', subwire: 'Subwire', quitter: 'Quitter', 'crosspost-record': 'Sharing record'
-};
-const STATE_TEXT: Record<string, string> = {
-  'not-sent': 'waiting', queued: 'waiting', verifying: 'sent, checking…', 'remote-verified': 'published', reused: 'already published',
-  ambiguous: 'sent, not confirmed yet', failed: 'not published', declined: 'declined in Qortal Hub'
-};
-
 export function ConfirmPublishPanel(props: {
   draft: any;
   name: string;
@@ -55,7 +47,7 @@ export function ConfirmPublishPanel(props: {
   featuredChoice: FeaturedImageChoice;
   fee: string;
   attachments?: Array<{ service: string; identifier: string; filename: string; size: number; poster: boolean }>;
-  progress?: Array<{ stage: string; identifier: string; state: string }>;
+  progress?: PublishRow[];
   sectionsChange?: { slugs: string[]; hideFromHome: boolean; revision: number } | null;
   crossPlan?: CrossPublishPlanView | null;
   crossResults?: CrossPublishResultView[] | null;
@@ -76,6 +68,19 @@ export function ConfirmPublishPanel(props: {
       onConfirm={props.onConfirm}
       onCancel={props.onCancel}
       onClose={props.onClose}
+      progress={props.progress}
+      result={props.crossResults && props.crossResults.length ? (
+        <section className="destination-results" aria-labelledby="destination-results-title">
+          <h4 id="destination-results-title">Results per destination</h4>
+          <ul aria-label="Results per destination">
+            {props.crossResults.map((entry) => (
+              <li key={entry.id} data-state={entry.state}>
+                <strong>{entry.label}</strong>: {RESULT_TEXT[entry.state]}{entry.message ? ' — ' + entry.message : ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     >
       <dl className="meta-grid">
         <div><dt>Title</dt><dd>{props.draft.title}</dd></div>
@@ -110,26 +115,6 @@ export function ConfirmPublishPanel(props: {
         <div><dt>Signer</dt><dd>{props.identity.address}</dd></div>
         {props.slugChanged ? <div><dt>Slug change</dt><dd>Old slug /{props.publishedSlug} becomes an alias; old content resource is kept.</dd></div> : null}
       </dl>
-      {props.progress && props.progress.length && props.phase !== 'confirm' ? (
-        <ul className="publish-progress" aria-label="Progress per resource">
-          {props.progress.map((item) => {
-            const file = props.attachments?.find((entry) => entry.identifier === item.identifier);
-            return <li key={item.stage + item.identifier}>{file ? file.filename : STAGE_TEXT[item.stage] || item.stage}: {STATE_TEXT[item.state] || item.state}</li>;
-          })}
-        </ul>
-      ) : null}
-      {props.crossResults && props.crossResults.length && props.phase !== 'confirm' ? (
-        <section className="destination-results" aria-labelledby="destination-results-title">
-          <h4 id="destination-results-title">Results per destination</h4>
-          <ul aria-label="Results per destination">
-            {props.crossResults.map((entry) => (
-              <li key={entry.id} data-state={entry.state}>
-                <strong>{entry.label}</strong>: {RESULT_TEXT[entry.state]}{entry.message ? ' — ' + entry.message : ''}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       <p className="muted">HTML is sanitized before publication. Ownership is revalidated immediately before each signature.</p>
     </ConfirmPublishDialog>
   );

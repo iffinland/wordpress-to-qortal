@@ -50,8 +50,81 @@
 .confirm-dialog__status[data-phase="ambiguous"] { border-left-color: var(--qms-warning); }
 .confirm-dialog__status[data-phase="error"] { border-left-color: var(--qms-danger); }
 
+.confirm-dialog__status[data-phase="verifying"] { border-left-color: var(--qms-accent); }
+
+.confirm-dialog__details {
+  margin-top: 0.9rem;
+}
+
+.confirm-dialog__details > summary {
+  cursor: pointer;
+  color: var(--qms-muted);
+}
+
 .confirm-dialog__actions {
   margin-top: 1rem;
+}
+
+/* Publishing progress: one total bar, then one row per resource. */
+.publish-status {
+  margin-top: 0.9rem;
+}
+
+.publish-status__summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.35rem;
+}
+
+.publish-bar {
+  height: 0.6rem;
+  overflow: hidden;
+  border: 1px solid var(--qms-border);
+  border-radius: 999px;
+  background: var(--qms-surface-alt);
+}
+
+.publish-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--qms-accent);
+  transition: width 0.3s ease;
+}
+
+.publish-progress {
+  max-height: 15rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--qms-text-sm);
+}
+
+.publish-progress li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 0.8rem;
+  padding: 0.3rem 0.15rem;
+  border-bottom: 1px solid var(--qms-border);
+}
+
+.publish-progress li:last-child { border-bottom: 0; }
+.publish-progress__name { overflow-wrap: anywhere; }
+.publish-progress__state { color: var(--qms-muted); }
+.publish-progress li .publish-bar { flex-basis: 100%; height: 0.35rem; }
+.publish-progress li[data-state="sending"] .publish-progress__state { color: var(--qms-text); }
+.publish-progress li[data-retry] .publish-progress__state,
+.publish-progress li[data-state="ambiguous"] .publish-progress__state { color: var(--qms-text); font-weight: 600; }
+.publish-progress li[data-state="failed"] .publish-progress__state,
+.publish-progress li[data-state="declined"] .publish-progress__state { color: var(--qms-danger); }
+
+.publication-activity__item .button { margin-top: 0.5rem; }
+.publication-activity__item[data-state="problem"] { border-left-color: var(--qms-warning); }
+
+@media (prefers-reduced-motion: reduce) {
+  .publish-bar > span { transition: none; }
 }
 
 /* Narrow screens: full-width bottom sheet with large touch targets. */
@@ -88,4 +161,6 @@
   .confirm-dialog__status {
     border: 1px solid CanvasText;
   }
+
+  .publish-bar > span { background: Highlight; forced-color-adjust: none; }
 }

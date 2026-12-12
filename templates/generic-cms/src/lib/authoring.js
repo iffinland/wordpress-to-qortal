@@ -118,7 +118,7 @@ export async function loadPublishedSettings(name) {
   return readSettingsDocument(payload);
 }
 
-export async function publishSettingsDraft({ identity, name, draft, baseRevision, storage, timestamp }) {
+export async function publishSettingsDraft({ identity, name, draft, baseRevision, storage, timestamp, onProgress = /** @type {any} */ (undefined) }) {
   const remotePayload = await fetchPublishedSettings(name);
   const remote = remotePayload ? readSettingsDocument(remotePayload) : { ok: true, settings: null };
   if (!remote.ok) return { ok: false, state: 'invalid-remote', message: 'Published settings are invalid and were not overwritten: ' + remote.errors.join(' ') };
@@ -127,7 +127,7 @@ export async function publishSettingsDraft({ identity, name, draft, baseRevision
   if (conflict.conflict) return { ok: false, state: 'conflict', message: conflict.message };
   const document = await buildSettingsDocument({ draft, baseRevision, identity, now: timestamp || Date.now() });
   const batch = await publishBatch({
-    identity, name, storage,
+    identity, name, storage, onProgress,
     resources: [{
       stage: 'settings', identifier: SITE_SETTINGS_IDENTIFIER, document,
       title: 'CMS site settings revision ' + document.revision,
@@ -618,7 +618,7 @@ export async function loadGalleryCatalog(name) {
   return readGalleryCatalog(payload);
 }
 
-export async function publishGalleryDraft({ identity, name, siteId, gallery, newImageCount, baseRevision, storage, now, extraResources = /** @type {any[]} */ ([]) }) {
+export async function publishGalleryDraft({ identity, name, siteId, gallery, newImageCount, baseRevision, storage, now, extraResources = /** @type {any[]} */ ([]), onProgress = /** @type {any} */ (undefined) }) {
   const remote = await loadGalleryCatalog(name);
   if (!remote.ok) return { ok: false, state: 'invalid-remote', message: 'Published galleries are invalid and were not overwritten: ' + remote.errors.join(' ') };
   if (Number(baseRevision) > 0 && !Number(remote.catalog.revision)) return { ok: false, state: 'invalid-remote', message: 'The published galleries could not be read right now, so nothing was published. Try again in a moment.' };
@@ -627,7 +627,7 @@ export async function publishGalleryDraft({ identity, name, siteId, gallery, new
   const updated = upsertGallery(remote.catalog, gallery, { baseRevision, siteId, identity, now: now || Date.now() });
   if (!updated.ok) return { ok: false, state: 'conflict', message: updated.message };
   const batch = await publishBatch({
-    identity, name, storage,
+    identity, name, storage, onProgress,
     resources: [
       ...(Array.isArray(extraResources) ? extraResources : []),
       {

@@ -9,6 +9,7 @@ import { publishedFileMatches, verifyPublishedFile } from './fileVerification.js
  */
 
 import {
+  fetchQdnBytes,
   fetchQdnResource,
   fetchUnitFee,
   getQdnResourceStatus,
@@ -20,6 +21,7 @@ import {
 } from './qortal.js';
 import { stableStringify, integrityOf } from './settings.js';
 import { readFileBytes } from './mediaBytes.js';
+import { applyPublishStatus, watchPublishStatus } from './publishStatus.js';
 
 const inFlight = new Map();
 export const PENDING_SCHEMA = 'qms-cms-publish-pending@1';
@@ -141,13 +143,17 @@ export async function publishJsonResource({
   description,
   force = false,
   storage,
-  verifyTimeoutMs = 60000
+  verifyTimeoutMs = 60000,
+  onProgress = /** @type {any} */ (undefined)
 }) {
   try { const item = await prepareEditorialItem(identity,name,{identifier,document}); identifier = item.identifier; document = item.document; }
   catch (error) { return {ok:false,state:'denied',message:error.message}; }
   const key = resourceKey(service, name, identifier);
   if (inFlight.has(key)) return { ok: false, state: 'in-flight', message: 'This resource is already being published in another action.' };
   inFlight.set(key, true);
+  let row = { stage: 'document', service, identifier, state: 'queued', label: title || '', size: 0, file: false, chunks: null, totalChunks: null, retry: false };
+  const report = (next) => { row = next; if (onProgress) { try { onProgress([row], { published: false }); } catch { /* UI callback only */ } } };
+  let stopWatching = () => undefined;
   try {
     const owner = await guardEditor(identity, name);
     const bytes = serialiseJsonDocument(document);
@@ -181,6 +187,10 @@ export async function publishJsonResource({
       submittedAt: new Date().toISOString(), owner: owner.address, title: title || ''
     });
 
+    report(row);
+    stopWatching = watchPublishStatus((status) => {
+      if (resourceKey(status.service, status.name, status.identifier) === key) report(applyPublishStatus(row, status));
+    });
     try {
       await publishQdnResource({
         service, name, identifier,
@@ -201,6 +211,8 @@ export async function publishJsonResource({
       };
     }
 
+    stopWatching();
+    report({ ...row, state: 'verifying', retry: false });
     const verification = await verifyPublishedBytes({ service, name, identifier, expectedBytes: bytes, timeoutMs: verifyTimeoutMs });
     if (!verification.ok) {
       return {
@@ -210,10 +222,12 @@ export async function publishJsonResource({
       };
     }
     clearPending(storage, key);
+    report({ ...row, state: 'remote-verified' });
     return { ok: true, state: 'remote-verified', sha256, verification, identity: owner, message: 'Published and verified byte-for-byte.' };
   } catch (error) {
     return { ok: false, state: error.code === 'not-owner' ? 'denied' : 'failed', message: error.message || String(error) };
   } finally {
+    stopWatching();
     inFlight.delete(key);
   }
 }
@@ -245,8 +259,14 @@ export async function publishJsonResource({
  * batch action (error before any approval or publish). It is never used after
  * a decline, a partial success or an ambiguous result.
  *
+ * The read-back of a resource starts as soon as Hub says that the node took it,
+ * while Hub is still sending the rest. onProgress(rows, { published }) reports
+ * every change; `published` turns true once Hub has sent everything and only
+ * the read-back is left, so the caller may let the owner close the window.
+ *
  * Per-resource states: remote-verified | reused | declined | failed | ambiguous
- * | not-sent.
+ * | not-sent; while running also queued | sending | verifying (sent, read-back
+ * in progress).
  */
 /** The node holds every part of the file. It builds the file (READY) only when somebody opens it. */
 const isComplete = (status) => Boolean(status) && (status.status === 'READY' || status.status === 'DOWNLOADED');
@@ -262,6 +282,28 @@ async function verifyReady({ service, name, identifier, timeoutMs }) {
   }
 }
 
+/**
+ * A pending record with other bytes blocks a new publication. It is settled
+ * when QDN holds exactly the bytes it describes. The new document may follow
+ * only when it was built on that one, that is when its revision is higher;
+ * otherwise the caller has to load the published state again.
+ * @returns {Promise<'unconfirmed' | 'settled' | 'reload'>}
+ */
+async function settleEarlierSubmission(storage, pending, document) {
+  let bytes;
+  try { bytes = await fetchQdnBytes(pending.service, pending.name, pending.identifier); } catch { return 'unconfirmed'; }
+  if (await sha256Hex(bytes) !== pending.sha256) return 'unconfirmed';
+  clearPending(storage, pending.key);
+  // A document without a revision, such as a post's text, is always written whole by its author.
+  if (document.revision == null) return 'settled';
+  try {
+    const earlier = JSON.parse(new TextDecoder().decode(bytes));
+    if (Number(document.revision) > Number(earlier.revision)) return 'settled';
+  } catch { /* not readable as a document */ }
+  return 'reload';
+}
+const RELOAD_MESSAGE = 'An earlier change has arrived on QDN in the meantime. Reload and publish again, so that nothing is overwritten. Nothing was sent.';
+
 async function verifyEntry(entry, name, timeoutMs) {
   if (entry.item.file && entry.item.verifyFileHash) return verifyPublishedFile({
     service: entry.service, name, identifier: entry.item.identifier, size: entry.size, sha256: entry.sha256,
@@ -269,6 +311,19 @@ async function verifyEntry(entry, name, timeoutMs) {
   });
   if (entry.item.file) return verifyReady({ service: entry.service, name, identifier: entry.item.identifier, timeoutMs: Math.max(timeoutMs, 120000) });
   return verifyPublishedBytes({ service: entry.service, name, identifier: entry.item.identifier, expectedBytes: entry.bytes, timeoutMs });
+}
+
+/** Run at most `limit` tasks at a time, in order. */
+function createLane(limit) {
+  let running = 0;
+  const waiting = [];
+  const next = () => {
+    if (running >= limit || !waiting.length) return;
+    running += 1;
+    const { task, resolve, reject } = waiting.shift();
+    task().then(resolve, reject).finally(() => { running -= 1; next(); });
+  };
+  return (task) => new Promise((resolve, reject) => { waiting.push({ task, resolve, reject }); next(); });
 }
 
 export async function publishBatch({ identity, name, resources, storage, verifyTimeoutMs = 60000, onProgress = undefined }) {
@@ -303,11 +358,23 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
     inFlight.set(key, true);
     held.push(key);
   }
-  const notify = () => { if (onProgress) { try { onProgress(results.map((entry) => ({ stage: entry.stage, identifier: entry.identifier, state: entry.state }))); } catch { /* UI callback only */ } } };
+  let published = false;
+  const notify = () => {
+    if (!onProgress) return;
+    try {
+      onProgress(results.map((entry, index) => ({
+        stage: entry.stage, service: entry.service, identifier: entry.identifier, state: entry.state,
+        label: String(resources[index].filename || resources[index].title || ''),
+        size: resources[index].file ? resources[index].file.size : 0, file: Boolean(resources[index].file),
+        chunks: entry.chunks ?? null, totalChunks: entry.totalChunks ?? null, retry: Boolean(entry.retry)
+      })), { published });
+    } catch { /* UI callback only */ }
+  };
   const results = resources.map((item, index) => ({
     stage: item.stage || item.identifier, service: item.service || 'DOCUMENT', identifier: item.identifier,
     key: keys[index], ok: false, state: 'not-sent', message: ''
   }));
+  let stopWatching = () => undefined;
   try {
     const owner = await guardEditor(identity, name);
     const prepared = [];
@@ -327,7 +394,12 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
           continue;
         }
       }
-      const pending = readPending(storage).find((candidate) => candidate.key === entry.key);
+      let pending = readPending(storage).find((candidate) => candidate.key === entry.key);
+      if (pending && pending.sha256 !== sha256 && item.document) {
+        const earlier = await settleEarlierSubmission(storage, pending, item.document);
+        if (earlier === 'reload') return { ok: false, state: 'conflict', identity: owner, results, message: RELOAD_MESSAGE };
+        if (earlier === 'settled') pending = undefined;
+      }
       if (pending) {
         if (pending.sha256 !== sha256) {
           return {
@@ -380,12 +452,38 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
     const totalFileBytes = prepared.reduce((sum, entry) => sum + (entry.item.file ? entry.size : 0), 0);
     let sent = null;
     let fallbackUsed = false;
+
+    // Small documents are read back side by side. A whole file that has to be
+    // downloaded again is checked alone, so it does not slow the upload more than needed.
+    const documentLane = createLane(4);
+    const fileLane = createLane(1);
+    const checks = new Map();
+    const check = (entry) => (entry.item.file && entry.item.verifyFileHash ? fileLane : documentLane)(() => verifyEntry(entry, name, verifyTimeoutMs))
+      .catch((error) => ({ ok: false, error: error && error.message ? error.message : String(error) }))
+      .then((verification) => {
+        if (verification.ok) {
+          clearPending(storage, entry.key);
+          Object.assign(results[entry.index], { ok: true, state: 'remote-verified', message: 'Published and verified byte-for-byte.', verification });
+          notify();
+        }
+        return verification;
+      });
+    const markUnconfirmed = (entry, message) => { results[entry.index].state = 'ambiguous'; results[entry.index].message = message; };
+    stopWatching = watchPublishStatus((status) => {
+      const entry = prepared.find((candidate) => candidate.key === resourceKey(status.service, status.name, status.identifier));
+      const row = entry && results[entry.index];
+      if (!row || (row.state !== 'queued' && row.state !== 'sending')) return;
+      Object.assign(row, applyPublishStatus(row, status));
+      if (status.processed && !fallbackUsed) checks.set(entry.index, check(entry));
+      notify();
+    });
     try {
       // Hub publishes sequentially (about 1 s between resources) after one approval;
       // large files need a longer request window than the default.
       sent = await publishQdnResources(prepared.map(toPayload), { timeoutMs: 300000 + Math.ceil(totalFileBytes / (1024 * 1024)) * 2000 });
     } catch (error) {
-      if (error && error.code === 'declined') {
+      // What the node already accepted cannot be a declined request.
+      if (error && error.code === 'declined' && checks.size === 0) {
         prepared.forEach((entry) => { clearPending(storage, entry.key); results[entry.index].state = 'declined'; results[entry.index].message = error.message || 'The signature request was declined.'; });
         return { ...finish(), state: 'declined', message: error.message || 'The signature request was declined.' };
       }
@@ -394,11 +492,15 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
       } else if (error && error.code === 'partial') {
         sent = { unsuccessful: error.unsuccessful || [] };
       } else {
-        prepared.forEach((entry) => {
-          results[entry.index].state = 'ambiguous';
-          results[entry.index].message = 'The batch request ended without a confirmed result. It was NOT resent. Verify the resource before retrying. ' + (error && error.message ? error.message : '');
-        });
-        return { ...finish(), state: 'ambiguous', message: 'The batch publish request ended without a confirmed result. Nothing was resent. Verify the resources before retrying. ' + (error && error.message ? error.message : '') };
+        const reason = error && error.message ? error.message : '';
+        await Promise.all(prepared.map(async (entry) => {
+          const early = checks.get(entry.index);
+          if (early && (await early).ok) return;
+          markUnconfirmed(entry, 'The batch request ended without a confirmed result. It was NOT resent. Verify the resource before retrying. ' + reason);
+        }));
+        notify();
+        if (results.every((entry) => entry.ok)) return finish();
+        return { ...finish(), state: 'ambiguous', message: 'The batch publish request ended without a confirmed result. Nothing was resent. Verify the resources before retrying. ' + reason };
       }
     }
 
@@ -408,6 +510,8 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
         try {
           if (identity?.role === 'coauthor') await guardEditor(identity,name);
           await publishQdnResource(toPayload(entry));
+          results[entry.index].state = 'verifying';
+          notify();
         } catch (error) {
           if (isDeclinedError(error)) {
             clearPending(storage, entry.key);
@@ -425,6 +529,7 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
         if (verification.ok) {
           clearPending(storage, entry.key);
           Object.assign(results[entry.index], { ok: true, state: 'remote-verified', message: 'Published and verified byte-for-byte.', verification });
+          notify();
         } else {
           results[entry.index].state = 'ambiguous';
           results[entry.index].message = 'Submitted, but exact QDN read-back did not match yet. It was NOT resent.';
@@ -435,30 +540,33 @@ export async function publishBatch({ identity, name, resources, storage, verifyT
       return { ...finish(), fallbackUsed: true };
     }
 
+    stopWatching();
     const unsuccessful = new Set(sent.unsuccessful || []);
-    prepared.forEach((entry) => { results[entry.index].state = unsuccessful.has(entry.item.identifier) ? 'failed' : 'verifying'; });
+    const unsent = (entry) => unsuccessful.has(entry.item.identifier) && !results[entry.index].ok;
+    prepared.forEach((entry) => {
+      const row = results[entry.index];
+      if (unsent(entry)) {
+        clearPending(storage, entry.key);
+        row.state = 'failed';
+        row.message = 'Qortal Hub reported that ' + entry.item.identifier + ' was not published.';
+      } else if (!row.ok) row.state = 'verifying';
+      row.retry = false;
+    });
+    published = !results.some((entry) => entry.state === 'failed');
     notify();
-    for (const entry of prepared) {
-      if (unsuccessful.has(entry.item.identifier)) {
-        clearPending(storage, entry.key);
-        results[entry.index].state = 'failed';
-        results[entry.index].message = 'Qortal Hub reported that ' + entry.item.identifier + ' was not published.';
-        continue;
-      }
-      const verification = await verifyEntry(entry, name, verifyTimeoutMs);
-      if (verification.ok) {
-        clearPending(storage, entry.key);
-        Object.assign(results[entry.index], { ok: true, state: 'remote-verified', message: 'Published and verified byte-for-byte.', verification });
-      } else {
-        results[entry.index].state = 'ambiguous';
-        results[entry.index].message = (entry.item.file ? 'The file ' + (entry.item.filename || entry.item.identifier) : 'The resource ' + entry.item.identifier) + ' was sent, but QDN has not confirmed it yet. It was NOT resent.';
-      }
+    await Promise.all(prepared.map(async (entry) => {
+      if (results[entry.index].state === 'failed') { await checks.get(entry.index); return; }
+      // A check that started early may have run out of time while Hub was still sending.
+      const early = checks.get(entry.index);
+      if ((early && (await early).ok) || (await check(entry)).ok) return;
+      markUnconfirmed(entry, (entry.item.file ? 'The file ' + (entry.item.filename || entry.item.identifier) : 'The resource ' + entry.item.identifier) + ' was sent, but QDN has not confirmed it yet. It was NOT resent.');
       notify();
-    }
+    }));
     return finish();
   } catch (error) {
     return { ok: false, state: error.code === 'not-owner' ? 'denied' : 'failed', message: error.message || String(error), results };
   } finally {
+    stopWatching();
     held.forEach((entry) => inFlight.delete(entry));
   }
 }

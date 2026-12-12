@@ -1,6 +1,6 @@
 import { StateNotice } from '../../../components/StateNotice';
 
-export type EditorPublishState = 'idle' | 'publishing' | 'verified' | 'partial' | 'ambiguous' | 'failed';
+export type EditorPublishState = 'idle' | 'publishing' | 'verifying' | 'verified' | 'partial' | 'ambiguous' | 'failed';
 
 export function PublishBar(props: {
   state: EditorPublishState;
@@ -20,7 +20,7 @@ export function PublishBar(props: {
         <button type="button" className="button button--ghost" onClick={props.onLeave}>← All posts</button>
         <button type="button" className="button button--ghost" onClick={props.onSaveDraft}>Save draft</button>
         <button type="button" className="button button--ghost" onClick={props.onPreview}>Preview</button>
-        <button type="button" className="button" onClick={props.onPublish} disabled={props.state === 'publishing'}>Publish post…</button>
+        <button type="button" className="button" onClick={props.onPublish} disabled={props.state === 'publishing' || props.state === 'verifying'}>Publish post…</button>
       </div>
       <p className="editor-source-kind" role="status">{props.sourceKindLabel}</p>
       {props.message && !props.dialogOpen ? <p className="admin-message" role="status" aria-live="polite">{props.message}</p> : null}
@@ -73,7 +73,7 @@ export function PublishBox(props: {
       </div>
       <div className="wpa-major-publishing">
         <button type="button" className="wpa-button-link" onClick={props.onLeave}>{props.isPage ? '← All pages' : '← All posts'}</button>
-        <button type="button" className="wpa-button-primary" onClick={props.onPublish} disabled={props.state === 'publishing'}>{props.isPage ? 'Publish page…' : 'Publish post…'}</button>
+        <button type="button" className="wpa-button-primary" onClick={props.onPublish} disabled={props.state === 'publishing' || props.state === 'verifying'}>{props.isPage ? 'Publish page…' : 'Publish post…'}</button>
       </div>
     </div>
   );

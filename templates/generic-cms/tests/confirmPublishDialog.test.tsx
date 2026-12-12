@@ -103,6 +103,7 @@ describe('ConfirmPublishDialog focus handling', () => {
 describe('ConfirmPublishDialog lifecycle status stays inside the dialog', () => {
   const cases: Array<[PublishPhase, string, 'alert' | 'status']> = [
     ['publishing', 'Publishing…', 'status'],
+    ['verifying', 'Published — checking', 'status'],
     ['success', 'Published and verified', 'status'],
     ['partial', 'Published, one step pending', 'status'],
     ['ambiguous', 'Publication unconfirmed', 'alert'],
@@ -115,7 +116,7 @@ describe('ConfirmPublishDialog lifecycle status stays inside the dialog', () => 
       fireEvent.click(screen.getByRole('button', { name: 'Open publish' }));
       const dialog = screen.getByRole('dialog', { name: heading });
       const status = within(dialog).getByRole(role);
-      expect(status.textContent).toContain(phase === 'publishing' ? 'Keep this window open' : 'Status text from the caller.');
+      expect(status.textContent).toContain(phase === 'publishing' ? 'Keep this window open' : phase === 'verifying' ? 'You can close this window' : 'Status text from the caller.');
       expect(within(dialog).getByText('Summary body')).toBeTruthy();
       expect(within(dialog).queryByRole('button', { name: 'Confirm publish' })).toBeNull();
       if (phase !== 'publishing') {

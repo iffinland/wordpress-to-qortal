@@ -174,9 +174,8 @@ export async function buildCrossPublishPlan(input) {
   const now = Number(timestamp) || Date.now();
   const postKey = String(draft.id || slug);
   const seedBase = String(siteId || '') + '|post:' + postKey;
-  const rawRecord = await readRemote('DOCUMENT', name, CROSSPOST_RECORD_IDENTIFIER);
-  const parsedRecord = readCrossPostRecord(rawRecord, siteId);
-  const record = parsedRecord.record;
+  const rawRecord = selections.quitter ? await readRemote('DOCUMENT', name, CROSSPOST_RECORD_IDENTIFIER) : null;
+  const { record } = readCrossPostRecord(rawRecord, siteId);
   const entries = [];
   const resources = [];
   const warnings = [];
@@ -316,24 +315,24 @@ export async function buildCrossPublishPlan(input) {
     }
   }
 
-  if (entries.length) {
-    const updated = mergeCrossPostRecord(record, {
-      postId: postKey,
-      qtube: entries.filter((entry) => entry.id.startsWith('qtube')).map((entry) => entry.identifier),
-      subwire: (entries.find((entry) => entry.id === 'subwire') || {}).identifier || null,
-      quitter: (entries.find((entry) => entry.id === 'quitter') || {}).identifier || null,
-      timestamp: now
+  // The record exists so that a post is announced on Quitter only once, even
+  // after the announcement itself was removed. Q-Tube and Subwire resources are
+  // always found by their fixed identifiers, so they alone need no extra write.
+  if (entries.some((entry) => entry.id === 'quitter' && !entry.reused)) {
+    resources.push({
+      stage: 'crosspost-record',
+      service: 'DOCUMENT',
+      identifier: CROSSPOST_RECORD_IDENTIFIER,
+      document: mergeCrossPostRecord(record, {
+        postId: postKey,
+        qtube: entries.filter((entry) => entry.id.startsWith('qtube')).map((entry) => entry.identifier),
+        subwire: (entries.find((entry) => entry.id === 'subwire') || {}).identifier || null,
+        quitter: (entries.find((entry) => entry.id === 'quitter') || {}).identifier || null,
+        timestamp: now
+      }),
+      title: 'Cross-post record for ' + name,
+      description: 'Which optional Q-Tube, Subwire and Quitter resources were published from this CMS site.'
     });
-    if (!isIdenticalRemote(rawRecord, updated)) {
-      resources.push({
-        stage: 'crosspost-record',
-        service: 'DOCUMENT',
-        identifier: CROSSPOST_RECORD_IDENTIFIER,
-        document: updated,
-        title: 'Cross-post record for ' + name,
-        description: 'Which optional Q-Tube, Subwire and Quitter resources were published from this CMS site.'
-      });
-    }
   }
 
   return { entries, resources, warnings, announcement, videoMoves };

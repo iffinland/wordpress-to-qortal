@@ -9,9 +9,10 @@ export function CatalogDialog(props: { admin: ReturnType<typeof useCatalogAdmin<
       title={admin.plan.title}
       phase={admin.phase}
       statusMessage={admin.status}
+      progress={admin.progress}
       onConfirm={() => { void admin.confirm(props.onDone); }}
       onCancel={admin.close}
-      onClose={admin.close}
+      onClose={() => admin.leave(props.onDone)}
     >
       <ul>{admin.plan.summary.map((line) => <li key={line}>{line}</li>)}</ul>
       <p>Published by <strong>{props.name}</strong>. Network fee: {admin.fee}</p>

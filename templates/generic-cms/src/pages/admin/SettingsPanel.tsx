@@ -8,6 +8,7 @@ import { completeMenu, hiddenAfterEdit } from '../../lib/menu.js';
 import { NavigationEditor } from './NavigationEditor';
 import { StateNotice } from '../../components/StateNotice';
 import { ConfirmPublishDialog, type PublishPhase } from '../../components/ConfirmPublishDialog';
+import type { PublishRow } from '../../components/PublishProgress';
 import { createScopedStorage, scopedKey, storageScope } from '../../lib/storageScope.js';
 import { TEMPLATE_OPTIONS } from '../../lib/template.js';
 
@@ -70,6 +71,7 @@ export function SettingsPanel(props: {
   const [confirming, setConfirming] = useState(false);
   const [fee, setFee] = useState('Checking node fee...');
   const [previewing, setPreviewing] = useState(false);
+  const [progress, setProgress] = useState<PublishRow[]>([]);
   const [publishTimestamp, setPublishTimestamp] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
@@ -126,6 +128,7 @@ export function SettingsPanel(props: {
   const publish = async () => {
     // The dialog stays open: progress and the result are shown inside it.
     setState('publishing');
+    setProgress([]);
     setMessage('Waiting for Qortal Hub approval...');
     const timestamp = publishTimestamp || Date.now();
     setPublishTimestamp(timestamp);
@@ -135,7 +138,8 @@ export function SettingsPanel(props: {
       draft,
       baseRevision: remoteRevision,
       storage: createScopedStorage(localStorage, scope),
-      timestamp
+      timestamp,
+      onProgress: setProgress
     });
     if (result.ok) {
       setState('verified');
@@ -257,6 +261,7 @@ export function SettingsPanel(props: {
         <ConfirmPublishDialog
           title="Confirm settings publication"
           phase={publishPhase}
+          progress={progress}
           statusMessage={state === 'ambiguous' ? message + ' Publishing was not retried automatically.' : message}
           onConfirm={publish}
           onCancel={() => setConfirming(false)}

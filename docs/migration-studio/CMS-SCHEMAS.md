@@ -364,7 +364,7 @@ The CMS attachment block is rewritten from the CMS media identifier to the Q-Tub
 
 ## Cross-post record `qms-cms-crosspost`
 
-Optional DOCUMENT written in the same confirmed batch as the post when at least one destination is selected:
+Optional DOCUMENT written in the same confirmed batch as the post when the post is announced on Quitter for the first time. Q-Tube and Subwire resources are found by their fixed identifiers and need no record:
 
 ```json
 {

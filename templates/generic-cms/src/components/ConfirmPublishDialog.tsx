@@ -1,18 +1,23 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { PublishProgress, type PublishRow } from './PublishProgress';
+import { summarizeProgress } from '../lib/publishStatus.js';
 
 /**
  * Shared owner publication dialog. It carries the whole publish lifecycle in
  * one accessible modal so no status is ever shown only somewhere else on the
- * page: confirm -> publishing -> success | partial | ambiguous | error.
+ * page: confirm -> publishing -> verifying -> success | partial | ambiguous |
+ * error. From "verifying" on everything is sent, so the owner may close it; the
+ * caller finishes the read-back in the background.
  *
  * The component is purely presentational. Publication itself, the
  * never-auto-resend rules and read-back verification stay in the callers.
  */
-export type PublishPhase = 'confirm' | 'publishing' | 'success' | 'partial' | 'ambiguous' | 'error';
+export type PublishPhase = 'confirm' | 'publishing' | 'verifying' | 'success' | 'partial' | 'ambiguous' | 'error';
 
 const PHASE_TITLES: Record<Exclude<PublishPhase, 'confirm'>, string> = {
   publishing: 'Publishing…',
+  verifying: 'Published — checking',
   success: 'Published and verified',
   partial: 'Published, one step pending',
   ambiguous: 'Publication unconfirmed',
@@ -36,6 +41,10 @@ export function ConfirmPublishDialog(props: {
   statusMessage?: string;
   /** What will be published: destinations, revision, fee, signer. */
   children?: ReactNode;
+  /** One row per resource; shown from the moment the owner confirms. */
+  progress?: PublishRow[];
+  /** Per-destination outcome, shown above the folded details. */
+  result?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   closeLabel?: string;
@@ -124,6 +133,8 @@ export function ConfirmPublishDialog(props: {
   const phase = props.phase;
   const heading = phase === 'confirm' ? props.title : PHASE_TITLES[phase];
   const alert = phase === 'error' || phase === 'ambiguous';
+  const rows = phase === 'confirm' ? [] : props.progress || [];
+  const sending = phase === 'publishing' && summarizeProgress(rows).started;
 
   return (
     <div className="confirm-dialog-backdrop">
@@ -139,7 +150,7 @@ export function ConfirmPublishDialog(props: {
         onKeyDown={onKeyDown}
       >
         <h3 id={titleId}>{heading}</h3>
-        {props.children}
+        {phase === 'confirm' ? props.children : null}
         {phase !== 'confirm' ? (
           <div
             id={statusId}
@@ -148,9 +159,16 @@ export function ConfirmPublishDialog(props: {
             role={alert ? 'alert' : 'status'}
             aria-live={alert ? 'assertive' : 'polite'}
           >
-            {props.statusMessage || (phase === 'publishing' ? 'Waiting for Qortal Hub approval...' : '')}
-            {phase === 'publishing' ? <span className="muted"> Keep this window open until the result appears.</span> : null}
+            {sending ? 'Approved. Qortal Hub is sending the files and documents to QDN.'
+              : phase === 'verifying' ? 'Everything is sent to QDN. The site now reads it back to make sure that it arrived. You can close this window; the check goes on by itself.'
+              : props.statusMessage || (phase === 'publishing' ? 'Waiting for Qortal Hub approval...' : '')}
+            {phase === 'publishing' ? <span className="muted"> Keep this window open until everything is sent.</span> : null}
           </div>
+        ) : null}
+        {rows.length ? <PublishProgress rows={rows} /> : null}
+        {phase !== 'confirm' ? props.result : null}
+        {phase !== 'confirm' && props.children ? (
+          <details className="confirm-dialog__details"><summary>What is being published</summary>{props.children}</details>
         ) : null}
         <div className="admin-toolbar confirm-dialog__actions">
           {phase === 'confirm' ? (

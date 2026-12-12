@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CmsContentItem } from '../types';
+import { PublishProgress, type PublishRow } from './PublishProgress';
 
 export type DeletePhase = 'confirm' | 'deleting' | 'done' | 'error';
 
@@ -11,6 +12,7 @@ export function DeletePostDialog(props: {
   item: CmsContentItem;
   phase: DeletePhase;
   message: string;
+  progress?: PublishRow[];
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -46,6 +48,7 @@ export function DeletePostDialog(props: {
           <p className="confirm-dialog__status" data-phase="success" role="status">{props.message || 'Removal confirmed.'}</p>
         ) : null}
         {busy ? <p className="muted" role="status">Waiting for Qortal Hub approval and exact QDN read-back…</p> : null}
+        {props.phase !== 'confirm' && props.progress && props.progress.length ? <PublishProgress rows={props.progress} /> : null}
         {props.phase === 'confirm' ? (
           <label className="check-row">
             <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />

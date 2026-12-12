@@ -307,8 +307,23 @@ describe('cross-publication planning', () => {
         requested === identifier ? document : null
     }));
     expect(plan.entries[0].reused).toBe(true);
-    expect(plan.resources.map((resource: any) => resource.stage)).toEqual(['crosspost-record']);
+    expect(plan.resources).toEqual([]);
     expect(plan.entries[0].identifier).toBe(identifier);
+  });
+
+  it('writes the sharing record only together with a new Quitter announcement', async () => {
+    const videoOnly = await buildCrossPublishPlan(planInput({ selections: { qtube: true, subwire: true, quitter: false } }));
+    expect(videoOnly.resources.map((resource: any) => resource.stage)).toEqual(['qtube', 'subwire']);
+    const selections = { qtube: false, subwire: false, quitter: true };
+    const first = await buildCrossPublishPlan(planInput({ selections }));
+    const record = first.resources.find((resource: any) => resource.stage === 'crosspost-record');
+    // Announced before, and the announcement itself is gone: still never repeated, nothing to write.
+    const again = await buildCrossPublishPlan(planInput({
+      selections, timestamp: 1999000000000,
+      readRemote: async (_service: string, _name: string, requested: string) => (requested === record.identifier ? record.document : null)
+    }));
+    expect(again.entries[0].reused).toBe(true);
+    expect(again.resources).toEqual([]);
   });
 
   it('blocks Q-Tube without an eligible video and blocks an over-long announcement', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AdminSection, ViewerIdentity } from '../../types';
 import { adminHref } from '../../lib/routes.js';
+import { PublicationActivity } from '../../components/PublicationActivity';
 import '../../styles/wp-admin.css';
 
 type MenuChild = { section: AdminSection; label: string; also?: AdminSection[] };
@@ -154,6 +155,7 @@ export function AdminShell(props: {
         <div className="wpa-wrap">
           {/* Catalog and connection diagnostics belong to the Dashboard and Settings, not every screen. */}
           {props.section === 'overview' || props.section === 'settings' ? props.notices : null}
+          <PublicationActivity />
           {props.children}
         </div>
       </main>

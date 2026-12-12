@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CmsDataset, Gallery, GalleryImage, ViewerIdentity } from '../../types';
 import { StateNotice } from '../../components/StateNotice';
 import { deleteGallery, loadGalleryCatalog, publishGalleryDraft } from '../../lib/authoring.js';
@@ -9,6 +9,8 @@ import { createScopedStorage, storageScope } from '../../lib/storageScope.js';
 import { prepareMediaResource, quotePublication } from '../../lib/publish.js';
 import { readFileBytes } from '../../lib/mediaBytes.js';
 import { ConfirmPublishDialog, type PublishPhase } from '../../components/ConfirmPublishDialog';
+import type { PublishRow } from '../../components/PublishProgress';
+import { beginPublication, continueInBackground, runningPublication, STILL_CHECKING, useBackgroundCheck, useFinishedPublications } from '../../lib/publicationActivity';
 import { MAX_BATCH_IMAGES, gallerySlug, validateGalleryDraft } from '../../lib/gallery.js';
 import { createQdnResourceUrl } from '../../lib/qortal.js';
 import { sanitizeSlugTyping, slugify, uniqueSlug } from '../../lib/slug.js';
@@ -33,10 +35,17 @@ export function GalleryAdmin(props: {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [editing, setEditing] = useState<any>(null);
   const [locals, setLocals] = useState<LocalImage[]>([]);
-  const [state, setState] = useState<'idle' | 'publishing' | 'verified' | 'failed' | 'ambiguous' | 'partial'>('idle');
+  const [state, setState] = useState<'idle' | 'publishing' | 'verifying' | 'verified' | 'failed' | 'ambiguous' | 'partial'>('idle');
   const [message, setMessage] = useState('');
   const [fee, setFee] = useState('Checking node fee...');
   const [plan, setPlan] = useState<{ merged: any; resources: any[]; added: number; timestamp: number } | null>(null);
+  const [progress, setProgress] = useState<PublishRow[]>([]);
+  const openPlan = useRef<unknown>(null);
+  openPlan.current = plan;
+  // Until a background check ends, the galleries listed here are out of date.
+  const checking = useBackgroundCheck('galleries');
+  const finishedChecks = useFinishedPublications('galleries');
+  useEffect(() => () => { openPlan.current = null; continueInBackground('galleries'); }, []);
   const [planFee, setPlanFee] = useState('Checking node fee...');
 
   const existingMedia = useMemo(() => {
@@ -67,7 +76,7 @@ export function GalleryAdmin(props: {
     });
     quotePublication(1 + MAX_BATCH_IMAGES).then((quote) => { if (!cancelled) setFee(quote.label); }).catch(() => { if (!cancelled) setFee('Fee unavailable.'); });
     return () => { cancelled = true; };
-  }, [props.name]);
+  }, [props.name, finishedChecks]);
 
   const startNew = () => {
     setEditing({ id: 'gallery-' + Date.now().toString(36), slug: '', title: '', description: '', images: [], slugTouched: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
@@ -77,6 +86,7 @@ export function GalleryAdmin(props: {
   };
 
   const edit = (gallery: Gallery) => {
+    if (checking) { setState('idle'); setMessage('The last gallery change is still being checked on QDN. Try again in a moment.'); return; }
     // An existing gallery keeps its published slug when the title changes.
     setEditing({ ...gallery, images: [...gallery.images], slugTouched: true });
     setLocals([]);
@@ -186,6 +196,10 @@ export function GalleryAdmin(props: {
   // Step 2: one Hub approval for all images plus the catalog.
   const confirmPublish = async () => {
     if (!plan) return;
+    if (runningPublication('galleries')) { setState('failed'); setMessage(STILL_CHECKING); return; }
+    const job = beginPublication('galleries', 'Gallery “' + plan.merged.title + '”');
+    const open = () => openPlan.current === plan;
+    setProgress([]);
     setState('publishing');
     setMessage('Waiting for Qortal Hub approval of the combined publication...');
     const result: any = await publishGalleryDraft({
@@ -197,24 +211,42 @@ export function GalleryAdmin(props: {
       baseRevision: revision,
       storage: createScopedStorage(localStorage, scope),
       now: plan.timestamp,
-      extraResources: plan.resources
+      extraResources: plan.resources,
+      onProgress: (rows: PublishRow[], info?: { published: boolean }) => {
+        job.update(rows, info?.published);
+        if (!open()) return;
+        setProgress(rows);
+        if (info?.published) setState('verifying');
+      }
     });
+    const done = 'Gallery published and verified. ' + plan.added + ' new image(s).';
+    job.finish(result.ok, result.ok ? done : result.message || 'Gallery publication could not be confirmed.');
     if (!result.ok) {
+      if (!open()) return;
       setState(result.state === 'ambiguous' ? 'ambiguous' : result.state === 'partial' ? 'partial' : 'failed');
       setMessage(result.message || 'Gallery publication failed.');
       return;
     }
     setRevision(result.catalog.revision);
+    props.onRefresh();
+    if (!open()) return;
     setState('verified');
-    setMessage('Gallery published and verified. ' + plan.added + ' new image(s).');
+    setMessage(done);
     setEditing(null);
     setLocals([]);
-    props.onRefresh();
+  };
+
+  /** Close the window. Once everything is sent, the check goes on without it. */
+  const closePublishWindow = () => {
+    setPlan(null);
+    if (state === 'verifying' && continueInBackground('galleries')) { setEditing(null); setLocals([]); setState('idle'); setMessage(''); }
+    else if (state === 'verified') setState('idle');
   };
 
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const removeGalleryNow = async (gallery: Gallery) => {
+    if (runningPublication('galleries')) { setState('failed'); setMessage(STILL_CHECKING); return; }
     setState('publishing');
     setMessage('Waiting for Qortal Hub approval...');
     const result: any = await deleteGallery({
@@ -236,6 +268,7 @@ export function GalleryAdmin(props: {
   );
   const dialogPhase: PublishPhase = !plan ? 'confirm'
     : state === 'publishing' ? 'publishing'
+    : state === 'verifying' ? 'verifying'
     : state === 'verified' ? 'success'
     : state === 'partial' ? 'partial'
     : state === 'ambiguous' ? 'ambiguous'
@@ -386,10 +419,11 @@ export function GalleryAdmin(props: {
         <ConfirmPublishDialog
           title="Confirm gallery publication"
           phase={dialogPhase}
+          progress={progress}
           statusMessage={message}
           onConfirm={confirmPublish}
           onCancel={() => setPlan(null)}
-          onClose={() => { setPlan(null); if (state === 'verified') setState('idle'); }}
+          onClose={closePublishWindow}
         >
           <p className="muted">One Qortal Hub approval publishes every resource below. Publishing is sequential and not atomic; each resource is verified afterwards.</p>
           <ul>
