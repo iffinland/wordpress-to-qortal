@@ -195,6 +195,8 @@ test('the first registry under the new name continues the old one, and the old n
     assert.equal(handoff.target.qdnName, name);
     assert.equal(handoff.resources[0].name, name);
   }
+  // The release tool once made the old name's package for the new name.
+  assert.throws(() => buildRegistryHandoff({ documentBytes: Buffer.from(JSON.stringify(old)), feePerResource: 0.01, createdAt: at }), /names "developer iffi"/);
 });
 
 test('a macOS release announces the ZIP for mac-arm64 and how to allow the app, not the .dmg', () => {

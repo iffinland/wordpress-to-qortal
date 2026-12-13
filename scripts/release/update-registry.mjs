@@ -317,8 +317,12 @@ function handoffIds(payloadHash) {
 }
 
 export function buildRegistryHandoff({ documentBytes, feePerResource, createdAt, identity = REGISTRY_IDENTITY }) {
-  const payloadHash = sha256Bytes(documentBytes);
-  const ids = handoffIds(payloadHash);
+  const named = JSON.parse(documentBytes.toString('utf8')).registry?.name;
+  if (named && named !== identity.name) throw new Error('The registry document names "' + named + '", the handoff targets "' + identity.name + '".');
+  // Publisher remembers a package by its handoff id, so another target needs another id.
+  const ids = handoffIds(identity.name === REGISTRY_IDENTITY.name
+    ? sha256Bytes(documentBytes)
+    : sha256Bytes(Buffer.concat([Buffer.from(identity.name + '\n'), documentBytes])));
   const estimate = {
     label: 'QDN update registry publication (1 DOCUMENT resource)',
     resourceCount: 1,
@@ -592,7 +596,7 @@ async function run() {
   }
 
   const fee = await unitFeeQort(nodeUrl);
-  const handoff = buildRegistryHandoff({ documentBytes, feePerResource: fee.qort, createdAt: generatedAt });
+  const handoff = buildRegistryHandoff({ documentBytes, feePerResource: fee.qort, createdAt: generatedAt, identity });
   const handoffDir = path.join(outputDir, 'registry-handoff' + suffix);
   const payloadPath = path.join(handoffDir, 'payload/document/qms-update-registry.json');
   await mkdir(path.dirname(payloadPath), { recursive: true });
