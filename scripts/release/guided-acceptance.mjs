@@ -114,7 +114,9 @@ try {
   await waitFor("document.body?.innerText.includes('Your website is verified on Qortal')");
   state = await cdp.evaluate(`window.qms.workflow(${JSON.stringify(project.id)},'status')`);
   check('File import triggers independent verification', state.status === 'published' && state.verification.resources.every((resource) => resource.status === 'remote_verified'));
-  await click('Copy website address');
+  // A real mouse click: Chromium lets a page write to the clipboard only after one.
+  const spot = await cdp.evaluate("(()=>{const b=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()==='Copy website address');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
+  for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, ...spot, button: 'left', clickCount: 1 });
   await waitFor("document.body?.innerText.includes('Address copied')");
   const address = await cdp.evaluate("[...document.querySelectorAll('input[readonly]')].map(e=>e.value).find(v=>v.startsWith('qortal://'))");
   check('The website address can be copied for Qortal Hub', address === 'qortal://WEBSITE/GuidedFixture/', { address });
