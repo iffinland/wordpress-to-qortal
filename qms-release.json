@@ -1,9 +1,9 @@
 {
   "schema": "qms-release@2",
   "product": "Qortal Migration Studio",
-  "version": "0.8.0-beta.12",
+  "version": "0.8.0-beta.13",
   "channel": "beta",
-  "releaseTag": "v0.8.0-beta.12",
+  "releaseTag": "v0.8.0-beta.13",
   "signing": "unsigned",
   "architecture": "amd64",
   "desktopPlatforms": [
@@ -16,22 +16,22 @@
     "appimage"
   ],
   "debianPackage": "qortal-migration-studio",
-  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.12.md",
+  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.13.md",
   "changelog": {
-    "summary": "Bundle v0.8.0-beta.12: Generic CMS 0.9.0-beta.9 with a new editor, Videos page, downloads, listening, Share buttons and publishing progress; Desktop 0.8.0-beta.13 embeds it; all apps, also Migration Publisher 0.8.0-beta.4, read updates from QortalMigrationStudio."
+    "summary": "Bundle v0.8.0-beta.13: Desktop 0.8.0-beta.14 and Migration Publisher 0.8.0-beta.5 publish the website with its own title, category and tags, at a WEBSITE or APP address that you choose; Generic CMS 0.9.0-beta.9 unchanged."
   },
   "components": {
     "desktop": {
       "version": "0.8.0-beta.14",
       "channel": "beta",
       "source": "desktop/package.json",
-      "changelog": "Checks the publishing address by itself and asks only when something could be replaced; reads updates from QortalMigrationStudio; embeds Generic CMS 0.9.0-beta.9."
+      "changelog": "Asks for the website's category and tags and whether to publish as WEBSITE or APP; copies the website address for Qortal Hub instead of opening a web browser."
     },
     "publisher": {
       "version": "0.8.0-beta.5",
       "channel": "beta",
       "source": "viewer/package.json",
-      "changelog": "Reads update notices from the Qortal name QortalMigrationStudio. Publishing is unchanged."
+      "changelog": "Publishes the website with its own title, description, category and tags instead of default.zip; can replace something else at the website's address with your permission."
     },
     "cms": {
       "version": "0.9.0-beta.9",
@@ -46,6 +46,6 @@
     "viewer/package.json",
     "templates/generic-cms/package.json",
     "lib/engine/index.js",
-    "docs/migration-studio/RELEASE-0.8.0-BETA.12.md"
+    "docs/migration-studio/RELEASE-0.8.0-BETA.13.md"
   ]
 }

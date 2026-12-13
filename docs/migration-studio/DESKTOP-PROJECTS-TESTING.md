@@ -1,13 +1,25 @@
-# QMS Desktop 0.8.0-beta.13 — guided project management
+# QMS Desktop 0.8.0-beta.14 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.13_amd64.deb` (Linux) or
-`qortal-migration-studio-0.8.0-beta.13-setup-x64.exe` (Windows) or
-`qortal-migration-studio-0.8.0-beta.13-mac-arm64.dmg` (Mac with Apple Silicon) from the bundle
-prerelease [v0.8.0-beta.12](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.12). It is an unsigned public
+Download `qortal-migration-studio_0.8.0-beta.14_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.14-setup-x64.exe` (Windows) or
+`qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg` (Mac with Apple Silicon) from the bundle
+prerelease [v0.8.0-beta.13](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.13). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
 (see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)) and the macOS app is not
 notarized by Apple (see [INSTALL-MACOS.md](INSTALL-MACOS.md)). Generic CMS 0.9.0-beta.9 and
-Migration Publisher 0.8.0-beta.4 are in the same release.
+Migration Publisher 0.8.0-beta.5 are in the same release.
+
+## New in beta.14
+
+- **Category and tags.** The destination step also asks for a category and tags.
+  Migration Publisher 0.8.0-beta.5 publishes the website with them and with its
+  own title. Earlier versions listed the website as `default.zip`.
+- **Publish as.** Choose WEBSITE or APP, for example when the other address of
+  your Qortal name is already in use. New projects start with WEBSITE; existing
+  projects keep their address.
+- **Website address.** When everything is verified, **Copy website address**
+  copies the address to paste into Qortal Hub. It replaces the button that opened
+  the website in a web browser.
 
 ## New in beta.13
 
@@ -159,7 +171,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.13_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.14_amd64.deb
 qortal-migration-studio
 ```
 

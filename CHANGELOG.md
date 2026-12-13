@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.0-beta.13 — 2026-12-13
+
+Bundle **v0.8.0-beta.13** publishes the website with its own title, category and tags. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.13.md). Generic CMS 0.9.0-beta.9 is unchanged.
+
+### Desktop 0.8.0-beta.14
+
+- **Category and tags.** Desktop asks for them next to the title and description, and the website is listed in Qortal with all four.
+- **Publish as.** Choose WEBSITE or APP before preparation, for example when the other address of your Qortal name is already in use. New projects start with WEBSITE; existing projects keep their address.
+- **Website address.** A **Copy website address** button replaces "Open website", which opened a web browser instead of Qortal Hub. Paste the address into Hub.
+- **Publishing address check** suggests the other address when one is in use, and treats a deleted one as free.
+- **Fixed:** the copy button in the Updates window works.
+
+### Migration Publisher 0.8.0-beta.5
+
+- **Fixed:** the website was listed as `default.zip`, without a category. It now has its own title, description, category and tags. For packages from an older Desktop, the title and description come from the website itself.
+- **Fixed:** when something else was already published at the website's address, Publisher stopped with "Could not verify QDN". It now asks for your permission to replace it.
+
 ## 0.8.0-beta.12 — 2026-12-13
 
 Bundle **v0.8.0-beta.12** is a large update of the Generic CMS, with new versions of Desktop and Publisher. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.12.md).
