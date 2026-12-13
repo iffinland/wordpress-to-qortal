@@ -187,7 +187,7 @@ requested/scanned/available. Evidence:
 | **Import receipt** | Imports Publisher evidence, never promotes to verified. | `importReceipt` | `qms:publication:importReceipt` → `publication.importReceipt` | Receipt evidence shown; tampered/mismatched receipts rejected. | publishing spec, receipts/e2e tests | **Missing packaged UI coverage**; added to packaged-handoff-e2e as part of H. |
 | **Run independent QDN verification** | Read-only exact read-back against a node. | `verify` | `qms:publication:verify` → `publication.verify` | Remote verified only on exact bytes; pending remains pending. | phase5 receipts/e2e/host tests | **Missing packaged UI coverage**; added to packaged-handoff-e2e as part of H. |
 | **Test connection / Save as preferred node** | Probes a read-only node and stores it. | `testNode`/`saveNode` | `qms:nodes:test`/`set` | Reachable/unreachable; no credentials. | nodes spec | None. |
-| **Open published website** | Opens the exact APP/WEBSITE identifier only after verification. | `openPublishedSite` | `qms:app:open-url` | Disabled until `remote_verified`. | publishing spec | None. |
+| **Copy website address** | Copies the `qortal://` address of the verified APP/WEBSITE; Hub accepts no links from other programs. | `SiteAddress` | Clipboard | Shown after `remote_verified`. | site-address spec | None. |
 | **Open selected handoff folder** | Opens only a path inside the workspace. | `openHandoffFolder` | `qms:app:open-path` | Path allowlist enforced. | publishing spec/security | None. |
 
 ### Synchronization

@@ -4,6 +4,7 @@ export { parseExcludedIds };
 import { api } from '../api.js';
 import type { AdapterInfo, DesktopSettings, FilterDiagnostics, PlanCreateResult, PlanDocument, ProjectDocument, QmsEvent, RecoveryCandidate, SourceValidationResult, WizardState } from '../../shared/types.js';
 import { Alert, Badge, Card, ErrorText, Field } from './Common.js';
+import { storedWebsite, websiteService } from './ListingFields.js';
 import { createPlanPreviewFlight } from '../lib/plan-preview.js';
 import { formatBytes, formatDate, formatScalar } from '../format.js';
 import { checkQortalName } from '../../shared/qortalName.js';
@@ -139,9 +140,9 @@ function defaultWizard(project: ProjectDocument, adapters: AdapterInfo[]): Wizar
   const source = (project.source ?? {}) as Record<string, unknown>;
   const target = (project.target ?? {}) as Record<string, unknown>;
   const projectSettings = (project.settings ?? {}) as Record<string, unknown>;
-  const storedWebsite = (stored.website ?? {}) as Record<string, unknown>;
+  const wizardWebsite = (stored.website ?? {}) as Record<string, unknown>;
   const projectWebsite = (projectSettings.website ?? {}) as Record<string, unknown>;
-  const website = { ...projectWebsite, ...storedWebsite };
+  const website = { ...projectWebsite, ...wizardWebsite };
   const theme = (website.theme ?? {}) as Record<string, unknown>;
   const colors = (theme.colors ?? {}) as Record<string, unknown>;
   return {
@@ -157,7 +158,7 @@ function defaultWizard(project: ProjectDocument, adapters: AdapterInfo[]): Wizar
     siteDescription: stored.siteDescription ?? String(target.siteDescription ?? ''),
     website: {
       cms: String(website.cms ?? 'generic-cms'),
-      service: String(website.service ?? 'APP').toUpperCase() === 'WEBSITE' ? 'WEBSITE' : 'APP',
+      service: String(website.service ?? websiteService(project)).toUpperCase() === 'WEBSITE' ? 'WEBSITE' : 'APP',
       tagline: String(website.tagline ?? ''),
       accent: String(colors.accent ?? '#4da3ff')
     },
@@ -752,6 +753,8 @@ export function Wizard({ project, adapters, settings, onClose, onComplete }: Wiz
           target: { qdnName: target.qdnName, siteName: siteTitle.trim(), siteDescription: siteDescription.trim() },
           settings: {
             website: {
+              // Keeps settings this screen does not show, such as category and tags.
+              ...(storedWebsite(project) ?? {}),
               cms: cmsTemplate,
               service: cmsService,
               tagline: siteTagline.trim(),

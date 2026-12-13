@@ -81,6 +81,8 @@ try {
   await waitFor("document.body?.innerText.includes('Choose what to bring over')");
   await click('Continue');
   await fill('Your registered Qortal name', 'GuidedFixture');
+  await fill('Category (optional)', 'NEWS');
+  await fill('Tags (optional)', 'fixture, #guided');
   await click('Check selected content');
   await waitFor("document.body?.innerText.includes('Ready to review')");
   const project = await cdp.evaluate('(async()=> (await window.qms.projects.list(false))[0])()');
@@ -102,6 +104,8 @@ try {
   check('Local chain produces a portable package', state.status === 'ready' && state.bundle.bytes > 0, { status: state.status, bytes: state.bundle?.bytes });
   const detail = await cdp.evaluate(`window.qms.publication.get(${JSON.stringify(project.id)},${JSON.stringify(state.handoffId)})`);
   const manifest = JSON.parse(await readFile(path.join(detail.absolutePath, 'handoff.json'), 'utf8'));
+  const site = manifest.resources.find((resource) => resource.kind === 'site');
+  check('The website is packaged as WEBSITE with its title, category and tags', site?.service === 'WEBSITE' && Boolean(site.metadata.title) && site.metadata.category === 'NEWS' && JSON.stringify(site.metadata.tags) === '["fixture","guided"]', { service: site?.service, title: site?.metadata?.title, category: site?.metadata?.category, tags: site?.metadata?.tags });
   for (const resource of manifest.resources) qdn.set({ service: resource.service, name: resource.name, identifier: resource.identifier, bytes: await readFile(path.join(detail.absolutePath, resource.relativePath)), contentType: resource.contentType });
   const receiptFile = path.join(work, 'publisher-receipt.json'); await writeFile(receiptFile, JSON.stringify(receiptFor(manifest, 'guidede2e')));
   const { root } = await cdp.send('DOM.getDocument');
@@ -110,6 +114,10 @@ try {
   await waitFor("document.body?.innerText.includes('Your website is verified on Qortal')");
   state = await cdp.evaluate(`window.qms.workflow(${JSON.stringify(project.id)},'status')`);
   check('File import triggers independent verification', state.status === 'published' && state.verification.resources.every((resource) => resource.status === 'remote_verified'));
+  await click('Copy website address');
+  await waitFor("document.body?.innerText.includes('Address copied')");
+  const address = await cdp.evaluate("[...document.querySelectorAll('input[readonly]')].map(e=>e.value).find(v=>v.startsWith('qortal://'))");
+  check('The website address can be copied for Qortal Hub', address === 'qortal://WEBSITE/GuidedFixture/', { address });
   await click('Settings & help');
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 760, height: 720, deviceScaleFactor: 1, mobile: false });
   const noOverflow = await cdp.evaluate('document.documentElement.scrollWidth <= innerWidth');

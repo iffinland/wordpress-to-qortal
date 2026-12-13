@@ -13,6 +13,7 @@ import type {
   QmsEvent
 } from '../../shared/types.js';
 import { Alert, Badge, Card, ErrorText, Field } from './Common.js';
+import { SiteAddress } from './SiteAddress.js';
 import { formatBytes, formatDate, shortId } from '../format.js';
 
 const ACTIONABLE = new Set(['new', 'modified', 'route_changed', 'reserved']);
@@ -212,18 +213,6 @@ export function Publishing({ projectId, initialPlanId = null, initialHandoffId =
   }
 
   const siteResource = handoff?.resources.find((resource) => resource.kind === 'site') ?? handoff?.siteDeployment ?? null;
-
-  async function openPublishedSite() {
-    if (!siteResource) return;
-    const base = nodeUrl.replace(/\/+$/, '');
-    const service = siteResource.service === 'WEBSITE' ? 'WEBSITE' : 'APP';
-    const url = base + '/arbitrary/' + service + '/' + encodeURIComponent(siteResource.name) + '/' + encodeURIComponent(siteResource.identifier) + '?filepath=index.html';
-    try {
-      await api().app.openUrl(url);
-    } catch (openError) {
-      setError(openError);
-    }
-  }
 
   /**
    * Package an already-prepared handoff directory into the Publisher ZIP.
@@ -568,15 +557,9 @@ export function Publishing({ projectId, initialPlanId = null, initialHandoffId =
           <button className="ghost" type="button" disabled={!handoff} onClick={() => void openHandoffFolder()}>
             Open selected handoff folder
           </button>
-          <button
-            className="ghost"
-            type="button"
-            disabled={!siteResource || siteResource.status !== 'remote_verified'}
-            onClick={() => void openPublishedSite()}
-          >
-            Open published website
-          </button>
         </div>
+
+        {siteResource?.status === 'remote_verified' && <SiteAddress deployment={siteResource} />}
 
         {bundle && !prepared && (
           <Alert tone="good" title="Publisher package ready">

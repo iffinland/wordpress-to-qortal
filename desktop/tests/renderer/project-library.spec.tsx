@@ -48,4 +48,12 @@ describe('guided project management', () => {
     expect(result.patch).toEqual({ settings: { website: { cms: 'generic-cms', service: 'WEBSITE', tagline: 'My archive' }, guidedDraft: { mode: 'range', after: '2024-01-01' } } });
     expect(() => validateIpcPayload(IPC.projectRestoreTrash, { trashId: '../projects' })).toThrow();
   });
+  it('accepts a listing that Qortal keeps and explains one that it would not', () => {
+    const update = (website: Record<string, unknown>) => () => validateIpcPayload(IPC.projectUpdate, { projectId: 'prj_abcdefgh', patch: { settings: { website } } });
+    expect(update({ category: 'NEWS', tags: ['news', 'community'] })).not.toThrow();
+    expect(update({ category: '', tags: [] })).not.toThrow();
+    expect(update({ category: 'NOT_A_CATEGORY' })).toThrow(/category/);
+    expect(update({ tags: ['a tag that is much too long'] })).toThrow(/too long/);
+    expect(update({ tags: ['a', 'b', 'c', 'd', 'e', 'f'] })).toThrow(/up to 5/);
+  });
 });

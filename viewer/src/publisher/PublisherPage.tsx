@@ -37,6 +37,7 @@ import {
 import {
   confirmPublication,
   displayName,
+  publicationDetails,
   formatSize,
   needsReconciliation,
   runPublication,
@@ -471,11 +472,7 @@ export function PublisherPage({
       identifier: r.identifier,
       file: new File([source.file], fileName, { type: r.contentType }),
       filename: fileName,
-      title: displayName(r),
-      description: "Qortal Migration Studio handoff " + manifest?.handoffId,
-      ...(r.service === "APP" || r.service === "WEBSITE"
-        ? { isMultiFileZip: true }
-        : {}),
+      ...publicationDetails(r, manifest?.handoffId),
     };
   }
   async function buildReceipt(

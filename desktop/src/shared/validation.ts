@@ -1,3 +1,4 @@
+import { listingCategory, tagProblem } from '../../../lib/qdn-listing.js';
 import { IPC } from './channels.js';
 import { checkQortalName } from './qortalName.js';
 import { WIZARD_STATE_VERSION, migrateWizardForLoad, normalizeCompletedSteps } from './wizard.js';
@@ -306,6 +307,12 @@ function sanitizeSettings(input: unknown): Dict {
     const website = object(settings.website, 'settings.website');
     if (website.cms !== undefined && !['none', 'generic-cms'].includes(String(website.cms))) fail('Choose Website and content or Content only.');
     if (website.service !== undefined && !['APP', 'WEBSITE'].includes(String(website.service))) fail('Choose APP or WEBSITE.');
+    if (website.category !== undefined && website.category !== '' && !listingCategory(website.category)) fail('Choose a category from the list.');
+    if (website.tags !== undefined) {
+      if (!Array.isArray(website.tags) || website.tags.some((tag) => typeof tag !== 'string')) fail('Website tags must be a list of words.');
+      const problem = tagProblem(website.tags);
+      if (problem) fail(problem);
+    }
     out.website = sanitizePersisted(website);
   }
   if (settings.guidedDraft !== undefined) out.guidedDraft = sanitizePersisted(settings.guidedDraft);

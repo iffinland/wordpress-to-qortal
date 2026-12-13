@@ -192,6 +192,17 @@ kept separate from that publication choice. Missing items are never automaticall
 withdrawn by this guided check. Use **Add older articles** for a bounded date range.
 A repeated recent sample is not a cursor through your whole archive.
 
+On the destination step enter the Qortal name, website title and description, and
+optionally a **Category** and up to five **Tags** of 20 characters each. Qortal shows
+them in its lists and search. Migration Publisher publishes the website with them in
+the same approval, so the CMS ZIP does not need to be published by hand. Change them
+later in **Project settings**; they reach Qortal with the next published package.
+
+A new project is published as a **WEBSITE** (`qortal://WEBSITE/<name>/`). An existing
+project keeps the service it already has. **Project settings → Website service**
+changes it; APP and WEBSITE are separate addresses, and the earlier one stays online.
+To install the CMS yourself, choose **Content only** in the content options.
+
 Review articles, notices and required files. QMS checks the publishing address by
 itself. It asks for a confirmation only when the package can replace another website,
 when another project on this computer uses the address, or when the check failed.
@@ -209,8 +220,9 @@ without your action.
 Publish the ZIP with the existing Migration Publisher in Hub, approve fees there,
 export its confirmation JSON, and select it in QMS. Independent byte verification
 is required before QMS calls the package published. Partial/unknown publication is
-checked again; it is never blindly resubmitted. **Open website** uses the actual
-verified APP/WEBSITE service.
+checked again; it is never blindly resubmitted. When everything is verified, QMS
+shows the website's Qortal address. Choose **Copy website address** and paste it
+into the address bar of Qortal Hub.
 
 ## Independent projects and publishing addresses
 

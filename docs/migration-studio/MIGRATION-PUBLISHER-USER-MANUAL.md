@@ -47,6 +47,7 @@ Press **Publish N items**. The Publisher then:
 
 1. Checks QDN with one search for the site's name. Items that are not listed are new. Only items that already exist are read and compared, four at a time.
 2. Sends every item that needs publishing to Hub in **one request**, in dependency order: media, content, indexes, the site manifest, and the site last. A site of up to 200 items needs one approval. A larger site is split into groups of 200; Hub asks once per group, and the groups follow each other without waiting.
+   The website itself is listed on Qortal with the title, description, category and tags from QMS. A package made by a Desktop older than 0.8.0-beta.14 has no category or tags; its title and description come from the website's configuration.
 3. Shows **Published** as soon as Hub has accepted the items, then confirms each item on QDN in the background (**Confirming on QDN · 37 of 51**). It reads each item back and compares it with the package hash. Confirmation never uploads anything again.
 
 Items do not wait for each other: QDN references use fixed service, name and identifier values, so a page can point to an image before the image is confirmed. A visitor in the first minute may see some items load a moment later.

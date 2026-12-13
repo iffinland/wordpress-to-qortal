@@ -24,9 +24,14 @@ function contentSecurityPolicy(): string {
   ].join('; ');
 }
 
+/** The app needs no browser permission except writing text to the clipboard (its Copy buttons). */
+export function permissionAllowed(permission: string): boolean {
+  return permission === 'clipboard-sanitized-write';
+}
+
 export function installSessionPolicy(): void {
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => callback(permissionAllowed(permission)));
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => permissionAllowed(permission));
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
@@ -105,7 +110,7 @@ export function createMainWindow({ show = true }: { show?: boolean } = {}): Brow
     if (!isTrustedNavigation(url)) event.preventDefault();
   });
   window.webContents.on('will-attach-webview', (event) => event.preventDefault());
-  window.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  window.webContents.session.setPermissionRequestHandler((_webContents, permission, callback) => callback(permissionAllowed(permission)));
 
   if (DEV_SERVER) {
     void window.loadURL(DEV_SERVER);

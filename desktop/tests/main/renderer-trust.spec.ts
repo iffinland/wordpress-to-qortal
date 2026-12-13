@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ app: { getAppPath: () => '/opt/qms/resources/app.asar' }, BrowserWindow: class {}, session: {}, shell: {} }));
-import { isRendererFile } from '../../src/main/window.js';
+import { isRendererFile, permissionAllowed } from '../../src/main/window.js';
 
 describe('trusted renderer file URLs', () => {
   it('trusts the packaged renderer on Linux and nothing outside it', () => {
@@ -23,5 +23,14 @@ describe('trusted renderer file URLs', () => {
     expect(isRendererFile('file:///D:/Tools/QMS%20beta/resources/app.asar/main.cjs', portable, 'win32')).toBe(false);
     expect(isRendererFile('file:///C:/Users/Mari/Downloads/index.html', portable, 'win32')).toBe(false);
     expect(isRendererFile('file://server/share/resources/app.asar/dist/index.html', '\\\\server\\share\\resources\\app.asar', 'win32')).toBe(false);
+  });
+});
+
+describe('browser permissions', () => {
+  it('allows only writing text to the clipboard, for the Copy buttons', () => {
+    expect(permissionAllowed('clipboard-sanitized-write')).toBe(true);
+    for (const permission of ['clipboard-read', 'media', 'geolocation', 'notifications', 'openExternal', 'fullscreen', 'unknown']) {
+      expect(permissionAllowed(permission)).toBe(false);
+    }
   });
 });

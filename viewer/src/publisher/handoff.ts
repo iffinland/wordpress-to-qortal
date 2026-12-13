@@ -1,3 +1,4 @@
+import { siteListing } from '../../../lib/qdn-listing.js';
 import { unzipSync } from 'fflate';
 import { checkQortalName } from './name.ts';
 
@@ -440,7 +441,10 @@ export async function validateHandoffPackage(files: Map<string, PackageFile>): P
       order,
       dependsOn: resource.dependsOn as string[],
       sourceKey: typeof resource.sourceKey === 'string' ? resource.sourceKey : null,
-      metadata: (resource.metadata && typeof resource.metadata === 'object') ? resource.metadata as Record<string, unknown> : {}
+      metadata: {
+        ...((resource.metadata && typeof resource.metadata === 'object') ? resource.metadata as Record<string, unknown> : {}),
+        ...(kind === 'site' ? websiteListing(resource.metadata, siteRuntimeConfigs.get(id), name) : {})
+      }
     });
   }
   const byId = new Map(resources.map((resource) => [resource.id, resource]));
@@ -483,6 +487,23 @@ export async function validateHandoffPackage(files: Map<string, PackageFile>): P
     manifest: manifestValue,
     files,
     summary: { resources: resources.length, bytes: totalBytes, counts }
+  };
+}
+
+/**
+ * How Qortal lists the website. A package from a Desktop older than 0.8.0-beta.14
+ * has no listing, so the title and description come from the website's own
+ * configuration. The ZIP file name is never used as a title.
+ */
+function websiteListing(metadata: unknown, config: Record<string, unknown> | undefined, name: string) {
+  const given = siteListing((metadata ?? {}) as Record<string, unknown>);
+  const site = (config?.site ?? {}) as Record<string, unknown>;
+  const own = siteListing({ title: site.title, description: site.description });
+  return {
+    title: given.title ?? own.title ?? name,
+    description: given.description ?? own.description,
+    category: given.category,
+    tags: given.tags
   };
 }
 

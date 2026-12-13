@@ -3,6 +3,8 @@ import type { ProjectDocument } from '../../shared/types.js';
 import { WordPressConnection, wordpressAuth, type WordPressAuthMode } from './WordPressConnection.js';
 import { api } from '../api.js';
 import { Alert, Card, ErrorText, Field } from './Common.js';
+import { splitTags, tagProblem } from '../../../../lib/qdn-listing.js';
+import { ListingFields, storedWebsite, websiteService } from './ListingFields.js';
 
 type Review = { token: string; needsConfirmation: boolean; approved: boolean; target: { name: string; service: string; cms: string }; conflicts: Array<{ id: string; name: string }>; remote: { status: string; message: string } };
 /**
@@ -51,12 +53,14 @@ export function DestinationReview({ projectId, nodeUrl, manual = false, onReady 
 }
 
 export function ProjectSettings({ project, nodeUrl, onSaved, onBack }: { project: ProjectDocument; nodeUrl: string; onSaved: () => Promise<void>; onBack: () => void }) {
-  const website = (project.settings.website ?? (project.settings.desktopWizard as Record<string, unknown> | undefined)?.website ?? {}) as Record<string, unknown>;
+  const website = storedWebsite(project) ?? {};
   const [name, setName] = useState(project.name);
   const [title, setTitle] = useState(String(project.target.siteName ?? project.name));
   const [description, setDescription] = useState(String(project.target.siteDescription ?? ''));
   const [target, setTarget] = useState(String(project.target.qdnName ?? ''));
-  const [service, setService] = useState(String(website.service ?? 'APP'));
+  const [service, setService] = useState(websiteService(project));
+  const [category, setCategory] = useState(String(website.category ?? ''));
+  const [tags, setTags] = useState(splitTags(website.tags).join(', '));
   const [cms, setCms] = useState(String(website.cms ?? 'generic-cms'));
   const [keyringAvailable, setKeyringAvailable] = useState(false);
   useEffect(() => { void api().app.settings().then(value => setKeyringAvailable(value.keyring.available)).catch(() => {}); }, []);
@@ -81,7 +85,7 @@ export function ProjectSettings({ project, nodeUrl, onSaved, onBack }: { project
     if (migration && !confirm) throw new Error('Review and confirm the new publishing destination first.');
     await api().workflow(project.id, 'reset');
     if (migration) await api().identity.applyMigration(project.id, String(migration.token));
-    await api().projects.update(project.id, { name: name.trim(), target: { qdnName: target.trim(), siteName: title.trim(), siteDescription: description.trim() }, settings: { website: { ...website, cms, service, tagline: description.trim() }, destinationApproval: null, destinationReview: null } });
+    await api().projects.update(project.id, { name: name.trim(), target: { qdnName: target.trim(), siteName: title.trim(), siteDescription: description.trim() }, settings: { website: { ...website, cms, service, tagline: description.trim(), category, tags: splitTags(tags) }, destinationApproval: null, destinationReview: null } });
     setMigration(null); setConfirm(false); setNotice('Project settings saved. The site identity and previous publication history are preserved.'); await onSaved();
   }
   return <div className="stack">
@@ -92,12 +96,13 @@ export function ProjectSettings({ project, nodeUrl, onSaved, onBack }: { project
       <button disabled={busy || !name.trim()} onClick={() => void perform(async () => { await api().projects.update(project.id, { name: name.trim() }); setNotice('Local project name saved.'); await onSaved(); })}>Save local name</button>
       <Field label="Website title"><input value={title} maxLength={120} onChange={event => setTitle(event.target.value)} /></Field>
       <Field label="Website description"><textarea value={description} maxLength={1000} onChange={event => setDescription(event.target.value)} /></Field>
+      <ListingFields category={category} onCategory={setCategory} tags={tags} onTags={setTags} />
       <Field label="Qortal publishing name" hint="Changing this name requires publication at the new address. Previous QDN resources stay at their original address."><input value={target} onChange={event => { setTarget(event.target.value); setMigration(null); setConfirm(false); }} /></Field>
       <div className="grid-2"><Field label="Publication type"><select value={cms} onChange={event => setCms(event.target.value)}><option value="generic-cms">Website and content</option><option value="none">Content only</option></select></Field>
-      <Field label="Website service"><select value={service} onChange={event => setService(event.target.value)}><option>APP</option><option>WEBSITE</option></select></Field></div>
+      <Field label="Website service"><select value={service} onChange={event => setService(event.target.value)}><option>WEBSITE</option><option>APP</option></select></Field></div>
       <p className="small muted">Finish or reconcile any pending package before changing website settings. The updated title, description or address reaches Qortal through your next published package.</p>
       {migration && <Alert tone="warn" title="Publishing destination changes"><p>{String(migration.mappingCount)} identities will use the new destination. Previous verification cannot prove publication at the new address.</p><label className="checkbox"><input type="checkbox" checked={confirm} onChange={event => setConfirm(event.target.checked)} />I want to prepare this site for the new Qortal name.</label></Alert>}
-      <button className="primary" disabled={busy || !title.trim() || !name.trim() || !target.trim() || Boolean(migration && !confirm)} onClick={() => void perform(save)}>{migration ? 'Confirm and save new destination' : 'Save website settings'}</button>
+      <button className="primary" disabled={busy || !title.trim() || !name.trim() || !target.trim() || Boolean(tagProblem(tags)) || Boolean(migration && !confirm)} onClick={() => void perform(save)}>{migration ? 'Confirm and save new destination' : 'Save website settings'}</button>
     </div></Card>
     <Card title="WordPress connection"><p>{String(project.source.baseUrl ?? '')}</p><p className="small muted">Use a separate project for another source website. Choose your access method or sign in again here if your saved session has expired.</p>
       <WordPressConnection mode={authMode} onMode={value => { setAuthMode(value); setPassword(''); setBrowserOpened(false); }} username={username} onUsername={setUsername} password={password} onPassword={setPassword} remember={remember} onRemember={setRemember} keyringAvailable={keyringAvailable} busy={busy} browserOpened={browserOpened}

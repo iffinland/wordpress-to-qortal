@@ -89,11 +89,12 @@ package as a remote verification.
 
 ## 7. Open the migrated website
 
-When the CMS application-bundle resource is `remote_verified`, **Open published website**
-opens the exact QDN URL:
+When the CMS application-bundle resource is `remote_verified`, Desktop shows the
+website's Qortal address. Choose **Copy website address**, open Qortal Hub and
+paste it into the address bar:
 
 ~~~text
-<node>/arbitrary/APP/<name>/<identifier>?filepath=index.html
+qortal://APP/<name>/
 ~~~
 
 The Generic CMS must know the exact Qortal name it runs under before it can read

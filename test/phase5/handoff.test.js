@@ -337,3 +337,27 @@ test('same selected content with a changed CMS bundle is not treated as an equiv
   const successorSite = successor.resources.find((resource) => resource.kind === 'site');
   assert.notEqual(successorSite.sha256, originalSite.sha256);
 });
+
+test('a changed category republishes only the website; an unchanged listing prepares nothing new', async (t) => {
+  const website = { cms: 'generic-cms', service: 'WEBSITE', tagline: 'Listing test', category: 'NEWS', tags: ['news'] };
+  const env = await startPhase3(t, { posts: [makePost(1), makePost(2)], settings: { extra: { website } } });
+  await env.handle.source.discover({ mode: 'full', perPage: 50 });
+  const plan = await env.handle.planning.create({ batchSize: 2, estimateMedia: false });
+  const selection = plan.plan.entries.filter((entry) => entry.status === 'new').map((entry) => entry.sourceKey);
+  const original = await env.handle.publication.prepare({ planId: plan.planId, selection });
+  await env.handle.store.transaction((draft) => {
+    const record = draft.publication.handoffs[original.handoffId];
+    record.resources = record.resources.map((resource) => ({ ...resource, status: 'remote_verified', state: 'remote_verified' }));
+    record.status = 'remote_verified';
+  });
+  const same = await env.handle.publication.prepare({ planId: plan.planId, selection });
+  assert.equal(same.reused, true);
+
+  await env.handle.update({ settings: { website: { ...website, category: 'HISTORY' } } });
+  const changed = await env.handle.publication.prepare({ planId: plan.planId, selection });
+  assert.equal(changed.reused, false);
+  assert.deepEqual(changed.resources.map((resource) => resource.kind), ['manifest', 'site']);
+  const site = changed.resources.find((resource) => resource.kind === 'site');
+  assert.equal(site.metadata.category, 'HISTORY');
+  assert.equal(site.metadata.title, 'SyntheticSite');
+});

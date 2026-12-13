@@ -6,6 +6,7 @@ import { zipSync } from 'fflate';
 import { startPhase3, makePost } from '../../test-support/phase3/helpers.js';
 import { sealDocument } from '../../lib/engine/publication/handoff.js';
 import { buildFolderMapFromZip, validateHandoffPackage } from '../../viewer/src/publisher/handoff.ts';
+import { publicationDetails } from '../../viewer/src/publisher/workflow.ts';
 
 async function packageZip(root) {
   const entries = {};
@@ -76,4 +77,31 @@ test('the Publisher accepts an explicit Content only package and rejects CMS met
   const canonical = JSON.stringify(sealDocument(invalid));
   map.set('handoff.json', { ...map.get('handoff.json'), bytes: new TextEncoder().encode(canonical), file: new File([canonical], 'handoff.json') });
   await assert.rejects(() => validateHandoffPackage(map), /Generic CMS|CMS/i);
+});
+
+test('the Publisher lists the website with its own title, description, category and tags', async (t) => {
+  const env = await startPhase3(t, {
+    posts: [makePost(1)],
+    settings: { extra: { website: { cms: 'generic-cms', service: 'WEBSITE', tagline: 'News from the village', category: 'NEWS', tags: ['news', 'community'] } } }
+  });
+  await env.handle.source.discover({ mode: 'full', perPage: 50 });
+  const plan = await env.handle.planning.create({ batchSize: 2, estimateMedia: false });
+  const selection = plan.plan.entries.filter((entry) => entry.status === 'new').map((entry) => entry.sourceKey);
+  const handoff = await env.handle.publication.prepare({ planId: plan.planId, selection });
+  const root = path.join(env.engine.projects.paths(env.project.id).root, handoff.handoffPath);
+  const map = await buildFolderMapFromZip(new File([await packageZip(root)], 'handoff.zip'));
+  const siteOf = async () => (await validateHandoffPackage(map)).manifest.resources.find((resource) => resource.kind === 'site');
+  assert.deepEqual(publicationDetails(await siteOf(), handoff.handoffId), {
+    title: 'SyntheticSite', description: 'News from the village', category: 'NEWS', tags: ['news', 'community'], isMultiFileZip: true
+  });
+
+  // A package from an older Desktop carries no listing: use the website's own configuration.
+  const older = JSON.parse(await readFile(path.join(root, 'handoff.json'), 'utf8'));
+  const site = older.resources.find((resource) => resource.kind === 'site');
+  for (const key of ['title', 'description', 'category', 'tags']) delete site.metadata[key];
+  const sealed = JSON.stringify(sealDocument(older));
+  map.set('handoff.json', { ...map.get('handoff.json'), bytes: new TextEncoder().encode(sealed), file: new File([sealed], 'handoff.json') });
+  assert.deepEqual(publicationDetails(await siteOf(), handoff.handoffId), {
+    title: 'SyntheticSite', description: 'News from the village', isMultiFileZip: true
+  });
 });

@@ -4,6 +4,8 @@ import {
   type PublicationState,
 } from "./handoff.ts";
 
+import { siteListing } from "../../../lib/qdn-listing.js";
+
 export interface ResourceState {
   status: PublicationState;
   reason: string;
@@ -475,6 +477,18 @@ export function displayName(r: HandoffResource): string {
   return typeof r.metadata?.title === "string" && r.metadata.title.trim()
     ? r.metadata.title
     : r.relativePath.split("/").pop() || r.identifier;
+}
+/**
+ * The title and description Qortal stores with a resource. The website is
+ * listed as its owner described it; other resources name their handoff.
+ */
+export function publicationDetails(r: HandoffResource, handoffId?: string): Record<string, unknown> {
+  if (r.kind !== "site")
+    return {
+      title: displayName(r),
+      description: "Qortal Migration Studio handoff " + handoffId,
+    };
+  return { ...siteListing({ ...r.metadata, title: r.metadata?.title ?? r.name }), isMultiFileZip: true };
 }
 export function formatSize(bytes: number): string {
   return bytes < 1024

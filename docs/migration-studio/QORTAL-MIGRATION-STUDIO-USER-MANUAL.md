@@ -52,7 +52,7 @@ Choose the card for the source CMS, normally WordPress. The card exposes the ada
 | **Tagline** | Optional subtitle shown under the site title. |
 | **Website description** | Optional site description. |
 | **Website template** | **Generic CMS (recommended)** includes a website bundle. **Content only (no website bundle)** intentionally omits it. |
-| **Website hosting service** | Choose **APP — application bundle** or **WEBSITE — classic QDN website**. They are separate deployments. |
+| **Website hosting service** | Choose **APP — application bundle** or **WEBSITE — classic QDN website**. They are separate deployments. A new project starts with WEBSITE. Set the category and tags in the guided destination step or in **Project settings**. |
 | **Accent colour** | Theme color such as `#4da3ff`. |
 
 **Generated site identity** and namespace are automatic, immutable values; do not try to type them. **Advanced details** explains that the public CMS uses identifier `default`. Read the service warning: switching APP/WEBSITE creates another deployment; it does not overwrite the existing service. Click **Continue**.
@@ -99,5 +99,5 @@ After Publisher returns a result, use **Import Publisher receipt and verify QDN*
 3. In **Publisher receipt JSON**, choose the JSON saved by Publisher, then click **Import receipt**. Receipt results are Publisher-reported evidence, not remote proof.
 4. Set **Verification attempts** if needed and click **Run independent QDN verification**. QMS reads every resource and compares length and SHA-256.
 
-**Package existing handoff (.zip)** packages the selected handoff without recreating resources. **Open selected handoff folder** reveals it; **Open published website** opens the configured site where available. Only **remote verified** means exact read-back matched. **submitted**, **pending confirmation**, and **ambiguous** are not success and are never auto-resubmitted. **failed**, **declined**, and **blocked** require explicit later action.
+**Package existing handoff (.zip)** packages the selected handoff without recreating resources. **Open selected handoff folder** reveals it; After verification the website's Qortal address is shown: choose **Copy website address** and paste it into the address bar of Qortal Hub. Only **remote verified** means exact read-back matched. **submitted**, **pending confirmation**, and **ambiguous** are not success and are never auto-resubmitted. **failed**, **declined**, and **blocked** require explicit later action.
 
