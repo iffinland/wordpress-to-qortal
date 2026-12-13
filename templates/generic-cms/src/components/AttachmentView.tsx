@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AttachmentIcon, FileTypeIcon, PlayIcon } from './AttachmentIcons';
 import { AttachmentDialog } from './AttachmentDialog';
+import { ChatLinkButton } from './ChatLinkButton';
 import { extensionOf, formatBytes } from '../lib/attachments.js';
 import { createQdnResourceUrl, hasQortalBridge, saveQdnFile } from '../lib/qortal.js';
 import { copyText } from '../lib/clipboard.js';
@@ -255,6 +256,8 @@ export function AttachmentView(props: { meta: AttachmentMeta; localUrl?: string;
           <div className="attachment__actions">
             <button type="button" className="button button--ghost" onClick={openLarge}>Larger view</button>
             {download('Download')}
+            {/* A picked file is not on QDN yet, so chat could not play it. */}
+            {props.localUrl ? null : <ChatLinkButton compact video={meta} title={meta.title} />}
           </div>
         </div>
         {large ? overlay(

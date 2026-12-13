@@ -119,4 +119,7 @@ select {
 .share-link--compact svg { width: 16px; height: 16px; }
 .share-link__manual { display: block; margin-top: .5rem; font-size: var(--qms-text-sm); }
 .share-link__manual input { display: block; width: 100%; box-sizing: border-box; }
+.video-tile__actions { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.attachment__actions .chat-link { margin: 0; }
+.attachment__actions .chat-link button { min-height: var(--qms-control-height); padding: .6rem 1rem; border-radius: var(--qms-radius); font-size: inherit; font-weight: 600; }
 .site-share { display: flex; justify-content: center; padding: 0 1rem; }
