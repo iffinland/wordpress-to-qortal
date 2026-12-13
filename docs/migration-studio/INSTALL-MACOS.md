@@ -19,22 +19,22 @@ not yet been used for a whole migration. Please report anything that does not wo
 
 ## 1. Download
 
-The current version is Desktop **0.8.0-beta.12** in the GitHub bundle release
-[**v0.8.0-beta.11**](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.11).
+The current version is Desktop **0.8.0-beta.13** in the GitHub bundle release
+[**v0.8.0-beta.12**](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.12).
 Download two files:
 
-- [`qortal-migration-studio-0.8.0-beta.12-mac-arm64.dmg`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/qortal-migration-studio-0.8.0-beta.12-mac-arm64.dmg): the app.
-- [`SHA256SUMS`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/SHA256SUMS): the list of checksums.
+- [`qortal-migration-studio-0.8.0-beta.13-mac-arm64.dmg`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.12/qortal-migration-studio-0.8.0-beta.13-mac-arm64.dmg): the app.
+- [`SHA256SUMS`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.12/SHA256SUMS): the list of checksums.
 
 The same app is also available as a ZIP,
-[`qortal-migration-studio-0.8.0-beta.12-mac-arm64.zip`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.11/qortal-migration-studio-0.8.0-beta.12-mac-arm64.zip).
+[`qortal-migration-studio-0.8.0-beta.13-mac-arm64.zip`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.12/qortal-migration-studio-0.8.0-beta.13-mac-arm64.zip).
 
 ## 2. Check the download
 
 Open **Terminal** and run:
 
 ~~~bash
-shasum -a 256 ~/Downloads/qortal-migration-studio-0.8.0-beta.12-mac-arm64.dmg
+shasum -a 256 ~/Downloads/qortal-migration-studio-0.8.0-beta.13-mac-arm64.dmg
 ~~~
 
 Compare the result with the line for the same file in `SHA256SUMS`. The two

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.8.0-beta.12 — 2026-12-13
+
+Bundle **v0.8.0-beta.12** is a large update of the Generic CMS, with new versions of Desktop and Publisher. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.12.md).
+
+### Generic CMS 0.9.0-beta.9
+
+- **New post editor.** Images and files go where the cursor is. Cards and players look as they will in the post. There is a bar for selected text, an insert menu (type `/`), a link window and tables.
+- **Larger attachments.** Up to 2000 MB per file, the Qortal Hub limit. Programs (deb, rpm, AppImage, exe, msi, dmg and more) can be attached. Readers get downloads through Hub, PDF pages, text previews, a larger video view and checksums.
+- **Videos page.** An admin screen and a public page with search, sorting, playlists, likes and comments.
+- **Downloads.** Keep a list of programs and versions in one place. A list in a page stays current without editing the page.
+- **Listen to posts.** Add your own recording, or let the reader's device read the post aloud.
+- **Share buttons** on posts, pages, galleries and videos copy the full Qortal address. **Share this page** does it for every other screen.
+- **Copy for chat** on videos copies a link that plays the video inside a Qortal chat message.
+- **Publishing progress.** The publish window shows the total and each large file, and checks files while Hub sends the next ones. The window can be closed once everything is sent.
+- **Menus.** Appearance → Menus lists every link visitors see, also Gallery, Videos, Posts and Search. The limit is 16 items.
+- **Theme switch.** Light, dark and automatic are three icons at the right edge of the header.
+- **Fixed:** published files no longer stay "ambiguous"; a post with large files can be edited without downloading them first; links from SubWire and Quitter back to the site open the right page; the community chat button no longer leaves an empty tab.
+
+### Desktop 0.8.0-beta.13
+
+- **Publishing address.** Desktop checks the address by itself before preparation. It asks for a confirmation only when the package can replace another website or application, when another local project uses the address, or when the node cannot tell.
+- **Updates** are read from the Qortal name `QortalMigrationStudio`.
+- Embeds Generic CMS 0.9.0-beta.9.
+
+### Migration Publisher 0.8.0-beta.4
+
+- Update notices are read from the Qortal name `QortalMigrationStudio`. Publishing is unchanged.
+
 ## 0.8.0-beta.11 — 2026-12-12
 
 Bundle **v0.8.0-beta.11** adds a first macOS version of the Desktop app. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.11.md).

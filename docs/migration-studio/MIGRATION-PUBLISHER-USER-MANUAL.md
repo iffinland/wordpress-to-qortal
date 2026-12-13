@@ -1,8 +1,8 @@
 # Migration Publisher user manual
 
-## Publisher 0.8.0-beta.3
+## Publisher 0.8.0-beta.4
 
-This guide describes Publisher **0.8.0-beta.3**, runtime-accepted by the owner on 2026-12-11 and distributed as the independent `publisher-v0.8.0-beta.3` ZIP release. The Desktop DEB and the Generic CMS package are unchanged by this Publisher release.
+This guide describes Publisher **0.8.0-beta.4**, distributed in the bundle release `v0.8.0-beta.12`. Publishing works as in 0.8.0-beta.3, which the owner tested in Qortal Hub on 2026-12-11. The only change is that update notices are read from the Qortal name `QortalMigrationStudio`.
 
 In short: load the ZIP, check the summary, press **Publish N items** and approve once in Hub. Confirmation then runs on its own.
 

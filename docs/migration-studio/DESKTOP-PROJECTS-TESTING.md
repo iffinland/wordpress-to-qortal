@@ -1,13 +1,23 @@
-# QMS Desktop 0.8.0-beta.12 — guided project management
+# QMS Desktop 0.8.0-beta.13 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.12_amd64.deb` (Linux) or
-`qortal-migration-studio-0.8.0-beta.12-setup-x64.exe` (Windows) or
-`qortal-migration-studio-0.8.0-beta.12-mac-arm64.dmg` (Mac with Apple Silicon) from the bundle
-prerelease [v0.8.0-beta.11](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.11). It is an unsigned public
+Download `qortal-migration-studio_0.8.0-beta.13_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.13-setup-x64.exe` (Windows) or
+`qortal-migration-studio-0.8.0-beta.13-mac-arm64.dmg` (Mac with Apple Silicon) from the bundle
+prerelease [v0.8.0-beta.12](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.12). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
 (see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)) and the macOS app is not
-notarized by Apple (see [INSTALL-MACOS.md](INSTALL-MACOS.md)). Generic CMS 0.9.0-beta.8 and
-Migration Publisher 0.8.0-beta.3 are in the same release.
+notarized by Apple (see [INSTALL-MACOS.md](INSTALL-MACOS.md)). Generic CMS 0.9.0-beta.9 and
+Migration Publisher 0.8.0-beta.4 are in the same release.
+
+## New in beta.13
+
+- **Publishing address.** Desktop checks the Qortal address by itself before
+  preparation. It asks you to confirm only when the package can replace another
+  website or application, when another local project uses the address, or when
+  the node cannot tell.
+- **Updates** are announced by the Qortal name `QortalMigrationStudio`.
+- **New websites** get Generic CMS 0.9.0-beta.9, with a new editor, a Videos
+  page, download lists and Share buttons.
 
 ## New in beta.12
 
@@ -149,7 +159,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.12_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.13_amd64.deb
 qortal-migration-studio
 ```
 
