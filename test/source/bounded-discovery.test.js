@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createEngine } from '../../lib/engine/index.js';
+import { QmsError, ERROR_CODES } from '../../lib/engine/errors.js';
 import {
   startWordpressFixtureServer,
   createFixtureData,
@@ -252,6 +253,36 @@ test('pause at a safe boundary survives restart and resume without redoing the c
 
   const after = await handle.recovery.status();
   assert.equal(after.candidates.some((entry) => entry.runId === candidate.runId && entry.resumable), false);
+});
+
+test('resuming a selection that was complete when it paused asks for no further content page', async (t) => {
+  const { engine, server } = await engineFixture(t, { data: createLargeFixtureData({ posts: 500, media: 50, categories: 20, tags: 10 }) });
+  const project = await createProject(engine, server);
+  const handle = await engine.projects.open(project.id);
+  server.requests.length = 0;
+  // Stop exactly after the checkpoint of the only needed page.
+  let runId = null;
+  const journal = handle.runs.journal;
+  const write = journal.onRunCheckpoint;
+  journal.onRunCheckpoint = async function (input) {
+    const record = await write.call(this, input);
+    if (input.step === 'content_page' && !runId) {
+      runId = input.runId;
+      await handle.runs.pause(runId);
+      throw new QmsError(ERROR_CODES.OPERATION_CANCELLED, 'Operation was cancelled.', { retryable: true });
+    }
+    return record;
+  };
+  const discovery = handle.source.discover({ mode: 'quick', contentTypes: ['post'], perPage: 3, selection: { perPage: 3, maxPages: 2, maxItems: 3 } });
+  assert.equal((await discovery).status, 'paused');
+  const candidate = (await handle.recovery.status()).candidates.find((entry) => entry.runId === runId);
+  assert.equal(candidate.step, 'content_page');
+
+  const resumed = await handle.recovery.resume(runId);
+  assert.equal(resumed.result.status, 'completed', JSON.stringify(resumed.result.error ?? resumed.result));
+  assert.deepEqual(requestOf(server, '/wp-json/wp/v2/posts').map((request) => request.query.page), ['1']);
+  const index = JSON.parse(await readFile(resumed.result.paths.indexFile, 'utf8'));
+  assert.equal(index.entries.filter((entry) => entry.sourceKey.startsWith('post:')).length, 3);
 });
 
 test('a stale running checkpoint is reconciled at open and is not offered for resume', async (t) => {

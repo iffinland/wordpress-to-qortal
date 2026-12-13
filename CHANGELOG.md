@@ -11,6 +11,7 @@ Bundle **v0.8.0-beta.13** publishes the website with its own title, category and
 - **Website address.** A **Copy website address** button replaces "Open website", which opened a web browser instead of Qortal Hub. Paste the address into Hub.
 - **Publishing address check** suggests the other address when one is in use, and treats a deleted one as free.
 - **Fixed:** the copy button in the Updates window works.
+- **Fixed:** continuing a paused selection that was already complete no longer asks the WordPress site for one more page.
 
 ### Migration Publisher 0.8.0-beta.5
 
