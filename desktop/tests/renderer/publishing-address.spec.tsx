@@ -17,8 +17,12 @@ async function open(destination: () => unknown) {
 const REPLACE = /I understand that this package can replace the website/;
 
 it('checks the address by itself and asks nothing when no website is replaced', async () => {
-  const { prepare } = await open(() => review());
+  // The answer is held back, so a slow test computer cannot skip the waiting state.
+  let answer!: (value: unknown) => void;
+  const { prepare } = await open(() => new Promise((resolve) => { answer = resolve; }));
+  await waitFor(() => expect(answer).toBeTypeOf('function'));
   expect(prepare).toBeDisabled();
+  answer(review());
   await waitFor(() => expect(prepare).toBeEnabled());
   expect(screen.getByText(/Only content is published/)).toBeInTheDocument();
   expect(screen.queryByRole('checkbox', { name: REPLACE })).toBeNull();

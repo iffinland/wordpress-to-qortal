@@ -115,7 +115,10 @@ test('the publishing address needs a confirmation only when a website can be rep
   reset(); registered = null; await expectReview('unknown', true);
   reset(); sync = { syncPercent: 40 }; await expectReview('unknown', true);
   reset(); listed = [{ service: 'APP', name, identifier: 'something-else' }]; await expectReview('empty', false);
-  listed = [{ service: 'APP', name }]; await expectReview('other-app', true);
+  listed = [{ service: 'APP', name }];
+  assert.match((await expectReview('other-app', true)).remote.message, /choose WEBSITE under "Publish as"/);
+  listed = [{ service: 'APP', name, metadata: { title: 'TOMBSTONE', tags: ['qassets-tombstone'] } }]; await expectReview('removed', false);
+  listed = [{ service: 'APP', name }];
 
   config = { site: { id: 'site_other', title: 'Old blog' } };
   const other = await expectReview('different-site', true);

@@ -17,7 +17,7 @@ import { Publishing } from './Publishing.js';
 import { WordPressConnection, wordpressAuth, type WordPressAuthMode } from './WordPressConnection.js';
 import { Updates } from './Updates.js';
 import { splitTags, tagProblem } from '../../../../lib/qdn-listing.js';
-import { ListingFields, storedWebsite, websiteService } from './ListingFields.js';
+import { ListingFields, ServiceField, storedWebsite, websiteService } from './ListingFields.js';
 import { SiteAddress } from './SiteAddress.js';
 
 type Job = {
@@ -83,6 +83,7 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
   const [maxFiles, setMaxFiles] = useState(500);
   const [batchSize, setBatchSize] = useState('15');
   const [contentOnly, setContentOnly] = useState(false);
+  const [service, setService] = useState('WEBSITE');
   const [category, setCategory] = useState('');
   const [tags, setTags] = useState('');
   const [excludeIds, setExcludeIds] = useState('');
@@ -154,6 +155,7 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
     setExcludeIds((Array.isArray(config.excludeSourceIds) ? config.excludeSourceIds as string[] : []).join(', '));
     const website = storedWebsite(document);
     setContentOnly(website?.cms === 'none');
+    setService(String((form?.pendingSelection ? form.service : undefined) ?? websiteService(document)));
     setCategory(String((form?.pendingSelection ? form.category : undefined) ?? website?.category ?? ''));
     setTags(String((form?.pendingSelection ? form.tags : undefined) ?? splitTags(website?.tags).join(', ')));
   }
@@ -184,14 +186,14 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
   }
   function newSite() {
     activeProject.current = null; setBrowserOpened(false);
-    setTool(''); setDestinationReady(false); setProjectName(''); setIndependent(false); setAuthMode('none'); setUsername(''); setRemember(false); setSlow(false); setExternal(false); setMaxFile(256); setMaxDownload(2); setMaxFiles(500); setBatchSize('15'); setContentOnly(false); setCategory(''); setTags(''); setExcludeIds(''); setArchiveAcknowledged(false);
+    setTool(''); setDestinationReady(false); setProjectName(''); setIndependent(false); setAuthMode('none'); setUsername(''); setRemember(false); setSlow(false); setExternal(false); setMaxFile(256); setMaxDownload(2); setMaxFiles(500); setBatchSize('15'); setContentOnly(false); setService('WEBSITE'); setCategory(''); setTags(''); setExcludeIds(''); setArchiveAcknowledged(false);
     setProject(null); setJob(null); setCreating(true); setStep(0); setUrl(''); setTitle(''); setQortalName(''); setDescription('');
     setMode('sample'); setLimit(5); setPages(false); setPosts(true); setAfter(''); setBefore(''); setPassword(''); setError(null);
   }
   function options() { const excluded = parseExcludedIds(excludeIds); const perPackage = Math.max(1, Math.min(1000, Math.trunc(Number(batchSize)) || 15)); return { mode, limit, contentTypes: [...(posts ? ['post'] : []), ...(pages ? ['page'] : [])], ...(dateIso(after) ? { after: dateIso(after) } : {}), ...(dateIso(before, true) ? { before: dateIso(before, true) } : {}), batchSize: slow ? Math.min(5, perPackage) : perPackage, ...(excluded.length ? { excludeSourceIds: excluded } : {}) }; }
   async function saveDraft(document = project) {
     if (!document) return;
-    await api().projects.update(document.id, { settings: { guidedDraft: { ...options(), form: { step, title, qortalName, description, category, tags, pendingSelection: step < 3 } } } });
+    await api().projects.update(document.id, { settings: { guidedDraft: { ...options(), form: { step, title, qortalName, description, service, category, tags, pendingSelection: step < 3 } } } });
   }
   async function connect(browserAction: 'open' | 'use' | null = null) {
     await perform(async () => {
@@ -235,10 +237,10 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
       const existingMedia = (latest.settings?.media ?? {}) as Record<string, unknown>;
       const existingDisk = (latest.settings?.disk ?? {}) as Record<string, unknown>;
       const updated = await api().projects.update(project.id, { target: { qdnName: qortalName.trim(), siteName: title.trim(), siteDescription: description.trim() }, settings: {
-        guidedDraft: { ...options(), form: { step: 3, title, qortalName, description, category, tags, pendingSelection: false } },
+        guidedDraft: { ...options(), form: { step: 3, title, qortalName, description, service, category, tags, pendingSelection: false } },
         // Content only publishes no website bundle, so an existing application
         // under this name (for example a separately maintained CMS) is untouched.
-        website: { cms: 'generic-cms', theme: { colors: { accent: '#4da3ff' } }, ...existingWebsite, service: websiteService(latest as ProjectDocument), tagline: description.trim(), category, tags: splitTags(tags), ...(contentOnly ? { cms: 'none' } : {}) },
+        website: { cms: 'generic-cms', theme: { colors: { accent: '#4da3ff' } }, ...existingWebsite, service, tagline: description.trim(), category, tags: splitTags(tags), ...(contentOnly ? { cms: 'none' } : {}) },
         media: { ...existingMedia, concurrency: slow ? 1 : 4, allowExternalMedia: external },
         disk: { reserveBytes: 1024 ** 3, unknownSizePolicy: 'cap', ...existingDisk, maxBytesPerRun: maxDownload * 1024 ** 3, maxFileBytes: maxFile * 1024 ** 2, maxFilesPerRun: maxFiles }
       } });
@@ -321,7 +323,7 @@ export function GuidedStudio({ onAdvanced }: { onAdvanced: () => void }) {
           <details><summary>Content options and download limits</summary><div className="stack-sm"><label className="checkbox"><input type="checkbox" checked={slow} onChange={(event) => setSlow(event.target.checked)} />Use less bandwidth: one download at a time and smaller content groups</label><label className="checkbox"><input type="checkbox" checked={external} onChange={(event) => setExternal(event.target.checked)} />Also copy media hosted on other websites</label><div className="grid-2"><Field label="Maximum file size (MB)"><input type="number" min={1} max={4096} value={maxFile} onChange={(event) => setMaxFile(Number(event.target.value))} /></Field><Field label="Download limit per preparation (GB)"><input type="number" min={0.1} max={100} step={0.1} value={maxDownload} onChange={(event) => setMaxDownload(Number(event.target.value))} /></Field><Field label="Maximum files per preparation"><input type="number" min={1} max={100000} value={maxFiles} onChange={(event) => setMaxFiles(Number(event.target.value))} /></Field><Field label="Items per publication package" hint="One package publishes its indexes once. Use a number at least as large as the selection to publish it in one package."><input type="number" min={1} max={1000} value={batchSize} onChange={(event) => setBatchSize(event.target.value)} /></Field></div><Field label="Exclude WordPress items (IDs)" hint="Comma-separated WordPress post or page IDs. They are never requested from WordPress and never published."><input type="text" inputMode="numeric" value={excludeIds} placeholder="e.g. 9509" onChange={(event) => setExcludeIds(event.target.value)} /></Field><label className="checkbox"><input type="checkbox" checked={contentOnly} onChange={(event) => setContentOnly(event.target.checked)} />Content only: do not publish a website application bundle (keep the application already published under this name)</label></div></details>
           <button className="primary" disabled={busy || (!posts && !pages) || (mode === 'archive' && !archiveAcknowledged) || (mode === 'range' && !after && !before)} onClick={() => void perform(async () => { await saveDraft(); setStep(2); })}>Continue</button></div>
         </Card>}
-        {step === 2 && <Card title="Where should your website appear on Qortal?"><div className="stack"><Field label="Your registered Qortal name" hint="Use the name you control in Qortal Hub. Hub checks ownership when you publish."><input value={qortalName} onChange={(event) => setQortalName(event.target.value)} placeholder="Your Qortal name" /></Field><Field label="Website title"><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></Field><Field label="Short description (optional)"><textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} rows={2} /></Field>{!contentOnly && <ListingFields category={category} onCategory={setCategory} tags={tags} onTags={setTags} />}<button className="primary" disabled={busy || !qortalName.trim() || !title.trim() || (!contentOnly && Boolean(tagProblem(tags)))} onClick={() => void preview()}>{busy ? 'Starting…' : 'Check selected content'}</button></div></Card>}
+        {step === 2 && <Card title="Where should your website appear on Qortal?"><div className="stack"><Field label="Your registered Qortal name" hint="Use the name you control in Qortal Hub. Hub checks ownership when you publish."><input value={qortalName} onChange={(event) => setQortalName(event.target.value)} placeholder="Your Qortal name" /></Field><Field label="Website title"><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></Field><Field label="Short description (optional)"><textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} rows={2} /></Field>{!contentOnly && <ServiceField name={qortalName} service={service} onService={setService} />}{!contentOnly && <ListingFields category={category} onCategory={setCategory} tags={tags} onTags={setTags} />}<button className="primary" disabled={busy || !qortalName.trim() || !title.trim() || (!contentOnly && Boolean(tagProblem(tags)))} onClick={() => void preview()}>{busy ? 'Starting…' : 'Check selected content'}</button></div></Card>}
         {step === 3 && <>
           {job?.error && <Alert tone="bad" title="This step needs attention">{job.error.message}<p className="small">Your saved work is kept. You can adjust the selection or continue after resolving the issue.</p>{job.recoveryHandoffId && <button onClick={() => setTool('publishing')}>Check previous publication</button>}</Alert>}
           <Card title={running ? 'Current activity' : 'Website overview'}><div className="stack"><p aria-live="polite">{job?.message ?? 'Choose your content and destination to begin.'}</p>

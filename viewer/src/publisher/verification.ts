@@ -10,7 +10,14 @@ function decode(value: unknown): Uint8Array {
     throw new Error("The node returned an invalid file response.");
   return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
-async function memberBytes(r: HandoffResource, filepath: string) {
+/** Qortal Core's "No file exists at filepath" answer. */
+const CORE_FILE_NOT_FOUND = 1401;
+
+/** A file's bytes, or null when the published version does not contain the file. */
+async function memberBytes(
+  r: HandoffResource,
+  filepath: string,
+): Promise<Uint8Array | null> {
   try {
     return decode(
       await requestQortal({
@@ -31,6 +38,10 @@ async function memberBytes(r: HandoffResource, filepath: string) {
         params,
       { cache: "no-store", signal: AbortSignal.timeout(30_000) },
     );
+    if (response.status === 404) {
+      const answer = await response.json().catch(() => null);
+      if (answer?.error === CORE_FILE_NOT_FOUND) return null;
+    }
     if (!response.ok)
       throw new Error("File read is not ready (HTTP " + response.status + ").");
     return decode(await response.text());
@@ -103,6 +114,17 @@ async function inspect(r: HandoffResource): Promise<Probe> {
       const verified = [];
       for (const member of members) {
         const bytes = await memberBytes(r, member.path);
+        // The node has this version complete (READY), so a file that is not in
+        // it means that something else is published here, not a failed check.
+        if (!bytes)
+          return {
+            presence: "different",
+            reason:
+              "Something else is published at this address: " +
+              member.path +
+              " is not part of it.",
+            verification: { path: member.path, expectedHash: member.sha256 },
+          };
         const hash = await sha256Bytes(bytes);
         if (bytes.length !== member.bytes || hash !== member.sha256)
           return {

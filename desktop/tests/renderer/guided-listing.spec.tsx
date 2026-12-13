@@ -44,10 +44,19 @@ it('keeps the service and listing of a project that has website settings', async
   expect(website).toMatchObject({ service: 'APP', category: 'HISTORY', tags: ['archive'] });
 });
 
+it('lets the user choose APP when the WEBSITE address is already in use', async () => {
+  const website = await saveThroughGuide(withWebsite(), async () => {
+    expect(screen.getByLabelText(/Publish as/)).toHaveValue('WEBSITE');
+    await userEvent.selectOptions(screen.getByLabelText(/Publish as/), 'APP');
+    expect(screen.getByText(/qortal:\/\/APP\//)).toBeInTheDocument();
+  });
+  expect(website).toMatchObject({ service: 'APP' });
+});
+
 it('explains a tag that Qortal would not keep before anything is prepared', async () => {
   window.qms = mockApi();
   render(<ProjectSettings project={withWebsite({ cms: 'generic-cms' })} nodeUrl="http://127.0.0.1:12391" onBack={vi.fn()} onSaved={vi.fn(async () => {})} />);
-  expect(screen.getByLabelText('Website service')).toHaveValue('APP');
+  expect(screen.getByLabelText(/Publish as/)).toHaveValue('APP');
   await userEvent.type(screen.getByLabelText(/Tags/), 'this tag is far too long');
   expect(screen.getByRole('alert')).toHaveTextContent(/up to 20 characters/);
   expect(screen.getByRole('button', { name: 'Save website settings' })).toBeDisabled();

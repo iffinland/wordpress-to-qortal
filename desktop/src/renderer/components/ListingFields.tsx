@@ -2,6 +2,7 @@ import React from 'react';
 import { LISTING_CATEGORIES, LISTING_MAX_TAGS, tagProblem } from '../../../../lib/qdn-listing.js';
 import type { ProjectDocument } from '../../shared/types.js';
 import { Field } from './Common.js';
+import { siteAddress } from './SiteAddress.js';
 
 /** The project's saved website settings, also from the older setup wizard; null for a new project. */
 export function storedWebsite(project: ProjectDocument): Record<string, unknown> | null {
@@ -17,6 +18,16 @@ export function storedWebsite(project: ProjectDocument): Record<string, unknown>
 export function websiteService(project: ProjectDocument): string {
   const website = storedWebsite(project);
   return website ? String(website.service ?? 'APP').toUpperCase() : 'WEBSITE';
+}
+
+/** Each Qortal name has one WEBSITE and one APP address; the user picks the free one. */
+export function ServiceField({ name, service, onService }: { name: string; service: string; onService: (value: string) => void }) {
+  return <Field label="Publish as" hint={'Address: ' + siteAddress({ service, name: name.trim() || 'your name' }) + ' — Each name has one WEBSITE and one APP. If one is already in use, choose the other to keep what is there.'}>
+    <select value={service} onChange={(event) => onService(event.target.value)}>
+      <option value="WEBSITE">WEBSITE (recommended)</option>
+      <option value="APP">APP</option>
+    </select>
+  </Field>;
 }
 
 /** How the website is listed on Qortal, next to its title and description. */

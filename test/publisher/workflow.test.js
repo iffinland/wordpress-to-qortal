@@ -12,7 +12,7 @@ import {
   unpackZip,
   buildFolderMap,
 } from "../../viewer/src/publisher/handoff.ts";
-import { surveyResources } from "../../viewer/src/publisher/verification.ts";
+import { probeResource, surveyResources } from "../../viewer/src/publisher/verification.ts";
 import { zipSync } from "fflate";
 const resource = (id, dependsOn = []) => ({
   id,
@@ -306,6 +306,30 @@ test("unknown QDN state and account switch fail before writing", async () => {
     /Account changed/,
   );
   assert.equal(switched.writes.length, 0);
+});
+test("something else at the website address counts as existing content, not as a failed check", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+    delete globalThis.qortalRequest;
+  });
+  globalThis.qortalRequest = async ({ action }) => {
+    if (action === "GET_QDN_RESOURCE_STATUS") return { status: "READY" };
+    throw Error("Not found");
+  };
+  const site = {
+    id: "S",
+    service: "WEBSITE",
+    name: "Demo",
+    identifier: "default",
+    metadata: { bundle: { files: [{ path: "qms-cms-config.json", bytes: 2, sha256: "sha256:" + "0".repeat(64) }] } },
+  };
+  globalThis.fetch = async () =>
+    Response.json({ error: 1401, message: "No file exists at filepath" }, { status: 404 });
+  assert.equal((await probeResource(site)).presence, "different");
+  // Any other failure still proves nothing.
+  globalThis.fetch = async () => new Response("Not found", { status: 404 });
+  assert.equal((await probeResource(site)).presence, "unknown");
 });
 test("update permission is required for differing bytes", async () => {
   const h = harness({

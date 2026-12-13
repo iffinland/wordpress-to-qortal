@@ -198,9 +198,10 @@ them in its lists and search. Migration Publisher publishes the website with the
 the same approval, so the CMS ZIP does not need to be published by hand. Change them
 later in **Project settings**; they reach Qortal with the next published package.
 
-A new project is published as a **WEBSITE** (`qortal://WEBSITE/<name>/`). An existing
-project keeps the service it already has. **Project settings → Website service**
-changes it; APP and WEBSITE are separate addresses, and the earlier one stays online.
+**Publish as** chooses the address: **WEBSITE** (`qortal://WEBSITE/<name>/`, the default
+for new projects) or **APP** (`qortal://APP/<name>/`). Each Qortal name has one of each.
+If one is already in use and you want to keep it, choose the other. An existing project
+keeps the service it already has; after a change the earlier address stays online.
 To install the CMS yourself, choose **Content only** in the content options.
 
 Review articles, notices and required files. QMS checks the publishing address by

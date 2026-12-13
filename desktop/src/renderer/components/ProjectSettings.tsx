@@ -4,7 +4,7 @@ import { WordPressConnection, wordpressAuth, type WordPressAuthMode } from './Wo
 import { api } from '../api.js';
 import { Alert, Card, ErrorText, Field } from './Common.js';
 import { splitTags, tagProblem } from '../../../../lib/qdn-listing.js';
-import { ListingFields, storedWebsite, websiteService } from './ListingFields.js';
+import { ListingFields, ServiceField, storedWebsite, websiteService } from './ListingFields.js';
 
 type Review = { token: string; needsConfirmation: boolean; approved: boolean; target: { name: string; service: string; cms: string }; conflicts: Array<{ id: string; name: string }>; remote: { status: string; message: string } };
 /**
@@ -99,7 +99,7 @@ export function ProjectSettings({ project, nodeUrl, onSaved, onBack }: { project
       <ListingFields category={category} onCategory={setCategory} tags={tags} onTags={setTags} />
       <Field label="Qortal publishing name" hint="Changing this name requires publication at the new address. Previous QDN resources stay at their original address."><input value={target} onChange={event => { setTarget(event.target.value); setMigration(null); setConfirm(false); }} /></Field>
       <div className="grid-2"><Field label="Publication type"><select value={cms} onChange={event => setCms(event.target.value)}><option value="generic-cms">Website and content</option><option value="none">Content only</option></select></Field>
-      <Field label="Website service"><select value={service} onChange={event => setService(event.target.value)}><option>WEBSITE</option><option>APP</option></select></Field></div>
+      <ServiceField name={target} service={service} onService={setService} /></div>
       <p className="small muted">Finish or reconcile any pending package before changing website settings. The updated title, description or address reaches Qortal through your next published package.</p>
       {migration && <Alert tone="warn" title="Publishing destination changes"><p>{String(migration.mappingCount)} identities will use the new destination. Previous verification cannot prove publication at the new address.</p><label className="checkbox"><input type="checkbox" checked={confirm} onChange={event => setConfirm(event.target.checked)} />I want to prepare this site for the new Qortal name.</label></Alert>}
       <button className="primary" disabled={busy || !title.trim() || !name.trim() || !target.trim() || Boolean(tagProblem(tags)) || Boolean(migration && !confirm)} onClick={() => void perform(save)}>{migration ? 'Confirm and save new destination' : 'Save website settings'}</button>
