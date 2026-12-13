@@ -35,7 +35,14 @@ class Cdp {
 }
 async function waitFor(expression, timeout = 60000) { const deadline = Date.now() + timeout; while (Date.now() < deadline) { if (await cdp.evaluate(expression)) return; await sleep(100); } throw new Error('Timed out: ' + expression + '\n' + await cdp.evaluate('document.body?.innerText')); }
 async function click(text) { const result = await cdp.evaluate(`(()=>{const button=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!button||button.disabled)return false;button.click();return true;})()`); check('Click: ' + text, result); await sleep(80); }
-async function tick(label) { const result = await cdp.evaluate(`(()=>{const box=[...document.querySelectorAll('label.checkbox')].find(e=>e.textContent.trim().startsWith(${JSON.stringify(label)}))?.querySelector('input[type=checkbox]');if(!box||box.disabled)return false;if(!box.checked)box.click();return box.checked;})()`); check('Tick: ' + label, result); await sleep(80); }
+async function tick(label) {
+  const box = `[...document.querySelectorAll('label.checkbox')].find(e=>e.textContent.trim().startsWith(${JSON.stringify(label)}))?.querySelector('input[type=checkbox]')`;
+  await waitFor(`(()=>{const box=${box};return Boolean(box)&&(box.checked||!box.disabled);})()`);
+  await cdp.evaluate(`(()=>{const box=${box};if(!box.checked)box.click();})()`);
+  // The app shows the tick only after the engine stored the answer.
+  await waitFor(`Boolean(${box}?.checked)`);
+  check('Tick: ' + label, true); await sleep(80);
+}
 async function fill(label, value) { const result = await cdp.evaluate(`(()=>{const field=[...document.querySelectorAll('label.field')].find(e=>e.querySelector('.field-label')?.textContent===${JSON.stringify(label)});const input=field?.querySelector('input,textarea,select');if(!input)return false;const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input),'value').set;setter.call(input,${JSON.stringify(value)});input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`); check('Fill: ' + label, result); await sleep(80); }
 try {
   if (guiRoot) {
