@@ -7,6 +7,7 @@ Bundle **v0.8.0-beta.14** fixes package creation in the Americas. See [release n
 ### Desktop 0.8.0-beta.15
 
 - **Fixed:** on computers set to a time zone in the Americas, preparation always stopped with "date not in range 1980-2099", whatever content was selected. Packages can now be made in every time zone.
+- This version is for Linux and Windows. The macOS app stays at 0.8.0-beta.14 from bundle v0.8.0-beta.13 and does not have this fix yet; [INSTALL-MACOS.md](docs/migration-studio/INSTALL-MACOS.md) has a workaround.
 
 ## 0.8.0-beta.13 — 2026-12-13
 

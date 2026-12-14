@@ -8,8 +8,7 @@
   "architecture": "amd64",
   "desktopPlatforms": [
     "linux-x64",
-    "win-x64",
-    "mac-arm64"
+    "win-x64"
   ],
   "linuxPackages": [
     "deb",

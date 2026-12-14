@@ -1,12 +1,12 @@
 # Quick Start
 
-**Bundle v0.8.0-beta.14:** Desktop **0.8.0-beta.15** for Linux, Windows and macOS (Apple Silicon), Migration Publisher **0.8.0-beta.5** and Generic CMS **0.9.0-beta.9** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
+**Bundle v0.8.0-beta.14:** Desktop **0.8.0-beta.15** for Linux and Windows, Migration Publisher **0.8.0-beta.5** and Generic CMS **0.9.0-beta.9** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
 
 **Fedora, openSUSE, Arch Linux and other systems without .deb packages:** download [qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage) and follow [INSTALL-LINUX.md](docs/migration-studio/INSTALL-LINUX.md).
 
 **Windows:** download [qortal-migration-studio-0.8.0-beta.15-setup-x64.exe](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-setup-x64.exe) and follow [INSTALL-WINDOWS.md](docs/migration-studio/INSTALL-WINDOWS.md). The Windows files are **not code-signed**: check the SHA-256, then choose **More info → Run anyway** in SmartScreen.
 
-**Mac with Apple Silicon (M1 or newer):** download [qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg) and follow [INSTALL-MACOS.md](docs/migration-studio/INSTALL-MACOS.md). The app is **not notarized by Apple**: try to open it once, then choose **System Settings → Privacy & Security → Open Anyway**.
+**Mac with Apple Silicon (M1 or newer):** download [qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.13/qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg) and follow [INSTALL-MACOS.md](docs/migration-studio/INSTALL-MACOS.md). The app is **not notarized by Apple**: try to open it once, then choose **System Settings → Privacy & Security → Open Anyway**. The macOS version is still 0.8.0-beta.14; in the Americas, read the time zone note in that guide first.
 
 ## Beginner path — Qortal Migration Studio desktop app
 

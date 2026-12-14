@@ -19,22 +19,30 @@ not yet been used for a whole migration. Please report anything that does not wo
 
 ## 1. Download
 
-The current version is Desktop **0.8.0-beta.15** in the GitHub bundle release
-[**v0.8.0-beta.14**](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14).
+The current macOS version is Desktop **0.8.0-beta.14** in the GitHub bundle release
+[**v0.8.0-beta.13**](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.13).
+The newer bundle v0.8.0-beta.14 has files for Linux and Windows only.
+
+> **If your Mac is set to a time zone in the Americas,** this version stops
+> with "date not in range 1980-2099" when it prepares a package. Until a newer
+> macOS version is released: close QMS, set the time zone of the Mac to London in
+> **System Settings → General → Date & Time**, open QMS and choose **Continue
+> saved work**. You can change the time zone back when the migration is finished.
+
 Download two files:
 
-- [`qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg): the app.
-- [`SHA256SUMS`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/SHA256SUMS): the list of checksums.
+- [`qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.13/qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg): the app.
+- [`SHA256SUMS`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.13/SHA256SUMS): the list of checksums.
 
 The same app is also available as a ZIP,
-[`qortal-migration-studio-0.8.0-beta.15-mac-arm64.zip`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-mac-arm64.zip).
+[`qortal-migration-studio-0.8.0-beta.14-mac-arm64.zip`](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.13/qortal-migration-studio-0.8.0-beta.14-mac-arm64.zip).
 
 ## 2. Check the download
 
 Open **Terminal** and run:
 
 ~~~bash
-shasum -a 256 ~/Downloads/qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg
+shasum -a 256 ~/Downloads/qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg
 ~~~
 
 Compare the result with the line for the same file in `SHA256SUMS`. The two

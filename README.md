@@ -16,7 +16,7 @@ and verifies the resulting QDN resources byte-for-byte.
 
 ## Download Qortal Migration Studio 0.8.0 beta.14
 
-Bundle **v0.8.0-beta.14** lists all current downloads. Desktop **0.8.0-beta.15** is available for **Linux**, **Windows** and **macOS** (Apple Silicon). On Debian, Ubuntu and Linux Mint use the .deb; on Fedora, openSUSE, Arch Linux and similar systems use the AppImage, which runs without installation. Desktop embeds Generic CMS 0.9.0-beta.9. Migration Publisher **0.8.0-beta.5** and Generic CMS **0.9.0-beta.9** are unchanged in this bundle.
+Bundle **v0.8.0-beta.14** lists all current downloads. Desktop **0.8.0-beta.15** is available for **Linux** and **Windows**. For **macOS** (Apple Silicon) the current version is still **0.8.0-beta.14** from [v0.8.0-beta.13](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.13). On Debian, Ubuntu and Linux Mint use the .deb; on Fedora, openSUSE, Arch Linux and similar systems use the AppImage, which runs without installation. Desktop embeds Generic CMS 0.9.0-beta.9. Migration Publisher **0.8.0-beta.5** and Generic CMS **0.9.0-beta.9** are unchanged in this bundle.
 
 | What you need | Download | What it does |
 | --- | --- | --- |
@@ -24,8 +24,8 @@ Bundle **v0.8.0-beta.14** lists all current downloads. Desktop **0.8.0-beta.15**
 | **Qortal Migration Studio (Linux AppImage)** | [qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage) | The same desktop application for Linux systems without .deb packages (64-bit). One file, no installation: allow it to run and start it. See [INSTALL-LINUX.md](docs/migration-studio/INSTALL-LINUX.md). |
 | **Qortal Migration Studio (Windows setup, unsigned)** | [qortal-migration-studio-0.8.0-beta.15-setup-x64.exe](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-setup-x64.exe) | The same desktop application for Windows 10 and 11 (64-bit). Installs for your Windows user, without administrator rights. |
 | **Qortal Migration Studio (Windows portable ZIP, unsigned)** | [qortal-migration-studio-0.8.0-beta.15-win-x64.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-win-x64.zip) | The same Windows app without installation: extract it and start `qortal-migration-studio.exe`. |
-| **Qortal Migration Studio (macOS DMG, not notarized)** | [qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg) | The same desktop application for Macs with Apple Silicon (M1 or newer). Open it and drag the app to Applications. First test version. |
-| **Qortal Migration Studio (macOS ZIP, not notarized)** | [qortal-migration-studio-0.8.0-beta.15-mac-arm64.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-mac-arm64.zip) | The same macOS app without the disk image. |
+| **Qortal Migration Studio (macOS DMG, not notarized)** | [qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.13/qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg) | The same desktop application for Macs with Apple Silicon (M1 or newer). Open it and drag the app to Applications. First test version, from the previous bundle. |
+| **Qortal Migration Studio (macOS ZIP, not notarized)** | [qortal-migration-studio-0.8.0-beta.14-mac-arm64.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.13/qortal-migration-studio-0.8.0-beta.14-mac-arm64.zip) | The same macOS app without the disk image. |
 | **Migration Publisher (Q-App ZIP)** | [qortal-migration-publisher-v0.8.0-beta.5.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-publisher-v0.8.0-beta.5.zip) | The Qortal Q-App that opens QMS handoff packages, reviews fees, publishes through Qortal Hub and returns a receipt. |
 | **Generic CMS (Q-App ZIP)** | [qortal-migration-generic-cms-v0.9.0-beta.9.zip](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-generic-cms-v0.9.0-beta.9.zip) | The neutral website/APP Q-App that renders a published QDN catalog, with a WordPress-style admin for the owner and approved coauthors. |
 
@@ -38,11 +38,13 @@ Bundle **v0.8.0-beta.14** lists all current downloads. Desktop **0.8.0-beta.15**
 > **The macOS app is not notarized by Apple**, for the same reason, so macOS
 > blocks it on first start. Try to open the app once, then choose **System
 > Settings → Privacy & Security → Open Anyway**. It runs only on Macs with Apple
-> Silicon (M1 or newer), not on Intel Macs. See
+> Silicon (M1 or newer), not on Intel Macs. Version 0.8.0-beta.14 does not yet
+> have the time zone fix of 0.8.0-beta.15: in the Americas, follow the workaround in
 > [INSTALL-MACOS.md](docs/migration-studio/INSTALL-MACOS.md).
 
 Verify every download with the release's
 [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/SHA256SUMS)
+(for the macOS files, use the [SHA256SUMS of v0.8.0-beta.13](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.13/SHA256SUMS))
 (Linux: `sha256sum -c SHA256SUMS --ignore-missing`; macOS: `shasum -a 256 <file>`; Windows: `Get-FileHash <file> -Algorithm SHA256`). Read the
 [release notes](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/RELEASE-NOTES.md)
 or open the [v0.8.0-beta.14 prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14).
@@ -86,7 +88,7 @@ migrate, or by the Qortal project.
 
 ## Beta status
 
-Desktop **0.8.0-beta.15** (Linux, Windows and macOS), Migration Publisher **0.8.0-beta.5** and Generic CMS **0.9.0-beta.9** are the current betas, all in bundle **v0.8.0-beta.14**. Desktop 0.8.0-beta.15 embeds CMS 0.9.0-beta.9 for new sites. The Windows files are not code-signed and the macOS app is not notarized. Components keep independent versions: an unchanged component keeps its version and its exact published bytes. See the [project guide](docs/migration-studio/DESKTOP-PROJECTS-TESTING.md) and [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
+Desktop **0.8.0-beta.15** (Linux and Windows), Migration Publisher **0.8.0-beta.5** and Generic CMS **0.9.0-beta.9** are the current betas, all in bundle **v0.8.0-beta.14**. The macOS app stays at Desktop **0.8.0-beta.14** from bundle **v0.8.0-beta.13**. Desktop 0.8.0-beta.15 embeds CMS 0.9.0-beta.9 for new sites. The Windows files are not code-signed and the macOS app is not notarized. Components keep independent versions: an unchanged component keeps its version and its exact published bytes. See the [project guide](docs/migration-studio/DESKTOP-PROJECTS-TESTING.md) and [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
 
 The earlier rc.2 added bounded source
 discovery for very large WordPress sites: the wizard defaults to a Quick scan

@@ -9,6 +9,20 @@ concurrency:
 permissions:
   contents: write
 jobs:
+  plan:
+    # Reads the platform list on a Linux runner, so that a release without macOS
+    # does not wait for a Mac runner.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    outputs:
+      macos: ${{ steps.platforms.outputs.macos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Is a macOS build part of this release?
+        id: platforms
+        run: |
+          macos=$(node -p "(require('./qms-release.json').desktopPlatforms || []).includes('mac-arm64')")
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
   windows:
     # Builds and tests the unsigned Windows Desktop files when the release lists
     # win-x64. It publishes nothing; the publish job only continues when this job
@@ -91,7 +105,9 @@ jobs:
             desktop/release/windows-evidence.json
   macos:
     # The same for the macOS Desktop files (Apple Silicon, ad-hoc signed, not
-    # notarized) when the release lists mac-arm64.
+    # notarized). Skipped when the release does not list mac-arm64.
+    needs: plan
+    if: needs.plan.outputs.macos == 'true'
     runs-on: macos-15
     timeout-minutes: 120
     defaults:
@@ -164,7 +180,15 @@ jobs:
             release/macos/*
             desktop/release/macos-evidence.json
   publish:
-    needs: [windows, macos]
+    # Every build of this release must have passed. The macOS job may be skipped
+    # only when the release does not list mac-arm64.
+    needs: [plan, windows, macos]
+    if: >-
+      ${{ !cancelled()
+      && needs.plan.result == 'success'
+      && needs.windows.result == 'success'
+      && (needs.macos.result == 'success'
+      || (needs.macos.result == 'skipped' && needs.plan.outputs.macos == 'false')) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
