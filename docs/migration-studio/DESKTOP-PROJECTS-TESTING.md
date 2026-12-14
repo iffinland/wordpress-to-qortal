@@ -1,13 +1,19 @@
-# QMS Desktop 0.8.0-beta.14 — guided project management
+# QMS Desktop 0.8.0-beta.15 — guided project management
 
-Download `qortal-migration-studio_0.8.0-beta.14_amd64.deb` (Linux) or
-`qortal-migration-studio-0.8.0-beta.14-setup-x64.exe` (Windows) or
-`qortal-migration-studio-0.8.0-beta.14-mac-arm64.dmg` (Mac with Apple Silicon) from the bundle
-prerelease [v0.8.0-beta.13](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.13). It is an unsigned public
+Download `qortal-migration-studio_0.8.0-beta.15_amd64.deb` (Linux) or
+`qortal-migration-studio-0.8.0-beta.15-setup-x64.exe` (Windows) or
+`qortal-migration-studio-0.8.0-beta.15-mac-arm64.dmg` (Mac with Apple Silicon) from the bundle
+prerelease [v0.8.0-beta.14](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
 (see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)) and the macOS app is not
 notarized by Apple (see [INSTALL-MACOS.md](INSTALL-MACOS.md)). Generic CMS 0.9.0-beta.9 and
 Migration Publisher 0.8.0-beta.5 are in the same release.
+
+## New in beta.15
+
+- **Fixed:** on computers set to a time zone in the Americas, every package
+  stopped with "date not in range 1980-2099". Choose **Continue saved work**
+  after the update.
 
 ## New in beta.14
 
@@ -171,7 +177,7 @@ Save a project backup in the current app first. Existing project data lives outs
 the installation directory and is preserved by upgrade/uninstall.
 
 ```bash
-sudo apt install ./qortal-migration-studio_0.8.0-beta.14_amd64.deb
+sudo apt install ./qortal-migration-studio_0.8.0-beta.15_amd64.deb
 qortal-migration-studio
 ```
 

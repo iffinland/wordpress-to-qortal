@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0-beta.14 — 2026-12-14
+
+Bundle **v0.8.0-beta.14** fixes package creation in the Americas. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md). Migration Publisher 0.8.0-beta.5 and Generic CMS 0.9.0-beta.9 are unchanged.
+
+### Desktop 0.8.0-beta.15
+
+- **Fixed:** on computers set to a time zone in the Americas, preparation always stopped with "date not in range 1980-2099", whatever content was selected. Packages can now be made in every time zone.
+
 ## 0.8.0-beta.13 — 2026-12-13
 
 Bundle **v0.8.0-beta.13** publishes the website with its own title, category and tags. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.13.md). Generic CMS 0.9.0-beta.9 is unchanged.

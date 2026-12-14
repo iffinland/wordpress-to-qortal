@@ -1,9 +1,9 @@
 {
   "schema": "qms-release@2",
   "product": "Qortal Migration Studio",
-  "version": "0.8.0-beta.13",
+  "version": "0.8.0-beta.14",
   "channel": "beta",
-  "releaseTag": "v0.8.0-beta.13",
+  "releaseTag": "v0.8.0-beta.14",
   "signing": "unsigned",
   "architecture": "amd64",
   "desktopPlatforms": [
@@ -16,16 +16,16 @@
     "appimage"
   ],
   "debianPackage": "qortal-migration-studio",
-  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.13.md",
+  "releaseNotes": "docs/migration-studio/RELEASE-0.8.0-BETA.14.md",
   "changelog": {
-    "summary": "Bundle v0.8.0-beta.13: Desktop 0.8.0-beta.14 and Migration Publisher 0.8.0-beta.5 publish the website with its own title, category and tags, at a WEBSITE or APP address that you choose; Generic CMS 0.9.0-beta.9 unchanged."
+    "summary": "Bundle v0.8.0-beta.14: Desktop 0.8.0-beta.15 can prepare packages on computers set to a time zone in the Americas; Migration Publisher 0.8.0-beta.5 and Generic CMS 0.9.0-beta.9 unchanged."
   },
   "components": {
     "desktop": {
       "version": "0.8.0-beta.15",
       "channel": "beta",
       "source": "desktop/package.json",
-      "changelog": "Asks for the website's category and tags and whether to publish as WEBSITE or APP; copies the website address for Qortal Hub instead of opening a web browser."
+      "changelog": "Fixes \"date not in range 1980-2099\", which stopped every package on computers set to a time zone in the Americas."
     },
     "publisher": {
       "version": "0.8.0-beta.5",
@@ -46,6 +46,6 @@
     "viewer/package.json",
     "templates/generic-cms/package.json",
     "lib/engine/index.js",
-    "docs/migration-studio/RELEASE-0.8.0-BETA.13.md"
+    "docs/migration-studio/RELEASE-0.8.0-BETA.14.md"
   ]
 }
