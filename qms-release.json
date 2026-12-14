@@ -22,7 +22,7 @@
   },
   "components": {
     "desktop": {
-      "version": "0.8.0-beta.14",
+      "version": "0.8.0-beta.15",
       "channel": "beta",
       "source": "desktop/package.json",
       "changelog": "Asks for the website's category and tags and whether to publish as WEBSITE or APP; copies the website address for Qortal Hub instead of opening a web browser."

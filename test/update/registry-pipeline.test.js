@@ -1,3 +1,4 @@
+import { zipFileTime } from '../../lib/zip-time.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -332,8 +333,8 @@ test('reading an absent or malformed published registry is safe', async () => {
 test('the handoff zip layout is root-layout and contains only the registry payload', () => {
   const bytes = Buffer.from('{}');
   const entries = zipSync({
-    'handoff.json': [new TextEncoder().encode('{}'), { level: 6, mtime: new Date('1980-01-01T00:00:00.000Z') }],
-    'payload/document/qms-update-registry.json': [new Uint8Array(bytes), { level: 6, mtime: new Date('1980-01-01T00:00:00.000Z') }]
-  }, { level: 6, mtime: new Date('1980-01-01T00:00:00.000Z') });
+    'handoff.json': [new TextEncoder().encode('{}'), { level: 6, mtime: zipFileTime() }],
+    'payload/document/qms-update-registry.json': [new Uint8Array(bytes), { level: 6, mtime: zipFileTime() }]
+  }, { level: 6, mtime: zipFileTime() });
   assert.ok(Buffer.from(entries).length > 0);
 });

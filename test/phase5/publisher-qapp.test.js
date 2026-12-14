@@ -1,3 +1,4 @@
+import { zipFileTime } from '../../lib/zip-time.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
@@ -10,7 +11,7 @@ import { publicationDetails } from '../../viewer/src/publisher/workflow.ts';
 
 async function packageZip(root) {
   const entries = {};
-  const mtime = new Date('1980-01-01T00:00:00.000Z');
+  const mtime = zipFileTime();
   const walk = async (directory, prefix = '') => {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const absolute = path.join(directory, entry.name);

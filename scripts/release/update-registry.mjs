@@ -24,6 +24,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
+import { zipFileTime } from '../../lib/zip-time.js';
 import { stableStringify } from '../../lib/model/content.js';
 import { validateHandoffPackage } from '../../lib/engine/publication/handoff.js';
 import {
@@ -46,7 +47,7 @@ export const REGISTRY_DIFF_SCHEMA = 'qms-update-registry-diff@1';
 export const PREVIOUS_REGISTRY_IDENTITY = Object.freeze({ ...REGISTRY_IDENTITY, name: 'developer iffi' });
 const REPO = 'iffinland/wordpress-to-qortal';
 const DEFAULT_NODE = 'http://100.116.185.83:12391';
-const ZIP_MTIME = new Date('1980-01-01T00:00:00.000Z');
+const ZIP_MTIME = zipFileTime();
 
 const LINUX_STEP = 'Linux: download the .deb for linux-x64 named in this record, verify its SHA-256 and install it with: sudo apt install ./qortal-migration-studio_<version>_amd64.deb';
 const PLATFORM_STEPS = {

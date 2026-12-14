@@ -1,3 +1,4 @@
+import { zipFileTime } from '../../lib/zip-time.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -8,7 +9,7 @@ import { zipSync } from 'fflate';
 import { inspectQappZip } from '../../scripts/release/artifact-set.mjs';
 import { runThreeArtifactGate } from '../../scripts/release/three-artifact-gate.mjs';
 
-const MTIME = new Date('1980-01-01T00:00:00.000Z');
+const MTIME = zipFileTime();
 const VERSION = '0.6.1';
 
 function sha256(value) {
