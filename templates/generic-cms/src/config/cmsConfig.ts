@@ -122,7 +122,8 @@ function configForDiscoveredContent(
   return {
     config: ensureAdminNavigation(config),
     source: 'runtime',
-    notice: discovery.status === 'connected' ? discovery.ownerNotice || '' : discovery.message,
+    // A site without any import is normal; Admin → Content connection still explains it.
+    notice: discovery.status === 'connected' ? discovery.ownerNotice || '' : discovery.status === 'empty' ? '' : discovery.message,
     discovery
   };
 }

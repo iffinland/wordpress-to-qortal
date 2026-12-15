@@ -222,6 +222,27 @@ export function createBaseCmsRepository(config, options = {}) {
    */
   function createNativeOnlyDataset(nativeIndex, importedError) {
     const reason = importedError && importedError.message ? importedError.message : 'The imported catalog could not be read.';
+    // No import was ever connected: a site of CMS-authored content only is
+    // complete, not partial. Only a connected import that fails is a warning.
+    if (importedError && importedError.code === 'manifest-unselected') {
+      return mergeNativeCatalog({
+        state: 'ready',
+        source,
+        site: { ...siteDefaults },
+        manifest: null,
+        generatedAt: null,
+        loadedAt: new Date().toISOString(),
+        message: '',
+        notices: [{ code: 'catalog-import-none', level: 'info', message: 'No imported WordPress catalog is connected. CMS-authored content is shown.' }],
+        availability: { posts: true, pages: true, categories: true, tags: true },
+        posts: [],
+        pages: [],
+        categories: [],
+        tags: [],
+        media: [],
+        urls: { bySourceUrl: {} }
+      }, nativeIndex);
+    }
     const base = {
       state: 'partial',
       source,

@@ -137,6 +137,14 @@ describe('public navigation through the rendered application', () => {
     await waitFor(() => expect(screen.getByText(/public content connection could not be resolved/)).toBeTruthy());
   });
 
+  it('does not turn an information notice into a public warning', async () => {
+    state.dataset = { ...state.make('partial'), notices: [{ code: 'publisher-content-discovered', level: 'info', message: 'Loaded 2 additional published Publisher item(s) directly from QDN.' }] };
+    render(<App />);
+    await screen.findByText('Latest posts');
+    expect(screen.queryByText('Part of the catalog is unavailable')).toBeNull();
+    expect(screen.queryByText(/additional published Publisher item/)).toBeNull();
+  });
+
   it('opens a page that a shared link names as a post', async () => {
     window.location.hash = '#/posts/files';
     render(<App />);

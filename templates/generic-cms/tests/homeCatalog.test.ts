@@ -132,6 +132,20 @@ describe('CMS catalog loading without a QMS import manifest', () => {
     expect(content.html).toContain('CMS-authored body');
   });
 
+  it('treats a site that never connected an import as complete, not partial', async () => {
+    vi.stubGlobal('fetch', qdnFetch({ native: nativeIndex() }));
+    const config = configFor();
+    config.content.manifestIdentifier = '';
+    config.content.legacyManifestIdentifier = '';
+    const dataset = await createCmsRepository(config, { source: 'qdn' }).loadDataset();
+
+    expect(dataset.state).toBe('ready');
+    expect(dataset.posts.map((item: any) => item.title)).toEqual(['CMS only post']);
+    // This fetch stub has no resource search, so the coauthor registry check is not part of this case.
+    expect(dataset.notices.filter((notice: any) => notice.level !== 'info' && notice.code !== 'coauthor-registry-unavailable')).toEqual([]);
+    expect(dataset.notices.some((notice: any) => notice.code === 'catalog-import-unavailable')).toBe(false);
+  });
+
   it('keeps imported posts and CMS-authored posts together when both exist', async () => {
     vi.stubGlobal('fetch', qdnFetch({ manifest: fixtureManifest(), native: nativeIndex() }));
     const repository = createCmsRepository(configFor(), { source: 'qdn' });

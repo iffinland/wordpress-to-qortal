@@ -362,8 +362,9 @@ export function App() {
   const ownerNotices = ownerCatalogNotices({ adminRequested, identity, dataset });
   // A native-only site legitimately has no WordPress import. That diagnostic is
   // kept in the dataset for Admin, but it must not occupy public pages.
+  // Information (for example extra items found directly on QDN) is no warning.
   const publicCatalogNotices = dataset
-    ? (dataset.notices || []).filter((notice) => notice.code !== 'catalog-import-unavailable')
+    ? (dataset.notices || []).filter((notice) => notice.code !== 'catalog-import-unavailable' && notice.level !== 'info')
     : [];
   const showPublicGlobalNotice = Boolean(!adminRequested && dataset
     && (dataset.state === 'partial' || dataset.state === 'stale')
