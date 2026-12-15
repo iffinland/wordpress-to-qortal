@@ -1,5 +1,5 @@
 /** Owner-controlled, address-pinned editorial trust. No visitor-selected identity or local authorization. */
-import { discoverHostedQdnName, fetchNameRecord, fetchQdnResource, getNodeUrl, hasQortalBridge, requestQortal, sha256Hex } from './qortal.js';
+import { discoverHostedQdnName, fetchNameRecord, fetchQdnResource, getNodeUrl, getTrustedNodeUrl, hasQortalBridge, requestQortal, sha256Hex, tryRequestQortal } from './qortal.js';
 export const TEAM_ID = 'qms-cms-coauthors';
 export const TEAM_SCHEMA = 'qms-cms-coauthors@1';
 export const EDITOR_IMPORTS_ID = 'qms-cms-imports';
@@ -91,6 +91,45 @@ export async function buildTeamChange({identity, names, baseRevision, reset = fa
     authors.push({name:result.record.name,address:result.record.owner});
   }
   return {...emptyTeam(siteName,record.owner),revision:remoteRevision+1,updated_at:new Date().toISOString(),authors};
+}
+
+/** A Qortal account address (Q + 33 Base58 characters), not a registered name. */
+export const isQortalAddress = (value) => /^Q[1-9A-HJ-NP-Za-km-z]{33}$/.test(String(value || '').trim());
+
+/** Registered names owned by an address, from the trusted node or else the Hub bridge; 'invalid' for an address the node rejects. */
+export async function namesOfAddress(address) {
+  let rows = null;
+  try {
+    const response = await fetch(getTrustedNodeUrl() + '/names/address/' + encodeURIComponent(address), {signal: AbortSignal.timeout(6000)});
+    if (response.status === 400) return 'invalid';
+    if (response.ok) rows = await response.json();
+  } catch { rows = null; }
+  if (!Array.isArray(rows) && hasQortalBridge()) rows = await tryRequestQortal({action:'GET_ACCOUNT_NAMES', address}, 15000);
+  if (!Array.isArray(rows)) return null;
+  return [...new Set(rows.map((row) => typeof row === 'string' ? row : row?.name).filter((name) => typeof name === 'string' && name))];
+}
+
+/**
+ * Check one coauthor entry when the owner adds it, so that a wrong entry is
+ * caught at once and not only when the changes are published. An address is
+ * answered with the names it owns, for the owner to choose from.
+ */
+export async function checkCoauthorEntry(input, siteName) {
+  const entry = String(input || '').trim();
+  if (!entry) return {ok:false, message:'Enter a registered Qortal name.'};
+  if (isQortalAddress(entry)) {
+    const names = await namesOfAddress(entry);
+    if (names === 'invalid') return {ok:false, message:'This looks like a Qortal address, but it is not valid. Enter the coauthor\'s registered Qortal name.'};
+    if (names === null) return {ok:false, message:'Could not read the names of this address. Check the connection and try again.'};
+    const choices = names.filter((name) => !sameName(name, siteName));
+    if (choices.length === 0) return {ok:false, message:'This is a Qortal address, not a name, and it has no registered name' + (names.length ? ' other than the site name' : '') + '. A coauthor needs a registered Qortal name.'};
+    return {ok:false, message:'This is a Qortal address, not a name. Choose one of its registered names:', choices};
+  }
+  const result = await fetchNameRecord(entry);
+  if (!result.record?.owner || !sameName(result.record.name, entry)) {
+    return {ok:false, message: result.record || /HTTP 4\d\d/.test(String(result.error || '')) ? '“' + entry + '” is not a registered Qortal name. Check the spelling.' : 'Could not check “' + entry + '”. Check the connection and try again.'};
+  }
+  return {ok:true, name:result.record.name, address:result.record.owner};
 }
 /**
  * options.cache: reuse this page's catalog read (display only).

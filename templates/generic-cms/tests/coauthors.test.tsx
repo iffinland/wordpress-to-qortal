@@ -30,7 +30,8 @@ beforeEach(()=>{
   Object.assign(window,{_qdnName:site,_qdnService:'WEBSITE',_qdnIdentifier:'default'});
   vi.stubGlobal('fetch',vi.fn(async(input:any)=>{
     const url=new URL(String(input),'http://localhost');
-    if(url.pathname.startsWith('/names/')){const name=decodeURIComponent(url.pathname.slice(7));return {ok:records.has(name),status:records.has(name)?200:404,json:async()=>({name,owner:records.get(name)})};}
+    if(url.pathname.startsWith('/names/address/')){const address=decodeURIComponent(url.pathname.slice(15));if(address.startsWith('QBad'))return {ok:false,status:400,json:async()=>({error:102,message:'invalid address'})};return {ok:true,status:200,json:async()=>[...records].filter(([,owner])=>owner===address).map(([name])=>({name,owner:address}))};}
+    if(url.pathname.startsWith('/names/')){const asked=decodeURIComponent(url.pathname.slice(7));const name=[...records.keys()].find(entry=>entry.toLowerCase()===asked.toLowerCase())||asked;return {ok:records.has(name),status:records.has(name)?200:404,json:async()=>({name,owner:records.get(name)})};}
     if(url.pathname==='/arbitrary/resources/search')return {ok:true,json:async()=>rows(url.searchParams.get('name')||'',url.searchParams.get('identifier')||undefined)};
     const parts=url.pathname.split('/').filter(Boolean).map(decodeURIComponent);const name=parts[2],id=parts[3];const k=key(name,id);
     if(broken.has(k))return {ok:false,status:404,json:async()=>({})};
@@ -79,6 +80,38 @@ describe('owner-managed editorial trust',()=>{
   });
   it('shows the owner coauthor controls and no management controls to coauthors',async()=>{
     account={address:ownerAddress};names=[site];const identity=await resolveViewerIdentity();render(<CoauthorsPanel identity={identity as any} onRefresh={()=>{}}/>);await screen.findByRole('button',{name:'Remove '+writer});expect(screen.getByRole('button',{name:'Review coauthor changes'})).toBeTruthy();
+  });
+  async function ownerPanel(){account={address:ownerAddress};names=[site];const identity=await resolveViewerIdentity();const view=render(<CoauthorsPanel identity={identity as any} onRefresh={()=>{}}/>);await screen.findByRole('button',{name:'Remove '+writer});return {identity,view};}
+  function enter(value:string){fireEvent.change(screen.getByLabelText('Registered Qortal name'),{target:{value}});fireEvent.click(screen.getByRole('button',{name:'Add coauthor'}));}
+  it('offers the registered names of an address instead of adding the address',async()=>{
+    records.set('Third Name','QThird3333333333333333333333333333');records.set('Third Alias','QThird3333333333333333333333333333');
+    await ownerPanel();enter('QThird3333333333333333333333333333');
+    await screen.findByText(/This is a Qortal address, not a name/);expect(screen.queryByText('QThird3333333333333333333333333333')).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Add Third Alias'}));
+    expect(await screen.findByRole('button',{name:'Remove Third Alias'})).toBeTruthy();expect(screen.queryByRole('button',{name:'Add Third Name'})).toBeNull();
+    enter('QNone44444444444444444444444444444');await screen.findByText(/has no registered name/);
+    enter('QBad777777777777777777777777777777');await screen.findByText(/it is not valid/);
+  });
+  it('does not add an unregistered name and adds a registered one with its exact spelling',async()=>{
+    records.set('Mixed Case','QMixed5555555555555555555555555555');await ownerPanel();
+    enter('No Such Name');await screen.findByText(/is not a registered Qortal name/);expect(screen.queryByRole('button',{name:'Remove No Such Name'})).toBeNull();
+    enter('mixed case');expect(await screen.findByRole('button',{name:'Remove Mixed Case'})).toBeTruthy();expect(screen.getByText(/not saved on Qortal yet/,{selector:'p'})).toBeTruthy();
+  });
+  it('keeps an unpublished draft on this device until it is discarded',async()=>{
+    records.set('Draft Name','QDraft666666666666666666666666666666');
+    let {view}=await ownerPanel();enter('Draft Name');await screen.findByRole('button',{name:'Remove Draft Name'});
+    fireEvent.click(screen.getByRole('button',{name:'Remove '+other}));
+    view.unmount();({view}=await ownerPanel());
+    expect(await screen.findByRole('button',{name:'Remove Draft Name'})).toBeTruthy();expect(screen.getByRole('button',{name:'Keep '+other})).toBeTruthy();
+    expect(screen.getByText(/were restored/)).toBeTruthy();expect(calls.filter(c=>c.action.startsWith('PUBLISH'))).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button',{name:'Discard changes'}));expect(screen.queryByRole('button',{name:'Remove Draft Name'})).toBeNull();
+    view.unmount();await ownerPanel();expect(screen.queryByRole('button',{name:'Remove Draft Name'})).toBeNull();expect(screen.queryByText(/were restored/)).toBeNull();
+  });
+  it('drops a restored draft when the published list changed meanwhile',async()=>{
+    records.set('Draft Name','QDraft666666666666666666666666666666');
+    const {view}=await ownerPanel();enter('Draft Name');await screen.findByRole('button',{name:'Remove Draft Name'});view.unmount();
+    registry={...registry,revision:2};await ownerPanel();
+    expect(screen.queryByRole('button',{name:'Remove Draft Name'})).toBeNull();expect(screen.getByText(/were discarded, because the coauthor list on Qortal has changed/)).toBeTruthy();
   });
 });
 

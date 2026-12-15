@@ -1497,3 +1497,12 @@ html.wpa-html body {
   gap: 6px;
   margin: 10px 0;
 }
+
+.wpa-choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}

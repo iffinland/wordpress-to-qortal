@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ViewerIdentity } from '../../types';
-import { buildTeamChange, loadTeam, TEAM_ID } from '../../lib/collaboration.js';
+import { buildTeamChange, checkCoauthorEntry, loadTeam, TEAM_ID } from '../../lib/collaboration.js';
 import { publishJsonResource, quotePublication } from '../../lib/publish.js';
 import { ConfirmPublishDialog, type PublishPhase } from '../../components/ConfirmPublishDialog';
 import type { PublishRow } from '../../components/PublishProgress';
@@ -10,8 +10,11 @@ import { ScreenTitle } from './AdminShell';
 /**
  * Users screen: the owner adds and removes coauthors. Coauthors publish with
  * their own Qortal names; the owner-published registry pins each name to its
- * address. Changes are drafted here and published in one Hub approval.
+ * address. Changes are drafted here and published in one Hub approval. An
+ * unpublished draft is kept on this device, so that it survives a reload.
  */
+const DRAFT_KEY = 'cms-coauthor-draft';
+
 export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdentity; onRefresh: () => void }) {
   const [names, setNames] = useState<string[]>([]);
   const [current, setCurrent] = useState<any>(null);
@@ -24,15 +27,49 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
   const [phase, setPhase] = useState<PublishPhase>('confirm');
   const [progress, setProgress] = useState<PublishRow[]>([]);
   const [fee, setFee] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [choices, setChoices] = useState<string[]>([]);
   const siteName = (identity as any).siteName || identity.qdnName;
+  const draftStore = useMemo(() => createScopedStorage(localStorage, storageScope({ deployment: { service: 'WEBSITE', name: siteName, identifier: 'default' }, identity, siteId: 'coauthors' })), [siteName, identity]);
+  const readDraft = (): { baseRevision: number; names: string[] } | null => {
+    try {
+      const raw = JSON.parse(draftStore?.getItem(DRAFT_KEY) || 'null');
+      return raw && Number.isInteger(raw.baseRevision) && Array.isArray(raw.names) && raw.names.every((entry: unknown) => typeof entry === 'string') ? raw : null;
+    } catch { return null; }
+  };
+  const clearDraft = () => { try { draftStore?.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ } };
+  const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((entry) => b.some((other) => other.toLowerCase() === entry.toLowerCase()));
+  /** Change the draft and keep it on this device until it is published or discarded. */
+  const updateNames = (next: string[]) => {
+    setNames(next);
+    const published = (current?.authors || []).map((author: any) => String(author.name));
+    try {
+      if (!current || resettable || sameList(next, published)) clearDraft();
+      else draftStore?.setItem(DRAFT_KEY, JSON.stringify({ baseRevision: current.revision || 0, names: next }));
+    } catch { /* storage unavailable: the draft lasts until the page closes */ }
+  };
 
   const reload = async () => {
     setLoading(true);
     const result: any = await loadTeam(siteName);
     if (result.ok) {
       setCurrent(result.team);
-      setNames(result.team.authors.map((author: any) => author.name));
-      setMessage('');
+      const published = result.team.authors.map((author: any) => String(author.name));
+      const draft = readDraft();
+      if (draft && draft.baseRevision === (result.team.revision || 0) && !sameList(draft.names, published)) {
+        setNames(draft.names);
+        setMessage('Unpublished coauthor changes from this device were restored. They are not saved on Qortal yet: choose Review coauthor changes and approve in Qortal Hub, or Discard changes.');
+      } else {
+        if (draft && draft.baseRevision !== (result.team.revision || 0)) {
+          clearDraft();
+          setMessage('Unpublished coauthor changes from this device were discarded, because the coauthor list on Qortal has changed since. Add the names again if they are still needed.');
+        } else {
+          if (draft) clearDraft();
+          setMessage('');
+        }
+        setNames(published);
+      }
+      setChoices([]);
       setResettable(false);
     } else {
       setMessage(result.message || 'Coauthors are unavailable.');
@@ -53,15 +90,37 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
   const removed = (current?.authors || []).filter((author: any) => !names.some((entry) => entry.toLowerCase() === String(author.name).toLowerCase()));
   const changed = removed.length > 0 || names.some((entry) => !approved.has(entry.toLowerCase()));
 
-  const add = () => {
-    const entry = name.trim();
-    if (!entry) return;
+  const addName = (entry: string) => {
     if (entry.toLowerCase() === String(siteName).toLowerCase()) { setMessage('The site owner already has full access.'); return; }
     if (names.some((existing) => existing.toLowerCase() === entry.toLowerCase())) { setMessage('That name is already listed.'); return; }
     if (names.length >= 25) { setMessage('A site can have at most 25 coauthors.'); return; }
-    setNames([...names, entry]);
+    updateNames([...names, entry]);
     setName('');
-    setMessage('“' + entry + '” added to the draft. Review and publish the changes to approve it.');
+    setChoices([]);
+    setMessage('“' + entry + '” is added, but not saved on Qortal yet. Choose Review coauthor changes and approve in Qortal Hub to give access.');
+  };
+
+  const add = async () => {
+    const entry = name.trim();
+    if (!entry || checking) return;
+    if (entry.toLowerCase() === String(siteName).toLowerCase()) { setMessage('The site owner already has full access.'); return; }
+    setChecking(true);
+    setChoices([]);
+    setMessage('Checking “' + entry + '” on Qortal…');
+    try {
+      const result: any = await checkCoauthorEntry(entry, siteName);
+      if (result.ok) addName(result.name);
+      else { setMessage(result.message); setChoices(result.choices || []); }
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const discard = () => {
+    clearDraft();
+    setNames((current?.authors || []).map((author: any) => String(author.name)));
+    setChoices([]);
+    setMessage('Unpublished coauthor changes were discarded.');
   };
 
   const prepare = async () => {
@@ -98,7 +157,7 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
     });
     setMessage(result.message);
     setPhase(result.ok ? 'success' : result.state === 'ambiguous' ? 'ambiguous' : 'error');
-    if (result.ok) { setCurrent(plan); onRefresh(); }
+    if (result.ok) { clearDraft(); setCurrent(plan); onRefresh(); }
   };
 
   return (
@@ -110,13 +169,20 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
         <div className="wpa-col-wrap">
           <div className="wpa-col-left">
             <h2 className="wpa-form-title">Add New Coauthor</h2>
-            <form onSubmit={(event) => { event.preventDefault(); add(); }}>
+            <form onSubmit={(event) => { event.preventDefault(); void add(); }}>
               <label className="wpa-field">Registered Qortal name
                 <input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} autoComplete="off" spellCheck={false} />
               </label>
-              <p className="wpa-muted">The name must be registered on Qortal. Its address is verified and pinned when you publish.</p>
-              <p><button type="submit" className="wpa-button-secondary" disabled={!name.trim() || names.length >= 25}>Add coauthor</button></p>
+              <p className="wpa-muted">Enter the coauthor's registered Qortal name, not an address. Its address is verified and pinned when you publish.</p>
+              <p><button type="submit" className="wpa-button-secondary" disabled={!name.trim() || names.length >= 25 || checking}>{checking ? 'Checking…' : 'Add coauthor'}</button></p>
             </form>
+            {choices.length ? (
+              <ul className="wpa-choice-list" aria-label="Names of this address">
+                {choices.map((choice) => (
+                  <li key={choice}><button type="button" className="wpa-button-secondary" onClick={() => addName(choice)}>Add {choice}</button></li>
+                ))}
+              </ul>
+            ) : null}
             {resettable ? (
               <label className="wpa-check"><input type="checkbox" checked={reset} onChange={(event) => setReset(event.target.checked)} /> Rebuild the previous owner's permission registry for the current owner</label>
             ) : null}
@@ -146,7 +212,7 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
                       <td className="wpa-list-table__primary">
                         <strong>{entry}</strong>
                         <div className="wpa-row-actions">
-                          <button type="button" className="wpa-button-link wpa-button-link--delete" aria-label={'Remove ' + entry} onClick={() => setNames(names.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
+                          <button type="button" className="wpa-button-link wpa-button-link--delete" aria-label={'Remove ' + entry} onClick={() => updateNames(names.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
                         </div>
                       </td>
                       <td>{record?.address ? <code>{record.address}</code> : <span className="wpa-muted-inline">Verified when published</span>}</td>
@@ -159,7 +225,7 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
                     <td className="wpa-list-table__primary">
                       <del>{author.name}</del>
                       <div className="wpa-row-actions">
-                        <button type="button" className="wpa-button-link" aria-label={'Keep ' + author.name} onClick={() => setNames([...names, author.name])}>Undo remove</button>
+                        <button type="button" className="wpa-button-link" aria-label={'Keep ' + author.name} onClick={() => updateNames([...names, author.name])}>Undo remove</button>
                       </div>
                     </td>
                     <td><code>{author.address}</code></td>
@@ -171,7 +237,8 @@ export function CoauthorsPanel({ identity, onRefresh }: { identity: ViewerIdenti
             <div className="wpa-tablenav wpa-tablenav--bottom">
               <button type="button" className="wpa-button-secondary" onClick={() => void reload()}>Reload coauthors</button>
               <button type="button" className="wpa-button-primary" disabled={!current || (resettable && !reset) || (!changed && !reset)} onClick={() => void prepare()}>Review coauthor changes</button>
-              <span className="wpa-muted-inline">Registry revision {current?.revision || 0}{changed ? ' · unpublished changes' : ''}</span>
+              {changed && !resettable ? <button type="button" className="wpa-button-link" onClick={discard}>Discard changes</button> : null}
+              <span className="wpa-muted-inline">Registry revision {current?.revision || 0}{changed ? ' · unpublished changes, not saved on Qortal yet' : ''}</span>
             </div>
           </div>
         </div>
