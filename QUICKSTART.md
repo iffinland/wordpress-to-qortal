@@ -54,19 +54,19 @@ The Generic CMS (since 0.9.0-beta.3) discovers the owner's content catalogs with
 
 This is the short version of the legacy CLI. For a click-by-click walkthrough, open `docs/ZORIN_LINUX_SETUP.md`.
 
-## 1. Install Node.js 20 or newer
+## 1. Install Node.js 26 LTS
 
 On Zorin OS / Ubuntu, open a terminal:
 
 ```bash
 sudo apt update
 sudo apt install -y curl
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
 sudo apt install -y nodejs
 node --version
 ```
 
-`node --version` must show `v20` or a newer major version.
+`node --version` must show `v26` or a newer major version.
 
 ## 2. Open the project folder
 

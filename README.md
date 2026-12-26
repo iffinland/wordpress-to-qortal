@@ -492,7 +492,7 @@ reuse and restoring an existing project's workspace.
 
 Contributions are welcome through pull requests against `main`.
 
-- Development requires Node.js 20 or newer.
+- Development uses Node.js 26 LTS (shared development baseline).
 - Run the relevant test and build gate before opening a pull request; see
   [docs/migration-studio/TESTING.md](docs/migration-studio/TESTING.md).
 - Keep changes scoped, add regression tests for fixes, and do not weaken tests.

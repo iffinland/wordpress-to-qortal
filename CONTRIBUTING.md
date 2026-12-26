@@ -11,7 +11,7 @@ targets the desktop app, engine, broker and generic CMS template.
   [docs/migration-studio/TESTING.md](docs/migration-studio/TESTING.md).
 - Branch from the current remote `main`. Do not branch from historical phase
   branches or the old Corbett-only baseline.
-- Development requires Node.js 20 or newer. The packaged desktop app does not.
+- Development uses Node.js 26 LTS (shared development baseline). The packaged desktop app does not.
 
 ## Change rules
 
