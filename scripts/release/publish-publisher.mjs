@@ -49,16 +49,17 @@ if(process.argv.includes('--prepare')){
  if(!deb||deb.componentVersion!==release.components.desktop.version||baselineSums.get(deb.name)!==deb.sha256)throw Error('Published DEB identity/checksum mismatch.');
  const publicDeb=await fetchBytes(base+deb.name);
  if(publicDeb.length!==deb.bytes||hash(publicDeb)!==deb.sha256)throw Error('Unchanged public DEB failed verification.');
- const cmsRecord=release.componentReleases.cms;
+ // The CMS is either released on its own or part of the published bundle.
+ const cmsRecord=release.componentReleases.cms||{tag:release.releaseTag};
  const cmsBase=`https://github.com/${repo}/releases/download/${cmsRecord.tag}/`;
- const cmsManifestBytes=await fetchBytes(cmsBase+'cms-release-manifest.json');const cmsManifest=JSON.parse(cmsManifestBytes);
- const cms=cmsManifest.artifact;
- if(cmsManifest.tag!==cmsRecord.tag||cmsManifest.version!==release.components.cms.version||cms.componentVersion!==release.components.cms.version)throw Error('Published CMS manifest/version mismatch.');
+ const cmsManifestBytes=await fetchBytes(cmsBase+(release.componentReleases.cms?'cms-release-manifest.json':'release-manifest.json'));const cmsManifest=JSON.parse(cmsManifestBytes);
+ const cms=release.componentReleases.cms?cmsManifest.artifact:cmsManifest.artifacts.find(a=>a.kind==='cms');
+ if(cmsManifest.tag!==cmsRecord.tag||(release.componentReleases.cms&&cmsManifest.version!==release.components.cms.version)||cms?.componentVersion!==release.components.cms.version)throw Error('Published CMS manifest/version mismatch.');
  if(diff(cmsManifest.source.commit,['templates/generic-cms']))throw Error('Publisher release changed CMS inputs.');
  const cmsSums=parseChecksums((await fetchBytes(cmsBase+'SHA256SUMS')).toString());const publicCms=await fetchBytes(cmsBase+cms.name);
  if(cmsSums.get(cms.name)!==cms.sha256||publicCms.length!==cms.bytes||hash(publicCms)!==cms.sha256)throw Error('Unchanged public CMS failed verification.');
  await writeFile(path.join(REPO_ROOT,'release/release-manifest.json'),baselineBytes);
- await writeFile(path.join(REPO_ROOT,'release/cms-release-manifest.json'),cmsManifestBytes);
+ if(release.componentReleases.cms)await writeFile(path.join(REPO_ROOT,'release/cms-release-manifest.json'),cmsManifestBytes);
  await writeJson(manifestPath,{schema:'qms-component-release@1',component:'publisher',version,tag:record.tag,source:git,artifact:{kind:'publisher',name,bytes,sha256,componentVersion:version},unchanged:[{kind:'deb',name:deb.name,bytes:deb.bytes,sha256:deb.sha256,tag:release.releaseTag},{kind:'cms',name:cms.name,bytes:cms.bytes,sha256:cms.sha256,tag:cmsRecord.tag}],runtimeAcceptance:record.runtimeAcceptance,checks:inspected.checks,preparedAt:new Date().toISOString()});
  await writeFile(path.join(out,'SHA256SUMS'),sha256+'  '+name+'\n');
  console.log('Publisher prepared; runtime ZIP matches; existing DEB and CMS verified byte-for-byte.');

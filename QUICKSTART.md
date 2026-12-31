@@ -1,6 +1,8 @@
 # Quick Start
 
-**Bundle v0.8.0-beta.14:** Desktop **0.8.0-beta.15** for Linux and Windows, Migration Publisher **0.8.0-beta.5** and Generic CMS **0.9.0-beta.9** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
+**Bundle v0.8.0-beta.14:** Desktop **0.8.0-beta.15** for Linux and Windows and Generic CMS **0.9.0-beta.9** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
+
+**Migration Publisher 0.8.0-beta.6** is in a separate [Publisher-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/publisher-v0.8.0-beta.6). See the [Publisher release notes](docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.6.md).
 
 **Fedora, openSUSE, Arch Linux and other systems without .deb packages:** download [qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage) and follow [INSTALL-LINUX.md](docs/migration-studio/INSTALL-LINUX.md).
 
@@ -35,7 +37,7 @@ becomes a live QDN application only after an owner publishes it with wallet
 approval. The Generic CMS can be published as an APP or a WEBSITE where the
 verified package and current application flow support that service.
 
-Migration Publisher **0.8.0-beta.5** detects the active account automatically and checks the exact package-bound name. Load the ZIP, check the summary (items, size, fee), press **Publish N items** and approve once in Hub. Confirmation runs in the background; **Check again** only reads QDN and never re-uploads. See the [Publisher guide](docs/migration-studio/MIGRATION-PUBLISHER-USER-MANUAL.md).
+Migration Publisher **0.8.0-beta.6** detects the active account automatically and checks the exact package-bound name. Load the ZIP, check the summary (items, size, fee), press **Publish N items** and approve once in Hub. Confirmation runs in the background; **Check again** only reads QDN and never re-uploads. See the [Publisher guide](docs/migration-studio/MIGRATION-PUBLISHER-USER-MANUAL.md).
 
 The Generic CMS can only read the catalog and authorize admin when it knows the
 exact Qortal name it runs under. Open it as `qortal://WEBSITE/<name>/` or

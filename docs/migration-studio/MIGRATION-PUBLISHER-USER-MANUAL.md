@@ -1,8 +1,8 @@
 # Migration Publisher user manual
 
-## Publisher 0.8.0-beta.5
+## Publisher 0.8.0-beta.6
 
-This guide describes Publisher **0.8.0-beta.5**, distributed in the bundle release `v0.8.0-beta.14`. It publishes the website with its own title, description, category and tags, and can replace something else at the website's address with your permission. The owner tested it in Qortal Hub on 2026-12-13.
+This guide describes Publisher **0.8.0-beta.6**, a separate release `publisher-v0.8.0-beta.6`. After a refusal or a partial failure in Hub, the same package can be published again. The owner tested the change in Qortal Hub on 2026-12-31.
 
 In short: load the ZIP, check the summary, press **Publish N items** and approve once in Hub. Confirmation then runs on its own.
 
@@ -33,7 +33,7 @@ Selecting an item also selects its dependencies. Removing a required item remove
 - **Sent to Hub:** an upload/signing request has started. Keep the page open.
 - **Awaiting confirmation:** sent, but the network has not confirmed it yet. This is normal for a few minutes. **Check again** does not re-upload.
 - **Needs attention:** expand Details for the cause and next action.
-- **Declined:** the Hub request was declined.
+- **Not published:** you declined in Hub, or Hub refused for another reason, such as too little QORT. Details shows Hub's own message. Nothing was uploaded or paid; press Publish to try again.
 
 A node reporting missing or downloading data is not proof that a resource is new. The Publisher waits for an exact check rather than treating that condition as permission to overwrite it.
 
@@ -52,7 +52,9 @@ Press **Publish N items**. The Publisher then:
 
 Items do not wait for each other: QDN references use fixed service, name and identifier values, so a page can point to an image before the image is confirmed. A visitor in the first minute may see some items load a moment later.
 
-If Hub reports a failed item, it is marked **Needs attention** and is not resent automatically. If you decline in Hub, nothing is uploaded. If confirmation takes longer than 15 minutes, the Publisher says so; use **Check again** later. Items already sent are never uploaded twice, and repeated clicks or a reload do not resend them.
+If you decline in Hub, or Hub refuses, nothing is uploaded and Hub's reason is shown. Press Publish to try again.
+
+If Hub reports that it could not publish some items, they are not resent automatically. **Check again** looks for them among your account's transactions on the node. Items that never got there can be published again: 10 minutes after Hub's report, or 2 hours after an upload that ended without an answer. The wait makes sure that you do not pay twice. If confirmation takes longer than 15 minutes, the Publisher says so; use **Check again** later. Items that reached the network are not uploaded twice, and repeated clicks or a reload do not resend them.
 
 When everything is confirmed, the button shows **Everything is published**.
 

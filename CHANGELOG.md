@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## Migration Publisher 0.8.0-beta.6 — 2026-12-31
 
-### Migration Publisher
+Publisher-only release **publisher-v0.8.0-beta.6**. See [release notes](docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.6.md). Desktop and Generic CMS are unchanged.
 
 - **Fixed:** when you declined in Hub, or Hub refused for another reason such as too little QORT, the items stayed "Awaiting confirmation" and the same package could not be published again. The reason is now shown and you can press Publish again.
 - **Fixed:** items that Hub reported as failed in a large site could never be sent again. **Check again** now looks at your account's transactions on the node; what never got there can be published again, 10 minutes after Hub's report or 2 hours after an upload with no answer.
