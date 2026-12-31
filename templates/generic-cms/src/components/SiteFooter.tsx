@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { CmsTemplateConfig } from '../types';
-import { openQortalLink } from '../lib/qortal.js';
+import { openQortalLink, takeQortalClick } from '../lib/qortal.js';
 import { QORTAL_ATTRIBUTION_LINK } from '../lib/links.js';
 
 export const ATTRIBUTION_LINK = QORTAL_ATTRIBUTION_LINK;
@@ -20,7 +20,7 @@ export function SiteFooter(props: { config: CmsTemplateConfig }) {
   const label = ATTRIBUTION_LABEL + ' — open Qortal Web Builders in a new tab';
   const open = async (event: MouseEvent<HTMLAnchorElement>) => {
     if (!event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) {
-      event.preventDefault();
+      if (!takeQortalClick(event)) return;
       const result = await openQortalLink(ATTRIBUTION_LINK);
       if (result.ok) {
         setFallback('');

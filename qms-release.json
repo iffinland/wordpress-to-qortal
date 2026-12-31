@@ -33,10 +33,10 @@
       "changelog": "After you decline in Hub, or Hub cannot publish some items, the same package can be published again without paying twice."
     },
     "cms": {
-      "version": "0.9.0-beta.9",
+      "version": "0.9.0-beta.10",
       "channel": "beta",
       "source": "templates/generic-cms/package.json",
-      "changelog": "New post editor with tables and files at the cursor, attachments up to 2000 MB, Videos page, download lists, listening to posts, Share buttons, videos that play in Qortal chat, and live publishing progress."
+      "changelog": "Signing in, likes and comments wait up to 5 minutes for your answer in Hub, and links to Qortal names with a space open."
     }
   },
   "versionMarkers": [

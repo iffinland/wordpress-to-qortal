@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { sanitizeHtml } from '../lib/sanitize.js';
 import { copyText } from '../lib/clipboard.js';
-import { openQortalLink } from '../lib/qortal.js';
+import { openQortalLink, takeQortalClick } from '../lib/qortal.js';
 import { parseQortalLink } from '../lib/links.js';
 import { createPortal } from 'react-dom';
 import { AttachmentView, type AttachmentMeta } from './AttachmentView';
@@ -167,7 +167,11 @@ export function ContentHtml(props: { html: string; className?: string; highlight
   async function activate(link: HTMLAnchorElement, event: MouseEvent | KeyboardEvent) {
     const qortalHref = link.dataset.qortalLink;
     if (qortalHref) {
-      event.preventDefault();
+      if (!takeQortalClick(event)) {
+        // Core listens to clicks only, so a key press becomes one.
+        if (event.type !== 'click') link.click();
+        return;
+      }
       const result = await openQortalLink(qortalHref);
       if (result.ok) return;
       const copied = await copyText(qortalHref);

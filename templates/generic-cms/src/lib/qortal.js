@@ -7,6 +7,10 @@ const READ_TIMEOUT_MS = 15000;
 const SAVE_FILE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 const READ_RETRIES = 1;
 const RETRY_DELAY_MS = 350;
+const REQUEST_TIMEOUT_MS = 60000;
+// GET_USER_ACCOUNT opens a dialog in Hub, and Hub answers it within 5 minutes.
+// The extra half minute lets Hub's own answer arrive first.
+const ACCOUNT_TIMEOUT_MS = 5.5 * 60 * 1000;
 const inFlightReads = new Map();
 
 // Short-lived cache for catalog reads only. One page load reads the same
@@ -80,10 +84,30 @@ export function hasQortalBridge() {
   return Boolean(findQortalRequest());
 }
 
-export async function requestQortal(payload, timeoutMs = 60000) {
+let accountRequest = null;
+
+/**
+ * @param {any} payload
+ * @param {number} [timeoutMs]
+ */
+export async function requestQortal(payload, timeoutMs) {
   const bridge = findQortalRequest();
   if (!bridge) throw new Error('The Qortal request API is only available inside Qortal UI.');
-  return await new Promise((resolve, reject) => {
+  if (!payload || payload.action !== 'GET_USER_ACCOUNT') return sendRequest(bridge, payload, timeoutMs || REQUEST_TIMEOUT_MS);
+  // Callers that ask while the dialog is open share its answer. A second
+  // request would open a second dialog. Nothing is kept once it is answered.
+  if (accountRequest && accountRequest.bridge === bridge) return accountRequest.promise;
+  const current = { bridge, promise: sendRequest(bridge, payload, timeoutMs || ACCOUNT_TIMEOUT_MS) };
+  accountRequest = current;
+  try {
+    return await current.promise;
+  } finally {
+    if (accountRequest === current) accountRequest = null;
+  }
+}
+
+function sendRequest(bridge, payload, timeoutMs) {
+  return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => reject(new Error('The Qortal request timed out.')), timeoutMs);
     Promise.resolve(bridge(payload))
       .then((value) => {
@@ -97,7 +121,11 @@ export async function requestQortal(payload, timeoutMs = 60000) {
   });
 }
 
-export async function tryRequestQortal(payload, timeoutMs = 60000) {
+/**
+ * @param {any} payload
+ * @param {number} [timeoutMs]
+ */
+export async function tryRequestQortal(payload, timeoutMs) {
   if (!hasQortalBridge()) return null;
   try {
     return await requestQortal(payload, timeoutMs);
@@ -483,8 +511,10 @@ export async function resolveViewerIdentity(options = {}) {
  * address for display/diagnostics; ownership is still decided by
  * resolveViewerIdentity against the node's name record and the account's name
  * list. Nothing here is persisted or trusted across a mutation.
+ *
+ * @param {number} [timeoutMs]
  */
-export async function requestActiveAccount(timeoutMs = 300000) {
+export async function requestActiveAccount(timeoutMs) {
   if (!hasQortalBridge()) {
     return { ok: false, address: '', error: 'bridge-unavailable', message: 'Open this site inside Qortal Hub to connect an owner account.' };
   }
@@ -747,6 +777,19 @@ export async function searchQdnResources(options = {}) {
   } catch {
     return [];
   }
+}
+
+/**
+ * Take a click on a qortal:// link away from Core. Core's own handler sends
+ * the link on with the name still encoded, and Hub then cannot find names with
+ * a space. Returns false on a public gateway: it has no OPEN_NEW_TAB, and there
+ * Core's handler is what opens the link.
+ */
+export function takeQortalClick(event) {
+  if (window._qdnContext === 'gateway') return false;
+  event.preventDefault();
+  event.stopPropagation();
+  return true;
 }
 
 /**

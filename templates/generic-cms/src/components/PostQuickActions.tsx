@@ -63,7 +63,7 @@ export function PostQuickActions({ config, item, noun = 'post', children }: { co
   }
   async function mutate(kind: 'like' | 'comment') {
     if (!target || busy) return;
-    setBusy(true); setNotice('');
+    setBusy(true); setNotice('Qortal Hub may ask for your permission. Answer there to continue.');
     try {
       const account = await socialAccount();
       if (!active.current) return;

@@ -151,7 +151,7 @@ export function AdminPage(props: {
   toolbarExtra?: React.ReactNode;
 }) {
   if (props.identityLoading) {
-    return <div className="wpa-login"><div className="wpa-login__box"><StateNotice state="loading" title="Checking QDN name ownership..." message="Administration opens for the verified on-chain owner and approved coauthors." /></div></div>;
+    return <div className="wpa-login"><div className="wpa-login__box"><StateNotice state="loading" title="Checking QDN name ownership..." message="If Qortal Hub asks for your permission, allow it there. Administration opens for the verified on-chain owner and approved coauthors." /></div></div>;
   }
   const owner = canEditContent(props.identity);
   if (!owner) {

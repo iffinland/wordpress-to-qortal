@@ -4,8 +4,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { AppRoute, CmsTemplateConfig, ViewerIdentity } from '../types';
 import { themeStyle } from '../lib/config.js';
 import { completeMenu } from '../lib/menu.js';
-import { isQortalUseGroupLink } from '../lib/links.js';
-import { openQortalUseGroupLink } from '../lib/qortal.js';
+import { isQortalLink, isQortalUseGroupLink } from '../lib/links.js';
+import { hasQortalBridge, openQortalLink, openQortalUseGroupLink, takeQortalClick } from '../lib/qortal.js';
 import { GroupChatPanel } from './GroupChatPanel';
 import { ThemeToggle } from './ThemeToggle';
 import { SiteFooter } from './SiteFooter';
@@ -108,6 +108,10 @@ export function Layout(props: {
                       <a
                         className="site-nav__link"
                         href={item.href}
+                        onClick={(event) => {
+                          // Outside Hub the browser handles the address itself.
+                          if (isQortalLink(item.href) && hasQortalBridge() && takeQortalClick(event)) void openQortalLink(item.href);
+                        }}
                         aria-current={isActive(item.href, props.route) ? 'page' : undefined}
                       >
                         {item.label}
