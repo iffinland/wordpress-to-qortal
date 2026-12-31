@@ -12,7 +12,8 @@ import {
   unpackZip,
   buildFolderMap,
 } from "../../viewer/src/publisher/handoff.ts";
-import { probeResource, surveyResources } from "../../viewer/src/publisher/verification.ts";
+import { probeResource, publishedSince, surveyResources } from "../../viewer/src/publisher/verification.ts";
+import { requestQortal } from "../../viewer/src/publisher/bridge.ts";
 import { zipSync } from "fflate";
 const resource = (id, dependsOn = []) => ({
   id,
@@ -434,4 +435,78 @@ test("a preparing QDN item is rechecked within the first approved run instead of
   assert.equal(h.writes.length, 1);
   const confirmed = await confirmPublication(confirmOptions(h, result));
   assert.equal(confirmed.confirmed, 1);
+});
+
+test("every way Hub refuses a group publish leaves the items free to publish again", async () => {
+  // Hub 3.1.0 rejects with a plain object and in the user's language.
+  for (const text of ["User declined request", "Kasutaja keeldus taotlusest", "Your QORT balance is insufficient"]) {
+    const h = harness({ submit: async () => { throw { error: text, message: text }; } });
+    const result = await runPublication(h.options);
+    assert.equal(result.submitted, 0);
+    assert.ok(result.message.includes(text));
+    assert.equal(result.states.A.status, "declined");
+    assert.equal(needsReconciliation(result.states.A), false);
+  }
+});
+test("a timeout or a broken bridge stays uncertain and is never sent again by itself", async () => {
+  for (const reason of [
+    "The request timed out",
+    "QAPP_BRIDGE_ERROR",
+    { error: "timeout", message: "Request timed out after 1 ms" },
+    { error: "An error has occurred", message: "An error has occurred" },
+    { odd: true },
+    null,
+  ]) {
+    const h = harness({ submit: async () => { throw reason; } });
+    const result = await runPublication(h.options);
+    assert.equal(result.states.A.status, "pending_confirmation", JSON.stringify(reason));
+    assert.equal(needsReconciliation(result.states.A), true);
+  }
+});
+test("a partly completed group publish that Hub rejects is not taken for a refusal", async (t) => {
+  t.after(() => { delete globalThis.qortalRequest; });
+  globalThis.qortalRequest = async () => {
+    throw { error: { unsuccessfulPublishes: [{ identifier: "C", service: "DOCUMENT", name: "TestName", reason: "TOO_MANY_UNCONFIRMED" }] }, message: "An error has occurred" };
+  };
+  const h = harness({ submit: () => requestQortal({ action: "PUBLISH_MULTIPLE_QDN_RESOURCES", resources: [] }) });
+  const result = await runPublication(h.options);
+  assert.equal(result.submitted, 3);
+  assert.equal(result.states.A.hubError, null);
+  assert.equal(result.states.C.hubError, "TOO_MANY_UNCONFIRMED");
+  assert.ok(["A", "B", "C"].every((id) => needsReconciliation(result.states[id])));
+});
+test("an upload is released only when it is old enough and the account has no transaction for it", async () => {
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const run = async (extra, ledger, presence = "new") => {
+    const h = harness({
+      resources: [chain[0]], selected: new Set(["A"]), readOnly: true, ledger,
+      states: { A: state("pending_confirmation", { writeAttempted: true, ...extra }) },
+      probe: async () => ({ presence, reason: "test" }),
+    });
+    return needsReconciliation((await runPublication(h.options)).states.A);
+  };
+  const none = async () => new Set();
+  const failed = { hubError: "Storage", submittedAt: ago(11) };
+  assert.equal(await run(failed, none), false);
+  assert.equal(await run(failed, none, "different"), false);
+  assert.equal(await run(failed, none, "unknown"), true);
+  assert.equal(await run(failed, async () => new Set(["TestName|A"])), true);
+  assert.equal(await run(failed, async () => null), true);
+  assert.equal(await run(failed, async () => { throw Error("offline"); }), true);
+  assert.equal(await run({ hubError: "Storage", submittedAt: ago(5) }, none), true);
+  assert.equal(await run({ submittedAt: ago(60) }, none), true);
+  assert.equal(await run({ submittedAt: ago(121) }, none), false);
+  assert.equal(await run({ submittedAt: ago(121), txSignature: "sig" }, none), true);
+  assert.equal(await run({}, none), true);
+});
+test("publishedSince reads every page back to the given moment and never guesses", async () => {
+  const urls = [];
+  const page = (from) => Array.from({ length: 200 }, (_, i) => ({ timestamp: from - i, name: "N", identifier: "i" + (from - i) }));
+  const read = async (url) => { urls.push(url); return Response.json(page(1000 - (urls.length - 1) * 200)); };
+  const keys = await publishedSince("Qx", 700, read);
+  assert.equal(urls.length, 2);
+  assert.ok(keys.has("N|i700") && !keys.has("N|i699"));
+  assert.match(urls[0], /confirmationStatus=BOTH/);
+  assert.deepEqual([...(await publishedSince("Qx", 0, async () => Response.json([{ timestamp: 1, name: "N" }])))], ["N|default"]);
+  assert.equal(await publishedSince("Qx", 0, async () => new Response("", { status: 500 })), null);
 });

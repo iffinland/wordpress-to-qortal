@@ -1,3 +1,5 @@
+import { toBridgeError } from '../bridgeError.ts';
+
 export interface QortalRequestPayload {
   action: string;
   service?: string;
@@ -60,12 +62,40 @@ export function bridgeDiagnostics(): BridgeDiagnostics {
   };
 }
 
+declare const qortalRequestWithTimeout:
+  | ((payload: QortalRequestPayload, timeoutMs: number) => Promise<unknown>)
+  | undefined;
+
+/**
+ * Core gives up on a group publish after one hour. Hub allows 30 minutes per
+ * item, so a large site needs the same time here, or its result is lost.
+ */
+function send(bridge: QortalRequest, payload: QortalRequestPayload): Promise<unknown> {
+  const items = payload.resources?.length ?? 0;
+  if (items > 2 && typeof qortalRequestWithTimeout === 'function') {
+    return qortalRequestWithTimeout(payload, Math.min(items * 30 * 60_000, 2 ** 31 - 1));
+  }
+  return bridge(payload);
+}
+
+function isPartialPublish(value: unknown): boolean {
+  const error = (value as { error?: { unsuccessfulPublishes?: unknown } } | null)?.error;
+  return Array.isArray(error?.unsuccessfulPublishes);
+}
+
 export async function requestQortal(payload: QortalRequestPayload): Promise<unknown> {
   const bridge = getQortalRequest();
   if (!bridge) {
     throw new Error('Qortal request API is not available. Open this Q-App in Qortal Hub, not in a plain browser.');
   }
-  const response = await bridge(payload);
+  let response: unknown;
+  try {
+    response = await send(bridge, payload);
+  } catch (error) {
+    // Hub delivers a partly completed group publish as a rejection.
+    if (!isPartialPublish(error)) throw toBridgeError(error);
+    response = error;
+  }
   let parsed: unknown = response;
   if (typeof response === 'string') {
     try {
@@ -76,14 +106,7 @@ export async function requestQortal(payload: QortalRequestPayload): Promise<unkn
   }
   if (parsed && typeof parsed === 'object') {
     const record = parsed as Record<string, unknown>;
-    if (record.error && !(payload.action === 'PUBLISH_MULTIPLE_QDN_RESOURCES' && typeof record.error === 'object' && Array.isArray((record.error as Record<string, unknown>).unsuccessfulPublishes))) {
-      const error = record.error;
-      if (typeof error === 'string') throw new Error(error);
-      const message = (error as Record<string, unknown>).message
-        ?? (error as Record<string, unknown>).error
-        ?? JSON.stringify(error);
-      throw new Error(String(message));
-    }
+    if (record.error && !isPartialPublish(record)) throw toBridgeError(record);
   }
   return parsed;
 }

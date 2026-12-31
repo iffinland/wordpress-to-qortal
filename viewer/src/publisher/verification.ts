@@ -1,6 +1,6 @@
 import { fetchQdnBase64, getResourceStatus, requestQortal } from "./bridge.ts";
 import { sha256Bytes, type HandoffResource } from "./handoff.ts";
-import type { Probe } from "./workflow.ts";
+import { ledgerKey, type Probe } from "./workflow.ts";
 
 function decode(value: unknown): Uint8Array {
   if (typeof value !== "string")
@@ -254,4 +254,41 @@ export async function surveyResources(
       );
   }
   return out;
+}
+
+/**
+ * Where the account published since a moment, confirmed or not, read from the
+ * node. Null when the node does not answer or the list is too long to finish.
+ */
+export async function publishedSince(
+  address: string,
+  sinceMs: number,
+  read: (url: string) => Promise<Response> = (url) =>
+    fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) }),
+): Promise<Set<string> | null> {
+  const limit = 200;
+  const keys = new Set<string>();
+  for (let page = 0; page < 20; page++) {
+    const params = new URLSearchParams({
+      txType: "ARBITRARY",
+      address,
+      confirmationStatus: "BOTH",
+      reverse: "true",
+      limit: String(limit),
+      offset: String(page * limit),
+    });
+    const response = await read("/transactions/search?" + params);
+    if (!response.ok) return null;
+    const list: unknown = await response.json();
+    if (!Array.isArray(list)) return null;
+    for (const tx of list as Array<Record<string, unknown>>)
+      if (Number(tx.timestamp) >= sinceMs)
+        keys.add(ledgerKey(String(tx.name), String(tx.identifier ?? "default")));
+    if (
+      list.length < limit ||
+      Number((list[list.length - 1] as Record<string, unknown>).timestamp) < sinceMs
+    )
+      return keys;
+  }
+  return null;
 }

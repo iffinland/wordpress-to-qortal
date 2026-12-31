@@ -120,6 +120,7 @@ async function setup(t, { session, wrongAccount = false } = {}) {
   const calls = [];
   const uploaded = new Set();
   let uploadGate = null;
+  const refusal = { text: "" };
   const dom = new JSDOM(
     "<!doctype html><html><head><style>" +
       css +
@@ -170,6 +171,7 @@ async function setup(t, { session, wrongAccount = false } = {}) {
     }
     if (p.action === "PUBLISH_MULTIPLE_QDN_RESOURCES") {
       if (uploadGate) await uploadGate;
+      if (refusal.text) throw { error: refusal.text, message: refusal.text };
       p.resources.forEach((r) => uploaded.add(r.identifier));
       return p.resources.map(() => ({ signature: "signature" }));
     }
@@ -253,6 +255,7 @@ async function setup(t, { session, wrongAccount = false } = {}) {
     errors,
     calls,
     uploaded,
+    refusal,
     load,
     find,
     publishButton,
@@ -426,5 +429,20 @@ test("a different owner is shown clearly and publishing remains disabled", async
     /different address/,
   );
   assert.equal(h.publishButton().disabled, true);
+  assert.deepEqual(h.errors, []);
+});
+
+test("after a refusal in Hub the reason is shown and Publish works again", async (t) => {
+  const h = await setup(t);
+  await h.load();
+  await until(() => !h.publishButton().disabled);
+  h.refusal.text = "Kasutaja keeldus taotlusest";
+  h.publishButton().click();
+  await until(() => /Kasutaja keeldus/.test(h.d.querySelector(".mp-alert.info")?.textContent));
+  await until(() => !h.publishButton().disabled);
+  assert.equal(h.uploaded.size, 0);
+  h.refusal.text = "";
+  h.publishButton().click();
+  await until(() => h.uploaded.size === 3);
   assert.deepEqual(h.errors, []);
 });

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CalendarDays, ExternalLink, FileText, Image, Link, Play, Search, Send, Tags } from 'lucide-react';
-import { createContentSource, formatBytes, getRouteParams, rewriteHtmlMedia, type ContentSource } from './contentApi';
+import { createContentSource, formatBytes, getRouteParams, type ContentSource } from './contentApi';
 import { PublisherPage } from './publisher/PublisherPage';
+import { rewriteHtmlMedia, safeUrl } from './safeHtml';
 import type { ContentItem, IndexItem, MediaMap, Term } from './types';
 import { APP_VERSION } from './version';
 import './styles.css';
@@ -254,7 +255,7 @@ function ResourceBlock({
       <div className="resource-list">
         {items.map((item) => {
           const media = mediaMap[item];
-          const href = source.resolveMediaUrl(item, mediaMap);
+          const href = safeUrl(source.resolveMediaUrl(item, mediaMap)) || undefined;
           const label = item.split('/').pop() || item;
           return (
             <a key={item} href={href} target="_blank" rel="noreferrer">

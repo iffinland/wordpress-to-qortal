@@ -161,41 +161,6 @@ export async function loadLocalIndexes() {
   return { posts, pages, categories, tags, mediaMap };
 }
 
-export function rewriteHtmlMedia(
-  contentHtml: string,
-  mediaMap: MediaMap,
-  resolveMediaUrl: (sourceUrl: string, mediaMap: MediaMap) => string
-): string {
-  const parser = new DOMParser();
-  const document = parser.parseFromString(contentHtml, 'text/html');
-
-  for (const image of Array.from(document.querySelectorAll('img'))) {
-    const source = image.getAttribute('src');
-    if (source) {
-      image.setAttribute('src', resolveMediaUrl(source, mediaMap));
-    }
-    image.removeAttribute('srcset');
-    image.removeAttribute('sizes');
-    image.setAttribute('loading', 'lazy');
-  }
-
-  for (const link of Array.from(document.querySelectorAll('a[href]'))) {
-    const href = link.getAttribute('href');
-    if (!href) continue;
-    link.setAttribute('href', resolveMediaUrl(href, mediaMap));
-    if (href.startsWith('http')) {
-      link.setAttribute('target', '_blank');
-      link.setAttribute('rel', 'noreferrer');
-    }
-  }
-
-  for (const element of Array.from(document.querySelectorAll('script, style'))) {
-    element.remove();
-  }
-
-  return document.body.innerHTML;
-}
-
 export function formatBytes(bytes?: number): string {
   if (!bytes) return '';
   const units = ['B', 'KB', 'MB', 'GB'];

@@ -45,7 +45,11 @@ import {
   type Progress,
   type ResourceState,
 } from "./workflow";
-import { probeResource, surveyResources } from "./verification";
+import {
+  probeResource,
+  publishedSince,
+  surveyResources,
+} from "./verification";
 import { APP_VERSION } from "../version";
 import { PublisherUpdate } from "./PublisherUpdate";
 import "./publisher.css";
@@ -99,7 +103,7 @@ const statusLabels: Record<string, string> = {
   ambiguous: "Needs recheck",
   blocked: "Needs attention",
   failed: "Needs attention",
-  declined: "Declined",
+  declined: "Not published",
   partial: "Partly complete",
 };
 function statusLabel(state?: ResourceState) {
@@ -592,6 +596,10 @@ export function PublisherPage({
         readOnly,
         probe: probeResource,
         survey: (list) => surveyResources(list),
+        ledger: async (since) =>
+          accountRef.current
+            ? publishedSince(accountRef.current.address, since)
+            : null,
         verifyAccount: async () => {
           const { active, names } = await identify();
           if (expectedAddress && active.address !== expectedAddress)

@@ -1,3 +1,5 @@
+import { toBridgeError } from './bridgeError';
+
 interface QortalRequestPayload {
   action: string;
   service?: string;
@@ -165,7 +167,11 @@ export async function requestQortal(payload: QortalRequestPayload): Promise<unkn
   if (!bridge) {
     throw new Error('Qortal request API is not available.');
   }
-  return validateQortalResponse(await bridge(payload));
+  try {
+    return validateQortalResponse(await bridge(payload));
+  } catch (error) {
+    throw toBridgeError(error);
+  }
 }
 
 export async function fetchQdnResource<T>({
@@ -180,12 +186,12 @@ export async function fetchQdnResource<T>({
   const bridge = findQortalRequest();
 
   if (bridge) {
-    const result = validateQortalResponse(await bridge({
+    const result = await requestQortal({
       action: 'FETCH_QDN_RESOURCE',
       service,
       name,
       identifier
-    }));
+    });
 
     if (typeof result === 'string') {
       return JSON.parse(result) as T;

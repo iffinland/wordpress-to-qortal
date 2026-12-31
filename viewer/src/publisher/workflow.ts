@@ -4,6 +4,7 @@ import {
   type PublicationState,
 } from "./handoff.ts";
 
+import { outcomeUnknown, toBridgeError } from "../bridgeError.ts";
 import { siteListing } from "../../../lib/qdn-listing.js";
 
 export interface ResourceState {
@@ -14,6 +15,10 @@ export interface ResourceState {
   submittedAt?: string | null;
   confirmedAt?: string | null;
   writeAttempted?: boolean;
+  /** When the upload that ended at `submittedAt` was handed to Hub. */
+  attemptStartedAt?: string | null;
+  /** What Hub said about this item when it could not publish it. */
+  hubError?: string | null;
   verification?: Record<string, unknown> | null;
 }
 export interface Probe {
@@ -119,28 +124,29 @@ export function submissionResults(
     const entry = full
       ? (response[index] as Record<string, unknown> | undefined)
       : undefined;
-    const reason =
-      error instanceof Error
-        ? error.message
-        : failure
-          ? String(failure.reason ?? "Hub could not confirm this item.")
-          : "";
-    const declined =
-      Boolean(error) && /declin|denied|reject|cancel/i.test(reason);
+    const reason = error
+      ? toBridgeError(error).message
+      : failure
+        ? String(failure.reason || "Hub could not publish this item.")
+        : "";
+    // Hub answers in the user's language, so the words of a refusal cannot be
+    // recognized. That nothing was published can be: see outcomeUnknown.
+    const refused = Boolean(error) && !outcomeUnknown(error);
     return {
-      status: declined
+      status: refused
         ? "declined"
         : entry && typeof entry.signature === "string"
           ? "submitted"
           : "pending_confirmation",
-      reason: declined
-        ? "You declined the Hub request. No automatic retry will occur."
+      reason: refused
+        ? "Hub did not publish this item: " + reason
         : reason || "Request returned. Checking the exact published content…",
       txSignature:
         typeof entry?.signature === "string" ? entry.signature : null,
       updatedAt: at,
-      submittedAt: declined ? null : at,
-      writeAttempted: !declined,
+      submittedAt: refused ? null : at,
+      writeAttempted: !refused,
+      hubError: failure ? reason : null,
     };
   });
 }
@@ -157,6 +163,11 @@ export interface RunOptions {
    * probing every item.
    */
   survey?: (resources: HandoffResource[]) => Promise<Map<string, Probe> | null>;
+  /**
+   * Addresses (see ledgerKey) this account published to since a moment,
+   * confirmed or not. Null when the node cannot tell.
+   */
+  ledger?: (sinceMs: number) => Promise<Set<string> | null>;
   submit: (batch: HandoffResource[]) => Promise<unknown>;
   verifyAccount: () => Promise<void>;
   save: (states: Record<string, ResourceState>) => void;
@@ -167,6 +178,54 @@ export interface RunOptions {
   wait?: (ms: number) => Promise<void>;
   concurrency?: number;
   maxGroup?: number;
+}
+
+const MINUTE = 60_000;
+
+/** The service is left out: it is a number in transactions. */
+export function ledgerKey(name: string, identifier: string): string {
+  return name + "|" + identifier;
+}
+
+/**
+ * When an upload without a result may be judged lost if the account has no
+ * transaction for it. An item that Hub reported as failed is settled quickly.
+ * Without such a report Hub may still be uploading, and a signed transaction
+ * stays valid for a day.
+ */
+export function settlesAt(state: ResourceState): number {
+  const sent = Date.parse(state.submittedAt || "");
+  if (!Number.isFinite(sent)) return Infinity;
+  if (state.txSignature) return sent + 25 * 60 * MINUTE;
+  return sent + (state.hubError ? 10 : 120) * MINUTE;
+}
+
+/** Items whose earlier upload never became a transaction. */
+async function lostUploads(
+  o: RunOptions,
+  candidates: HandoffResource[],
+): Promise<Set<string>> {
+  const now = Date.now();
+  const due = candidates.filter((r) => settlesAt(o.states[r.id]) <= now);
+  if (!due.length || !o.ledger) return new Set();
+  // Sessions of older versions stored only the end of the upload.
+  const since = (r: HandoffResource) => {
+    const state = o.states[r.id];
+    return state.attemptStartedAt
+      ? Date.parse(state.attemptStartedAt) - 5 * MINUTE
+      : Date.parse(state.submittedAt!) - 180 * MINUTE;
+  };
+  try {
+    const known = await o.ledger(Math.min(...due.map(since)));
+    if (!known) return new Set();
+    return new Set(
+      due
+        .filter((r) => !known.has(ledgerKey(r.name, r.identifier)))
+        .map((r) => r.id),
+    );
+  } catch {
+    return new Set();
+  }
 }
 
 export interface RunResult {
@@ -283,10 +342,27 @@ export async function runPublication(o: RunOptions): Promise<RunResult> {
     });
     return p;
   });
+  const lost = await lostUploads(
+    o,
+    selected.filter(
+      (r, i) =>
+        needsReconciliation(states[r.id]) &&
+        ["new", "different"].includes(probes[i].presence),
+    ),
+  );
   let unresolved = false;
   let collisions = false;
   selected.forEach((r, i) => {
     const p = probes[i];
+    if (lost.has(r.id))
+      set(r, {
+        status: "handoff_ready",
+        writeAttempted: false,
+        txSignature: null,
+        submittedAt: null,
+        attemptStartedAt: null,
+        hubError: null,
+      });
     if (p.presence === "matching") {
       matched(r, p);
       reused++;
@@ -295,8 +371,7 @@ export async function runPublication(o: RunOptions): Promise<RunResult> {
       set(r, {
         status: "pending_confirmation",
         writeAttempted: true,
-        reason:
-          "An earlier upload is not confirmed yet. Use Check again; it will not be uploaded twice.",
+        reason: waitingReason(states[r.id]),
         verification: p.verification,
       });
     } else if (p.presence === "waiting" || p.presence === "unknown") {
@@ -329,7 +404,12 @@ export async function runPublication(o: RunOptions): Promise<RunResult> {
   if (o.readOnly || unresolved || collisions)
     return finish(
       o.readOnly
-        ? "Read-only check finished. No uploads were requested."
+        ? "Read-only check finished. No uploads were requested." +
+          (lost.size
+            ? " Items that never reached QDN: " +
+              lost.size +
+              ". They can be published again."
+            : "")
         : unresolved
           ? "No uploads started: some items need another QDN check. Use Check again."
           : "No uploads started: existing content needs your permission to replace it.",
@@ -355,11 +435,14 @@ export async function runPublication(o: RunOptions): Promise<RunResult> {
         " items. Approve in Hub and keep this page open while Hub uploads.",
     });
     // Persist uncertainty BEFORE entering the external signing/upload call.
+    const startedAt = new Date().toISOString();
     for (const r of group)
       set(r, {
         status: "submitted",
         writeAttempted: true,
-        submittedAt: new Date().toISOString(),
+        attemptStartedAt: startedAt,
+        submittedAt: startedAt,
+        hubError: null,
         reason: "Sent to Hub. Waiting for upload.",
       });
     let response: unknown;
@@ -377,7 +460,11 @@ export async function runPublication(o: RunOptions): Promise<RunResult> {
     if (failure)
       return finish(
         attempted.length === 0
-          ? "Publishing was declined in Hub. Nothing was uploaded."
+          ? "Hub did not publish: " +
+              toBridgeError(failure).message +
+              (submitted
+                ? " Items sent earlier are not affected."
+                : " Nothing was uploaded or paid.")
           : "Hub stopped before finishing. " +
               submitted +
               " items were sent; use Check again before publishing the rest.",
@@ -389,6 +476,19 @@ export async function runPublication(o: RunOptions): Promise<RunResult> {
       : "Published: " +
           submitted +
           " items sent. Confirming them on QDN in the background.",
+  );
+}
+
+function waitingReason(state: ResourceState): string {
+  const settles = settlesAt(state);
+  return (
+    (state.hubError ? "Hub reported a problem: " + state.hubError + " " : "") +
+    "An earlier upload is not confirmed yet. Use Check again; it will not be uploaded twice." +
+    (Number.isFinite(settles) && settles > Date.now()
+      ? " If it never reached QDN, it can be published again after " +
+        new Date(settles).toLocaleString() +
+        "."
+      : "")
   );
 }
 
@@ -448,7 +548,9 @@ export async function confirmPublication(o: ConfirmOptions) {
         states[r.id] = {
           ...states[r.id],
           status: "pending_confirmation",
-          reason: "Published; waiting for the network to confirm it.",
+          reason: states[r.id]?.hubError
+            ? waitingReason(states[r.id])
+            : "Published; waiting for the network to confirm it.",
           verification: p.verification,
           updatedAt: at,
         };

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Migration Publisher
+
+- **Fixed:** when you declined in Hub, or Hub refused for another reason such as too little QORT, the items stayed "Awaiting confirmation" and the same package could not be published again. The reason is now shown and you can press Publish again.
+- **Fixed:** items that Hub reported as failed in a large site could never be sent again. **Check again** now looks at your account's transactions on the node; what never got there can be published again, 10 minutes after Hub's report or 2 hours after an upload with no answer.
+- Large sites are no longer cut off after one hour.
+- The local developer preview (not part of the published app) removes code from the HTML that it shows.
+
 ## 0.8.0-beta.14 — 2026-12-14
 
 Bundle **v0.8.0-beta.14** fixes package creation in the Americas. See [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md). Migration Publisher 0.8.0-beta.5 and Generic CMS 0.9.0-beta.9 are unchanged.
