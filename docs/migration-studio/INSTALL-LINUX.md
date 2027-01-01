@@ -173,4 +173,4 @@ clean-install handshake gate.
 
 ## Independent CMS updates
 
-Desktop 0.8.0-beta.15 embeds Generic CMS **0.9.0-beta.9** for new sites, the same version as the CMS ZIP in bundle `v0.8.0-beta.14`. A Generic CMS update can be released on its own; it does not require a different DEB. Updating an existing CMS site uses the separate Q-App update flow and preserves the site's runtime configuration (`qms-cms-config.json`).
+Desktop 0.8.0-beta.15 embeds Generic CMS **0.9.0-beta.9** for new sites. The newer Generic CMS **0.9.0-beta.11** is a [separate ZIP](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.11). A Generic CMS update can be released on its own; it does not require a different DEB. Updating an existing CMS site uses the separate Q-App update flow and preserves the site's runtime configuration (`qms-cms-config.json`).

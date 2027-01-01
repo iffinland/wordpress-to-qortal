@@ -10,7 +10,7 @@ An owner may add **Community chat** to navigation in **Site settings**. It opens
 
 After scrolling well past the first screen, a compact **Back to top** button appears at the lower right (above the phone safe area). It is keyboard focusable, respects reduced-motion preferences and moves focus to the main content after the jump.
 
-The theme control (inside the menu on phones) changes light, dark, or system appearance. There is no owner/read-only badge. When ownership can be checked, a non-owner can use **Connect owner account** to ask Hub for identity/ownership verification, or **Retry verification** when the lookup must be repeated. A public site does not prove ownership.
+The theme control (inside the menu on phones) changes light, dark, or system appearance. Inside Qortal Hub, **system** means the theme of Hub. When you change the theme in Hub, the site changes with it, also if you had chosen light or dark on the site. The Back button of Hub opens the previous page of the site; if the editor or the settings have unsaved changes, the site asks first. There is no owner/read-only badge. When ownership can be checked, a non-owner can use **Connect owner account** to ask Hub for identity/ownership verification, or **Retry verification** when the lookup must be repeated. A public site does not prove ownership.
 
 Use public cards/titles to open posts and pages. Category, tag, and archive links filter listings. On search, type terms in the search box; quote a phrase to search that phrase. Use pagination where offered, post previous/next links when available, and the gallery slider's **Previous image** / **Next image** buttons, thumbnails and full-screen button. **Check for updates** only checks for a verified newer CMS release; it does not download or install anything.
 
@@ -178,7 +178,9 @@ Engagement belongs to the hosted deployment, site id and stable post id. Editing
 
 ### Install the independent CMS update
 
-[Download CMS 0.9.0-beta.9](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-generic-cms-v0.9.0-beta.9.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.15 embeds this CMS version for new sites; the ZIP is in bundle v0.8.0-beta.14. No QDN registry transaction is included in this GitHub delivery.
+[Download CMS 0.9.0-beta.11](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.11/qortal-migration-generic-cms-v0.9.0-beta.11.zip) and verify it with the release's [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.11/SHA256SUMS). Keep the Qortal name and deployment identifier. This standalone ZIP discovers imported catalogs automatically; preserve custom project configuration (`qms-cms-config.json`) when updating a bespoke frontend. Updating the generic CMS does not migrate or reset the site's content. Desktop 0.8.0-beta.15 embeds CMS 0.9.0-beta.9 for new sites; update those sites with this ZIP too. No QDN registry transaction is included in this GitHub delivery.
+
+CMS 0.9.0-beta.11: signing in, likes and comments wait up to 5 minutes for your answer in Hub, links to Qortal names with a space open, and the site follows the theme and the Back button of Hub.
 
 CMS 0.9.0-beta.9: a new post editor with tables and files at the cursor, larger attachments, a **Videos** page, **Downloads** lists, listening to posts, **Share** buttons, **Copy for chat** for videos, and publishing progress in the window. Each is described in this manual.
 

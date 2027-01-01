@@ -5,8 +5,9 @@ Download `qortal-migration-studio_0.8.0-beta.15_amd64.deb` (Linux) or
 prerelease [v0.8.0-beta.14](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). It is an unsigned public
 beta built from clean committed source; the Windows files are not code-signed
 (see [INSTALL-WINDOWS.md](INSTALL-WINDOWS.md)). On a Mac, the current version is
-still 0.8.0-beta.14 (see [INSTALL-MACOS.md](INSTALL-MACOS.md)). Generic CMS 0.9.0-beta.9 and
-Migration Publisher 0.8.0-beta.5 are in the same release.
+still 0.8.0-beta.14 (see [INSTALL-MACOS.md](INSTALL-MACOS.md)). Migration
+Publisher 0.8.0-beta.6 and Generic CMS 0.9.0-beta.11 are separate releases; see the
+[README](../../README.md) for the downloads.
 
 ## New in beta.15
 

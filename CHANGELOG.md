@@ -1,5 +1,15 @@
 # Changelog
 
+## Generic CMS 0.9.0-beta.11 — 2027-01-01
+
+CMS-only release **cms-v0.9.0-beta.11**. See [release notes](docs/migration-studio/RELEASE-CMS-0.9.0-BETA.11.md). Desktop and Migration Publisher are unchanged; Desktop 0.8.0-beta.15 still embeds CMS 0.9.0-beta.9.
+
+- **Fixed:** signing in, likes and comments gave up after 60 seconds while the question in Hub was still open. They now wait up to 5 minutes, and Hub asks only once.
+- **Fixed:** links to Qortal names with a space open.
+- The Back button of Hub opens the previous page without loading the site again, and asks first when there are unsaved changes.
+- The site follows the theme of Hub, also when you change it while the site is open.
+- Version 0.9.0-beta.10 was a test build and was not published.
+
 ## Migration Publisher 0.8.0-beta.6 — 2026-12-31
 
 Publisher-only release **publisher-v0.8.0-beta.6**. See [release notes](docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.6.md). Desktop and Generic CMS are unchanged.

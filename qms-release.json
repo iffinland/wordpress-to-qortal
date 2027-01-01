@@ -59,6 +59,18 @@
         "candidate": "Hub test of d55619c (sha256 cfcf1f1af76af49aa5bd8e8adb2956dba1666c7e7f3723a749192a703448ea69); release build differs only in the version",
         "sha256": "495202e38b0a1cedcec1697ef3fc6b634f39850ff8caa8d6ad29e16d13591707"
       }
+    },
+    "cms": {
+      "version": "0.9.0-beta.11",
+      "tag": "cms-v0.9.0-beta.11",
+      "notes": "docs/migration-studio/RELEASE-CMS-0.9.0-BETA.11.md",
+      "title": "Generic CMS 0.9.0-beta.11 — follows Hub's theme and Back button",
+      "runtimeAcceptance": {
+        "status": "passed",
+        "date": "2027-01-01",
+        "candidate": "Hub test of 4f0ccd9; the release ZIP is byte-identical",
+        "sha256": "5470f5924f55340718ddd9eabd7da4f9eea9d95aa290c1511e685dee83d8d6df"
+      }
     }
   }
 }

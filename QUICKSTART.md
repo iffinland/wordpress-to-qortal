@@ -1,8 +1,10 @@
 # Quick Start
 
-**Bundle v0.8.0-beta.14:** Desktop **0.8.0-beta.15** for Linux and Windows and Generic CMS **0.9.0-beta.9** in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
+**Bundle v0.8.0-beta.14:** Desktop **0.8.0-beta.15** for Linux and Windows in one [GitHub prerelease](https://github.com/iffinland/wordpress-to-qortal/releases/tag/v0.8.0-beta.14). See the [release notes](docs/migration-studio/RELEASE-0.8.0-BETA.14.md).
 
 **Migration Publisher 0.8.0-beta.6** is in a separate [Publisher-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/publisher-v0.8.0-beta.6). See the [Publisher release notes](docs/migration-studio/RELEASE-PUBLISHER-0.8.0-BETA.6.md).
+
+**Generic CMS 0.9.0-beta.11** is in a separate [CMS-only release](https://github.com/iffinland/wordpress-to-qortal/releases/tag/cms-v0.9.0-beta.11). See the [CMS release notes](docs/migration-studio/RELEASE-CMS-0.9.0-BETA.11.md).
 
 **Fedora, openSUSE, Arch Linux and other systems without .deb packages:** download [qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-studio-0.8.0-beta.15-x86_64.AppImage) and follow [INSTALL-LINUX.md](docs/migration-studio/INSTALL-LINUX.md).
 
@@ -243,4 +245,4 @@ Open the project and choose **Recovery** (header or project card).
 
 ## Update the CMS without updating Desktop
 
-Download [Generic CMS 0.9.0-beta.9](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/qortal-migration-generic-cms-v0.9.0-beta.9.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/v0.8.0-beta.14/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.15 embeds CMS 0.9.0-beta.9 for new sites; update sites made with an older Desktop with this ZIP.
+Download [Generic CMS 0.9.0-beta.11](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.11/qortal-migration-generic-cms-v0.9.0-beta.11.zip) and its [SHA256SUMS](https://github.com/iffinland/wordpress-to-qortal/releases/download/cms-v0.9.0-beta.11/SHA256SUMS). Keep the site's Qortal name and deployment identifier. The standalone ZIP discovers imported content automatically; preserve custom configuration when updating a bespoke frontend. Publication still requires owner approval in Hub. Desktop 0.8.0-beta.15 embeds CMS 0.9.0-beta.9 for new sites; update those sites with this ZIP too.
