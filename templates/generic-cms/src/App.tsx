@@ -22,6 +22,7 @@ import { createCmsRepository } from './lib/repository.js';
 import { pageHref, postHref, routeKey } from './lib/routes.js';
 import { tokenizeQuery } from './lib/search.js';
 import { resolveBySlug } from './lib/slug.js';
+import { hostTheme, listenToHost } from './lib/hostMessages.js';
 import { clearCatalogReadCache, connectOwnerAccount, discoverHostedQdnName, revalidateViewerIdentity, resolveViewerIdentity } from './lib/qortal.js';
 import { applyThemeToDocument, readStoredTheme, resolveThemeMode, writeStoredTheme } from './lib/theme.js';
 import { loadPublishedSettings, applyPublishedSettings } from './lib/authoring.js';
@@ -131,11 +132,20 @@ export function App() {
   }, [connectionReload]);
 
   useEffect(() => {
+    // In Hub, "system" means the theme of Hub.
+    let fromHost = hostTheme();
+    const stopListening = listenToHost({
+      onThemeChange: (theme, changed) => {
+        fromHost = theme;
+        setPrefersDark(theme === 'dark');
+        if (changed) setThemeMode('system');
+      }
+    });
     const media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    setPrefersDark(media ? media.matches : true);
-    const listener = (event: MediaQueryListEvent) => setPrefersDark(event.matches);
+    setPrefersDark(fromHost ? fromHost === 'dark' : media ? media.matches : true);
+    const listener = (event: MediaQueryListEvent) => { if (!fromHost) setPrefersDark(event.matches); };
     if (media && media.addEventListener) media.addEventListener('change', listener);
-    return () => { if (media && media.removeEventListener) media.removeEventListener('change', listener); };
+    return () => { stopListening(); if (media && media.removeEventListener) media.removeEventListener('change', listener); };
   }, []);
 
   useEffect(() => {

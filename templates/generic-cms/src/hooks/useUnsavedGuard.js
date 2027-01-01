@@ -1,5 +1,12 @@
 import { useEffect } from 'react';
 
+let unsavedScreens = 0;
+
+/** True while a screen with unsaved changes is open. */
+export function hasUnsavedWork() {
+  return unsavedScreens > 0;
+}
+
 /**
  * Warn before a browser-level navigation when the editor has unsaved changes.
  * In-app navigation is guarded explicitly by the editor's Back button so the
@@ -14,6 +21,10 @@ export function useUnsavedGuard(dirty) {
       return event.returnValue;
     };
     window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
+    unsavedScreens += 1;
+    return () => {
+      unsavedScreens -= 1;
+      window.removeEventListener('beforeunload', handler);
+    };
   }, [dirty]);
 }

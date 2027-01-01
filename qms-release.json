@@ -33,10 +33,10 @@
       "changelog": "After you decline in Hub, or Hub cannot publish some items, the same package can be published again without paying twice."
     },
     "cms": {
-      "version": "0.9.0-beta.10",
+      "version": "0.9.0-beta.11",
       "channel": "beta",
       "source": "templates/generic-cms/package.json",
-      "changelog": "Signing in, likes and comments wait up to 5 minutes for your answer in Hub, and links to Qortal names with a space open."
+      "changelog": "Signing in, likes and comments wait up to 5 minutes for your answer in Hub, and links to Qortal names with a space open. The site follows the theme and the Back button of Hub without loading again."
     }
   },
   "versionMarkers": [
